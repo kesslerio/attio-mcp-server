@@ -57,13 +57,14 @@ interface RawSpeech extends SpeechSegment {
   speech_continues?: boolean;
 }
 
-/** A fixed fragment budget keeps raw continuation indices stable within the format. */
+/** Continuation binds the requested byte budget, so raw fragment indices stay stable. */
 function* rawFragments(
-  segments: SpeechSegment[]
+  segments: SpeechSegment[],
+  budget: number
 ): Generator<{ segment: RawSpeech; bytes: number }> {
   for (const [segment_index, segment] of segments.entries()) {
     const bytes = jsonBytes(segment);
-    if (bytes <= MIN_TRANSCRIPT_BYTES - 2) {
+    if (bytes <= budget - 2) {
       yield { segment, bytes };
       continue;
     }
@@ -78,7 +79,7 @@ function* rawFragments(
         speech_offset,
         speech_continues: false,
       };
-      const room = MIN_TRANSCRIPT_BYTES - 2 - jsonBytes(piece);
+      const room = budget - 2 - jsonBytes(piece);
       const end = fittingEnd(speech, speech_offset, room);
       if (end === speech_offset) {
         throw Object.assign(
@@ -131,7 +132,7 @@ export function transcriptPage(
   const page: RawSpeech[] = [];
   let used = 2; // JSON array brackets
   let index = 0;
-  for (const { segment, bytes } of rawFragments(segments)) {
+  for (const { segment, bytes } of rawFragments(segments, budget)) {
     if (index < offset) {
       index++;
       continue;

@@ -7,6 +7,8 @@ import {
   ProtocolErrorCode,
 } from '@modelcontextprotocol/server';
 
+import { ConversationReadError } from '@/api/operations/conversations.js';
+
 // Import utilities
 import {
   initializeToolContext,
@@ -133,7 +135,7 @@ export async function executeToolRequest(request: CallToolRequest) {
       const args = { ...rawArgs };
 
       // Canonicalize and freeze resource_type to prevent mutation
-      if ('resource_type' in args) {
+      if (resourceType === 'UNIVERSAL' && 'resource_type' in args) {
         args.resource_type = canonicalizeResourceType(args.resource_type);
         Object.defineProperty(args, 'resource_type', {
           value: args.resource_type,
@@ -357,6 +359,8 @@ export async function executeToolRequest(request: CallToolRequest) {
     const { correlationId, requestId, userId } = getLogContext();
     return createSecureToolErrorResult(error, {
       module: 'handlers.tools.dispatcher',
+      suggestion:
+        error instanceof ConversationReadError ? error.message : undefined,
       uncertainMutation: !readOnly,
       operation: `execute:${toolName}`,
       resourceType: toolType,

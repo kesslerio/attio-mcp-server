@@ -1,6 +1,7 @@
 import type { Tool } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import {
+  ConversationReadError,
   meetingData,
   readMeeting,
   readMeetings,
@@ -110,10 +111,7 @@ const transcriptLookup = z.strictObject({
 });
 
 function validationError(message: string): never {
-  throw Object.assign(new Error(message), {
-    code: 'VALIDATION_ERROR',
-    status: 400,
-  });
+  throw new ConversationReadError(400, message);
 }
 
 function parseArgs<T>(schema: z.ZodType<T>, args: unknown): T {

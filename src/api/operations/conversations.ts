@@ -52,20 +52,32 @@ export const speechSegment = z.object({
 
 export type SpeechSegment = z.infer<typeof speechSegment>;
 
+// These messages are authored by the tool and never include upstream or caller values.
+export class ConversationReadError extends Error {
+  constructor(
+    readonly status: number,
+    message: string
+  ) {
+    super(message);
+  }
+}
+
 function readResponse<T>(schema: z.ZodType<T>, value: unknown): T {
   const result = schema.safeParse(value);
   if (!result.success) {
-    throw Object.assign(
-      new Error(
-        'Attio returned unexpected beta conversation data. Retry later.'
-      ),
-      { status: 502 }
+    throw new ConversationReadError(
+      502,
+      'Attio returned unexpected beta conversation data. Retry later.'
     );
   }
   return result.data;
 }
 
+const invalidLookup =
+  'Attio rejected the lookup. Check the filters, dates, timezone, or identifiers before retrying.';
 const lookupErrors: Record<number, string | undefined> = {
+  400: invalidLookup,
+  422: invalidLookup,
   401: 'Attio rejected this credential. Reconnect with a valid credential.',
   403: 'Attio denied this lookup. Check the required read scopes, token level, record access, and beta availability.',
   404: 'Attio could not find or expose the requested meeting or recording. Check the IDs and your access.',
@@ -92,12 +104,10 @@ async function getConversation(
     const status = getErrorStatus(error);
     const message = status === undefined ? undefined : lookupErrors[status];
     // Drop the error, URL and response before they reach shared logging.
-    throw Object.assign(
-      new Error(
-        message ??
-          'Attio could not complete the conversation lookup. Retry later.'
-      ),
-      { status: status ?? 502 }
+    throw new ConversationReadError(
+      status ?? 502,
+      message ??
+        'Attio could not complete the conversation lookup. Retry later.'
     );
   }
 }

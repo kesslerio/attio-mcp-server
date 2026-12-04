@@ -220,6 +220,67 @@ describe('conversation tool discovery and dispatch', () => {
     expect(get).not.toHaveBeenCalled();
   });
 
+  it('keeps safe recovery hints in production without forwarding Attio error text', async () => {
+    installMock();
+    vi.stubEnv('NODE_ENV', 'production');
+    get
+      .mockRejectedValueOnce({
+        isAxiosError: true,
+        response: {
+          status: 403,
+          data: { message: 'opaque transcript marker' },
+        },
+      })
+      .mockRejectedValueOnce({ isAxiosError: true, response: { status: 400 } });
+
+    const denied = await call('call_recordings_get', callIds);
+    expect(denied.structuredContent).toMatchObject({
+      error: {
+        code: 'PERMISSION_DENIED',
+        message: expect.stringContaining('required read scopes'),
+      },
+    });
+    expect(JSON.stringify(denied)).not.toContain('opaque transcript marker');
+
+    expect(
+      (await call('meetings_list', { timezone: 'invalid' })).structuredContent
+    ).toMatchObject({
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: expect.stringContaining('Check the filters'),
+      },
+    });
+    expect(
+      (await call('call_recordings_get', { url: 'https://example.test' }))
+        .structuredContent
+    ).toMatchObject({
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: expect.stringContaining('copied HTTPS app.attio.com'),
+      },
+    });
+  });
+
+  it('rejects unrelated resource parameters without echoing their values', async () => {
+    installMock();
+    vi.stubEnv('MCP_DEBUG_REQUESTS', 'true');
+    const marker = 'private participant details';
+    const logs = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const result = await call('meetings_list', { resource_type: marker });
+      expect(result).toMatchObject({
+        isError: true,
+        structuredContent: { error: { code: 'VALIDATION_ERROR' } },
+      });
+      expect(JSON.stringify(result)).not.toContain(marker);
+      expect(logs).toHaveBeenCalled();
+      expect(JSON.stringify(logs.mock.calls)).not.toContain(marker);
+      expect(get).not.toHaveBeenCalled();
+    } finally {
+      logs.mockRestore();
+    }
+  });
+
   it('publishes only projected recording metadata and flags oversized upstream cursors', async () => {
     installMock();
     get.mockResolvedValueOnce(transcriptResponse()).mockResolvedValueOnce({
@@ -323,6 +384,14 @@ describe('conversation tool discovery and dispatch', () => {
 });
 
 describe('transcript paging', () => {
+  it('uses the chosen raw page budget when a speaker label is unusually long', () => {
+    const entry = segment('Short utterance', 'device'.repeat(400));
+    expect(transcriptPage([entry], 'raw', 0, 8192)).toEqual({
+      segments: [entry],
+      nextOffset: null,
+    });
+  });
+
   it('reconstructs timestamped speech and raw fragments across bounded UTF-8 pages', () => {
     const speech = 'a🔎\\"\n'.repeat(1500);
     const longCall = [
