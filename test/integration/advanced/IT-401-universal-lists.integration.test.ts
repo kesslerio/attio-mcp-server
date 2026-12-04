@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { UniversalSearchService } from '@/services/UniversalSearchService.js';
 import { UniversalMetadataService } from '@/services/UniversalMetadataService.js';
-import { createList, getListDetails } from '@/objects/lists/base.js';
+import { getListDetails } from '@/objects/lists/base.js';
 import { getAttioClient } from '@/api/attio-client.js';
 import { UniversalResourceType } from '@/handlers/tool-configs/universal/types.js';
 import { IntegrationFixtures } from '@test/utils/integration-fixtures.js';
@@ -15,13 +15,10 @@ describe.skipIf(!shouldRunIntegrationTests())('IT-401: Universal lists', () => {
   let listSlug: string;
   beforeAll(async () => {
     fixtures = new IntegrationFixtures(getAttioClient());
-    const list = await fixtures.create('list', (name) =>
-      createList({
-        name,
-        parent_object: 'companies',
-        workspace_access: 'full-access',
-      })
-    );
+    const list = await fixtures.reusableList('universal_companies', {
+      parent_object: 'companies',
+      workspace_access: 'full-access',
+    });
     if (typeof list.name !== 'string' || typeof list.api_slug !== 'string') {
       throw new Error('Created list must include name and api_slug');
     }

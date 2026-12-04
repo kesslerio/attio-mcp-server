@@ -32,6 +32,7 @@ export default defineConfig({
     // Environment variables
     env: {
       NODE_ENV: 'test',
+      USE_MOCK_DATA: 'false',
       // ATTIO_API_KEY loaded from .env via dotenv
     },
     coverage: {

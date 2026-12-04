@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { decodeMutationResult } from '@/api/operations/mutation-result.js';
 /**
  * Core list CRUD operations.
@@ -66,6 +67,16 @@ export async function createList(
 
   const api = getLazyAttioClient();
   const path = '/lists';
+  const data = { ...attributes };
+  if (data.api_slug === undefined && typeof data.name === 'string') {
+    const slug = data.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '');
+    data.api_slug = `list_${slug || randomUUID().replaceAll('-', '')}`;
+  }
+  if (data.workspace_member_access === undefined)
+    data.workspace_member_access = [];
 
   try {
     if (process.env.NODE_ENV === 'development') {
@@ -76,9 +87,7 @@ export async function createList(
       ).info('Creating list with attributes', { attributes });
     }
 
-    const response = await api.post(path, {
-      data: attributes,
-    });
+    const response = await api.post(path, { data });
 
     if (process.env.NODE_ENV === 'development') {
       createScopedLogger(

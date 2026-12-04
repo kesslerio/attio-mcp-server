@@ -9,7 +9,6 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createList } from '@src/objects/lists/base.js';
 import { ListConfigurationValidator } from '@/services/lists/ListConfigurationValidator.js';
 import { AttioApiError } from '@/errors/api-errors.js';
 import { ListErrorCategory } from '@/services/lists/types.js';
@@ -30,11 +29,8 @@ describe.skipIf(!runIntegrationTests)(
     afterAll(async () => {
       await fixtures?.cleanup();
     }, 30000);
-    const createOwnedList = (attributes: Record<string, unknown>) =>
-      fixtures.create('list', (name) => createList({ ...attributes, name }));
-
     it('creates a list with default full-access workspace configuration', async () => {
-      const result = await createOwnedList({
+      const result = await fixtures.reusableList('full_access_companies', {
         parent_object: 'companies',
         workspace_access: 'full-access',
       });
@@ -55,7 +51,7 @@ describe.skipIf(!runIntegrationTests)(
         return;
       }
 
-      const result = await createOwnedList({
+      const result = await fixtures.reusableList('private_companies', {
         parent_object: 'companies',
         workspace_access: null,
         workspace_member_access: [
@@ -65,6 +61,11 @@ describe.skipIf(!runIntegrationTests)(
 
       expect(result).toBeDefined();
       expect(result.id?.list_id).toBeTruthy();
+      expect(result.workspace_member_access).toEqual(
+        expect.arrayContaining([
+          { workspace_member_id: memberId, level: 'full-access' },
+        ])
+      );
     });
 
     it('classifies a real plan-gating 403 through createList with structured status and code', async (context) => {
@@ -81,7 +82,7 @@ describe.skipIf(!runIntegrationTests)(
       }
       let err: unknown;
       try {
-        const result = await createOwnedList({
+        const result = await fixtures.reusableList('read_only_companies', {
           parent_object: 'companies',
           workspace_access: 'read-only',
           workspace_member_access: [
