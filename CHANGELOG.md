@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Create lists with the required Attio slug and member-access fields, and run company, person, and timeframe searches with valid query filters (#1148, #1351)
+
 ## [2.0.0] - 2026-12-04
 
 **TL;DR for Users**: Find meetings from CRM records, open copied Attio call links, and read timestamped transcripts. This major release also introduces resource-first tool names and removes older legacy tools. See the [migration guide](docs/MIGRATION-GUIDE.md#migration-2-legacy-tools--universal-tools-1022) before upgrading.
@@ -17,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Read-only Attio meeting, call recording, and transcript tools with copied call links and paginated speech (#1151, #1152, #1351)
 
-- `bun run cleanup:test-data:lists` — dry-run/delete shortcut for the new lists resource
+- `bun run cleanup:test-data:lists` previews tagged lists. Attio does not expose list deletion through its public API.
 - Unit coverage for the cleanup fetchers, creator filter, deleter endpoint routing, and the mass-deletion safety gate (`test/scripts/cleanup-resources.test.ts`, `test/scripts/cleanup-safety-gate.test.ts`)
 
 ### Changed
@@ -37,7 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Resource reads now return sanitized protocol errors for invalid, missing, or inaccessible resources; resource discovery fails on upstream errors or unproven bounded completeness instead of returning a misleading partial catalog, and rejects unsupported cursors
 
 - **Stdio server no longer stays resident after the client closes stdin** — the performance tracker's cache-cleanup interval was registered as a ref'd timer, so an abandoned server kept its event loop open indefinitely and lingered as an orphan process; the interval now releases its hold on the loop while still firing on schedule. A client that never closes the pipe still leaves the server running (#1288)
-- **Test-data cleanup script no longer 404s on lists and notes** — lists are fetched via `GET /v2/lists` and deleted via `DELETE /v2/lists/{id}` (list resources, not object records), and notes requests exit with an explanatory notice instead of hitting the nonexistent `notes` object slug (#620)
+- **Test-data cleanup reads lists through `GET /v2/lists`** and reports unsupported notes cleanup without calling a nonexistent object slug (#620)
 
 ### Removed
 

@@ -40,6 +40,7 @@ export interface SearchRoutingParams {
   start_date?: string;
   end_date?: string;
   date_operator?: 'greater_than' | 'less_than' | 'between' | 'equals';
+  invert_range?: boolean;
   content_fields?: string[];
   use_or_logic?: boolean;
 }
@@ -97,6 +98,7 @@ export class SearchCoordinator {
       start_date,
       end_date,
       date_operator,
+      invert_range,
       content_fields,
       use_or_logic,
     } = params;
@@ -128,6 +130,7 @@ export class SearchCoordinator {
             attribute: timeframe_attribute,
             startDate: start_date,
             endDate: end_date,
+            ...(invert_range ? { invertRange: true } : {}),
             operator: resolveTimeframeOperator(
               start_date,
               end_date,
