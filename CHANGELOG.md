@@ -7,9 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-04
+
+**TL;DR for Users**: List creation and company, person, and timeframe searches now send requests Attio accepts.
+
 ### Fixed
 
-- Create lists with the required Attio slug and member-access fields, and run company, person, and timeframe searches with valid query filters (#1148, #1351)
+- Supply the required slug and member-access fields when creating a list (#1148, #1353)
+- Use valid Attio filters for company and person relationships and route timeframe searches through the date query API (#1353)
 
 ## [2.0.0] - 2026-12-04
 
@@ -1044,7 +1049,8 @@ Users upgrading from v0.1.x should note:
 - Troubleshooting guides
 - Development and contribution guidelines
 
-[Unreleased]: https://github.com/kesslerio/attio-mcp-server/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/kesslerio/attio-mcp-server/compare/v2.0.1...HEAD
+[2.0.1]: https://github.com/kesslerio/attio-mcp-server/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/kesslerio/attio-mcp-server/compare/v1.8.0...v2.0.0
 [1.8.0]: https://github.com/kesslerio/attio-mcp-server/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/kesslerio/attio-mcp-server/compare/v1.6.1...v1.7.0
