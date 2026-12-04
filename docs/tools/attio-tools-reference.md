@@ -306,6 +306,44 @@ See the [supported-input matrix](../universal-tools/api-reference.md#supported-s
 }
 ```
 
+## Meetings, recordings, and transcripts (Attio beta)
+
+These read-only tools are available in the full MCP tool catalog.
+
+| Tool                   | What it reads                                                     | Required input                                                                    |
+| ---------------------- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `meetings_list`        | Meetings matching record, participant, and time filters           | Optional filters, `limit`, and `cursor`                                           |
+| `meetings_get`         | A meeting's timing, participants, organizer, and linked records   | `meeting_id`                                                                      |
+| `call_recordings_list` | A meeting's recording IDs, status, creation time, and Attio links | `meeting_id`, optional `limit` and `cursor`                                       |
+| `call_recordings_get`  | One recording's metadata                                          | `meeting_id` and `call_recording_id`, or `url`                                    |
+| `call_transcripts_get` | Timestamped speaker turns or raw speech segments                  | Same IDs or URL as recording detail, optional `format`, `max_bytes`, and `cursor` |
+
+Start with `meetings_list` when you have a CRM record. Supply `linked_object` and `linked_record_id` together. `participants` accepts an array of email addresses. When both filters are present, Attio returns matches for either filter. Use `ends_from` for an inclusive end bound and `starts_before` for an exclusive start bound. `timezone` applies to all-day meetings. Use the meeting ID with `call_recordings_list` to choose a recording.
+
+You can open a recording or transcript from a copied Attio link without listing meetings first.
+
+```json
+{
+  "name": "call_transcripts_get",
+  "arguments": {
+    "url": "https://app.attio.com/example/calls/cb59ab17-ad15-460c-a126-0715617c0853/e8f2a3b7-9b4d-4c5e-8a1f-3d7b2c5e8f9a/transcript",
+    "format": "turns"
+  }
+}
+```
+
+Repeat the original filters, format, and page size with the returned `next_cursor` to continue. A null cursor ends paging. If a list response reports `pagination.truncated`, narrow the query for a smaller result set. Cursor expiry, server restart, or a different Worker isolate can require starting again from page one.
+
+The transcript payload defaults to 8 KiB per page and supports `max_bytes` from 2 KiB to 16 KiB. Append the returned turn text in order, including any line breaks and partial turns. In raw mode, assemble split segments by `segment_index` and `speech_offset`. Attio's original speaker labels carry through to both formats. Processing, failed, and completed recordings without transcripts return status and guidance. The recording link opens in Attio, and the tools omit temporary media download links.
+
+### Attio credential requirements
+
+- `meetings_list` requires a workspace token with `meeting:read` and `record_permission:read`. `meetings_get` accepts a workspace or user token with those scopes.
+- Recording and transcript tools accept a workspace or user token with `meeting:read` and `call_recording:read`. Attio still evaluates access to the requested call. A copied URL supplies identifiers only.
+- For the Cloudflare OAuth example, enable the required scopes on the Attio app and explicitly request them during authorization. Existing sessions and default OAuth requests keep their existing scopes.
+
+For live MCP tests, provide a designated nonproduction recording with a completed transcript using `ATTIO_TEST_API_KEY`, `ATTIO_TEST_MEETING_ID`, and `ATTIO_TEST_CALL_RECORDING_ID`. After building, run `bun run test:mcp test/e2e/mcp/core-operations/conversations.mcp.test.ts`.
+
 ## 🎯 Resource Types
 
 ### Companies (`resource_type: "companies"`)

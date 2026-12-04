@@ -115,13 +115,16 @@ export async function executeToolRequest(request: CallToolRequest) {
     toolType = toolInfo.toolType; // Assign to outer scope variable
 
     // Start tool execution logging with performance tracking
-    timer = logToolRequest(toolType, toolName, request);
+    timer = logToolRequest(
+      toolType,
+      toolName,
+      request,
+      resourceType !== 'CONVERSATIONS'
+    );
 
     let result;
 
-    // Handle universal tools before resource-scoped operation adapters.
-    if (resourceType === 'UNIVERSAL') {
-      // For universal tools, use the tool's own handler directly
+    if (resourceType === 'UNIVERSAL' || resourceType === 'CONVERSATIONS') {
       // Shallow-clone to avoid mutating the caller's object (e.g. shared params in Promise.all)
       const rawArgs = (request.params.arguments ?? {}) as Record<
         string,
@@ -138,7 +141,6 @@ export async function executeToolRequest(request: CallToolRequest) {
         });
       }
 
-      // Universal tools have their own parameter validation and handling
       const rawResult = await (toolConfig as ToolConfig).handler(
         args as Record<string, unknown>
       );
