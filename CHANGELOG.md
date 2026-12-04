@@ -5,6 +5,53 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [2.0.1] - 2026-12-04
+
+**TL;DR for Users**: List creation and company, person, and timeframe searches now send requests Attio accepts.
+
+### Fixed
+
+- Supply the required slug and member-access fields when creating a list (#1148, #1353)
+- Use valid Attio filters for company and person relationships and route timeframe searches through the date query API (#1353)
+
+## [2.0.0] - 2026-12-04
+
+**TL;DR for Users**: Find meetings from CRM records, open copied Attio call links, and read timestamped transcripts. This major release also introduces resource-first tool names and removes older legacy tools. See the [migration guide](docs/MIGRATION-GUIDE.md#migration-2-legacy-tools--universal-tools-1022) before upgrading.
+
+### Added
+
+- **Tool capability discovery is now answerable without trial calls** — `capabilities_get` publishes the permitted capability manifest from the same registry `tools/list` reads: for every advertised tool, its input/output schemas plus action, supported resource types (including discovered custom-object slugs), read-only/destructive/idempotent flags, credential requirement, pagination kind and cap, and guidance on capability, boundaries, limits, and recovery. `aaa-health-check` returns the same permitted set for its mode, projected to its operation sections, so a search-only client can choose tools without widening its allowlist. Both surfaces are static: no Attio call, no credential, no credential material in output or logs. A listed tool is configured, not granted — authorization is still enforced on every call. See [capability discovery](docs/universal-tools/api-reference.md#capability-discovery-capabilities_get-u7)
+
+- Read-only Attio meeting, call recording, and transcript tools with copied call links and paginated speech (#1151, #1152, #1351)
+
+- `bun run cleanup:test-data:lists` previews tagged lists. Attio does not expose list deletion through its public API.
+- Unit coverage for the cleanup fetchers, creator filter, deleter endpoint routing, and the mass-deletion safety gate (`test/scripts/cleanup-resources.test.ts`, `test/scripts/cleanup-safety-gate.test.ts`)
+
+### Changed
+
+- **Default tools advertise one resource-first catalog** — names such as `records_search`, `records_create`, `lists_list`, `workspace_members_get`, and `diagnostics_get`. Prior default names (`search_records`, `get-lists`, and the rest of the map in `src/constants/tool-names.ts`) remain call-only aliases through v2.x, are omitted from `tools/list`, and are removable in v3.0.0. `MCP_DISABLE_TOOL_ALIASES=true` makes those prior names fail. Removed historical aliases (`search-records`, `create-record`, `records_search_batch`, and the other pre-v2 names in that file) do not resolve. `search`, `fetch`, and `aaa-health-check` are unchanged
+- **Every default tool now returns validated structured results** — list, workspace-member, diagnostic, and connector tools join the shared boundary; see the [result contract](docs/universal-tools/developer-guide.md#structured-surface-coverage-v2-boundary-d) and [client migration checklist](docs/MIGRATION-GUIDE.md#updating-a-client)
+- Universal read, metadata, interaction, and batch tools now return validated structured results; batch searches retain ordered query outcomes and item failures — see the [result contract](docs/universal-tools/developer-guide.md#structured-universal-reads-and-batches-v2-boundary-c)
+- **Cleanup script refactored into focused modules** — the 680-line `scripts/cleanup/index.ts` entry point is now a 55-line wrapper over `core/` (cli, preflight, orchestrator, resources, main), `processors/`, and `utils/`; per-resource fetch/filter/delete logic shares one safety pipeline (API-token filter → pattern filter → dry-run /tmp reports → batch delete) (#620)
+
+### Fixed
+
+- Search requests now reject unsupported query/filter/sort combinations before upstream work, including aliases and batches; connector filter/sort/mode/field/match controls and object-record `list_membership` filters are rejected rather than ignored; note and activity body searches no longer substitute unrelated results, and update hints consistently indicate that values can be replaced (#1313)
+- Connector search preserves query-only calls by searching companies, people, and lists by default (also `type=all`); explicit task queries fail validation before upstream work instead of returning unfiltered tasks (#1313)
+
+- **Cloudflare Worker runs tenants' tool calls concurrently with request-local credentials** — each call uses only its own session's Attio credential; the Worker no longer swaps `ATTIO_API_KEY`/`ATTIO_ACCESS_TOKEN` in the process environment or serializes every call behind one lock, so a slow tenant no longer stalls others. A request context with no usable credential now fails instead of falling back to the host environment or a cached client, and continuation cursors and attribute caches bind to the same active principal
+- **Cloudflare Worker preserves structured tool results** — HTTP clients receive the shared validated `structuredContent`, connector content, and nonretryable execution-error envelopes instead of losing machine-readable outcomes during serialization (#1312)
+- Resource reads now return sanitized protocol errors for invalid, missing, or inaccessible resources; resource discovery fails on upstream errors or unproven bounded completeness instead of returning a misleading partial catalog, and rejects unsupported cursors
+
+- **Stdio server no longer stays resident after the client closes stdin** — the performance tracker's cache-cleanup interval was registered as a ref'd timer, so an abandoned server kept its event loop open indefinitely and lingered as an orphan process; the interval now releases its hold on the loop while still firing on schedule. A client that never closes the pipe still leaves the server running (#1288)
+- **Test-data cleanup reads lists through `GET /v2/lists`** and reports unsupported notes cleanup without calling a nonexistent object slug (#620)
+
+### Removed
+
+- Removed the legacy resource-specific tool surface; all deployments now register the v2 catalog. See the [migration guide](docs/MIGRATION-GUIDE.md#migration-2-legacy-tools--universal-tools-1022) for removed names, payload migration, and the obsolete flag (#1022)
+
 ## [1.8.0] - 2026-09-08
 
 **TL;DR for Users**: Agents can now configure Attio list sharing (workspace and member-level access) directly through the list tools, and get error guidance that distinguishes plan limits from permission failures. (#1148)
@@ -25,40 +72,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Install scripts are now source-safe** — `install-claude-desktop.sh` runs its installer flow only when executed, not when sourced, so function-level tests and shell sourcing no longer trigger a live install run
 - **List 403 errors keep their Attio error code** — `createList`/`updateList` no longer flatten 403 responses into message-only errors, so agents get plan-upgrade or token-scope guidance instead of "Retry the operation"; client-side access validation failures are likewise categorized as `unsupported_input` instead of unexpected API failures (#1148)
 - **Deal stage titles with `>` are preserved** — `InputSanitizer` no longer strips standalone angle brackets, so values like `Not Qualified (MQL > SQL)` reach Attio byte-for-byte, and an explicit update with an invalid stage now returns an error instead of silently falling back to `ATTIO_DEFAULT_DEAL_STAGE` (#1277)
-
-## [Unreleased]
-
-### Added
-
-- **Tool capability discovery is now answerable without trial calls** — `capabilities_get` publishes the permitted capability manifest from the same registry `tools/list` reads: for every advertised tool, its input/output schemas plus action, supported resource types (including discovered custom-object slugs), read-only/destructive/idempotent flags, credential requirement, pagination kind and cap, and guidance on capability, boundaries, limits, and recovery. `aaa-health-check` returns the same permitted set for its mode, projected to its operation sections, so a search-only client can choose tools without widening its allowlist. Both surfaces are static: no Attio call, no credential, no credential material in output or logs. A listed tool is configured, not granted — authorization is still enforced on every call. See [capability discovery](docs/universal-tools/api-reference.md#capability-discovery-capabilities_get-u7)
-
-### Fixed
-
-- Search requests now reject unsupported query/filter/sort combinations before upstream work, including aliases and batches; connector filter/sort/mode/field/match controls and object-record `list_membership` filters are rejected rather than ignored; note and activity body searches no longer substitute unrelated results, and update hints consistently indicate that values can be replaced (#1313)
-- Connector search preserves query-only calls by searching companies, people, and lists by default (also `type=all`); explicit task queries fail validation before upstream work instead of returning unfiltered tasks (#1313)
-
-- **Cloudflare Worker runs tenants' tool calls concurrently with request-local credentials** — each call uses only its own session's Attio credential; the Worker no longer swaps `ATTIO_API_KEY`/`ATTIO_ACCESS_TOKEN` in the process environment or serializes every call behind one lock, so a slow tenant no longer stalls others. A request context with no usable credential now fails instead of falling back to the host environment or a cached client, and continuation cursors and attribute caches bind to the same active principal
-- **Cloudflare Worker preserves structured tool results** — HTTP clients receive the shared validated `structuredContent`, connector content, and nonretryable execution-error envelopes instead of losing machine-readable outcomes during serialization (#1312)
-- Resource reads now return sanitized protocol errors for invalid, missing, or inaccessible resources; resource discovery fails on upstream errors or unproven bounded completeness instead of returning a misleading partial catalog, and rejects unsupported cursors
-
-- **Stdio server no longer stays resident after the client closes stdin** — the performance tracker's cache-cleanup interval was registered as a ref'd timer, so an abandoned server kept its event loop open indefinitely and lingered as an orphan process; the interval now releases its hold on the loop while still firing on schedule. A client that never closes the pipe still leaves the server running (#1288)
-- **Test-data cleanup script no longer 404s on lists and notes** — lists are fetched via `GET /v2/lists` and deleted via `DELETE /v2/lists/{id}` (list resources, not object records), and notes requests exit with an explanatory notice instead of hitting the nonexistent `notes` object slug (#620)
-
-### Changed
-
-- **Default tools advertise one resource-first catalog** — names such as `records_search`, `records_create`, `lists_list`, `workspace_members_get`, and `diagnostics_get`. Prior default names (`search_records`, `get-lists`, and the rest of the map in `src/constants/tool-names.ts`) remain call-only aliases through v2.x, are omitted from `tools/list`, and are removable in v3.0.0. `MCP_DISABLE_TOOL_ALIASES=true` makes those prior names fail. Removed historical aliases (`search-records`, `create-record`, `records_search_batch`, and the other pre-v2 names in that file) do not resolve. `search`, `fetch`, and `aaa-health-check` are unchanged
-- **Every default tool now returns validated structured results** — list, workspace-member, diagnostic, and connector tools join the shared boundary; see the [result contract](docs/universal-tools/developer-guide.md#structured-surface-coverage-v2-boundary-d) and [client migration checklist](docs/MIGRATION-GUIDE.md#updating-a-client)
-- Universal read, metadata, interaction, and batch tools now return validated structured results; batch searches retain ordered query outcomes and item failures — see the [result contract](docs/universal-tools/developer-guide.md#structured-universal-reads-and-batches-v2-boundary-c)
-- **Cleanup script refactored into focused modules** — the 680-line `scripts/cleanup/index.ts` entry point is now a 55-line wrapper over `core/` (cli, preflight, orchestrator, resources, main), `processors/`, and `utils/`; per-resource fetch/filter/delete logic shares one safety pipeline (API-token filter → pattern filter → dry-run /tmp reports → batch delete) (#620)
-
-### Added
-
-- `bun run cleanup:test-data:lists` — dry-run/delete shortcut for the new lists resource
-- Unit coverage for the cleanup fetchers, creator filter, deleter endpoint routing, and the mass-deletion safety gate (`test/scripts/cleanup-resources.test.ts`, `test/scripts/cleanup-safety-gate.test.ts`)
-
-### Removed
-
-- Removed the legacy resource-specific tool surface; all deployments now register the v2 catalog. See the [migration guide](docs/MIGRATION-GUIDE.md#migration-2-legacy-tools--universal-tools-1022) for removed names, payload migration, and the obsolete flag (#1022)
 
 ## [1.7.0] - 2026-08-25
 
@@ -1036,7 +1049,9 @@ Users upgrading from v0.1.x should note:
 - Troubleshooting guides
 - Development and contribution guidelines
 
-[Unreleased]: https://github.com/kesslerio/attio-mcp-server/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/kesslerio/attio-mcp-server/compare/v2.0.1...HEAD
+[2.0.1]: https://github.com/kesslerio/attio-mcp-server/compare/v2.0.0...v2.0.1
+[2.0.0]: https://github.com/kesslerio/attio-mcp-server/compare/v1.8.0...v2.0.0
 [1.8.0]: https://github.com/kesslerio/attio-mcp-server/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/kesslerio/attio-mcp-server/compare/v1.6.1...v1.7.0
 [1.6.1]: https://github.com/kesslerio/attio-mcp-server/compare/v1.6.0...v1.6.1

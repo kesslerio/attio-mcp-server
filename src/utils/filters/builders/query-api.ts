@@ -9,7 +9,7 @@ import {
   PathConstraint,
   RelationshipQuery,
   TimeframeQuery,
-} from '../types.js';
+} from '@/utils/filters/types.js';
 
 const INTERACTION_ATTRIBUTES = new Set([
   'last_interaction',
@@ -102,8 +102,27 @@ export function createRelationshipQuery(
     throw new Error('Relationship query requires condition and value');
   }
 
-  // Create path for relationship navigation
-  // Example: ["company", "id"] for company relationships
+  const sourceAttribute =
+    sourceObjectType === 'people' && targetObjectType === 'companies'
+      ? 'company'
+      : sourceObjectType === 'companies' && targetObjectType === 'people'
+        ? 'team'
+        : undefined;
+
+  if (sourceAttribute) {
+    const attribute = targetAttribute === 'id' ? 'record_id' : targetAttribute;
+    const operator = condition === 'equals' ? 'value' : condition;
+    return {
+      filter: {
+        path: [
+          [sourceObjectType, sourceAttribute],
+          [targetObjectType, attribute],
+        ],
+        constraints: { [operator]: value },
+      },
+    };
+  }
+
   const path = [targetObjectType, targetAttribute];
 
   return createQueryApiFilter(path, condition, value);
@@ -118,7 +137,8 @@ export function createRelationshipQuery(
 export function createTimeframeQuery(
   config: TimeframeQuery
 ): AttioQueryApiFilter {
-  const { resourceType, attribute, startDate, endDate, operator } = config;
+  const { resourceType, attribute, startDate, endDate, operator, invertRange } =
+    config;
 
   // Validate required parameters
   if (!attribute) {
@@ -127,6 +147,22 @@ export function createTimeframeQuery(
 
   if (!operator) {
     throw new Error('Timeframe query requires operator');
+  }
+
+  const path = resourceType ? [[resourceType, attribute]] : [[attribute]];
+  const makeFilter = (constraints: Record<string, string>) =>
+    isInteractionAttribute(attribute)
+      ? { [attribute]: { interacted_at: constraints } }
+      : { path, constraints };
+
+  if (invertRange) {
+    const outside = [];
+    if (startDate) outside.push(makeFilter({ $lt: startDate }));
+    if (endDate) outside.push(makeFilter({ $gt: endDate }));
+    if (outside.length === 0) {
+      throw new Error('Timeframe query requires either startDate or endDate');
+    }
+    return { filter: outside.length === 1 ? outside[0] : { $or: outside } };
   }
 
   const buildConstraints = (): Record<string, string> => {
@@ -160,28 +196,7 @@ export function createTimeframeQuery(
     };
   };
 
-  const constraints = buildConstraints();
-
-  if (isInteractionAttribute(attribute)) {
-    return {
-      filter: {
-        [attribute]: {
-          interacted_at: constraints,
-        },
-      },
-    };
-  }
-
-  // Build the proper path - use resourceType + attribute if resourceType is provided
-  // Note: Attio API expects path as nested array format: [[objectType, attribute]]
-  const path = resourceType ? [[resourceType, attribute]] : [[attribute]];
-
-  return {
-    filter: {
-      path,
-      constraints,
-    },
-  };
+  return { filter: makeFilter(buildConstraints()) };
 }
 
 /**
