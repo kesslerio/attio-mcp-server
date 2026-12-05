@@ -115,38 +115,45 @@ If you prefer to run the MCP server in Docker:
 
 ## Understanding the URI Scheme
 
-Claude references Attio resources using the following URI format:
+Claude references Attio resources using the following URI formats:
 
-- Companies: `attio://companies/{company_id}`
-- People: `attio://people/{person_id}`
-- Lists: `attio://lists/{list_id}`
+- Static capabilities and schema catalog: `attio://catalog/capabilities`
+- Companies: `attio://companies/{id}`
+- People: `attio://people/{id}`
+- Lists: `attio://lists/{id}`
 
-These URIs serve as persistent identifiers for records across conversations.
+Record and list URIs serve as persistent identifiers across conversations and are
+advertised as URI templates via `resources/templates/list`. Templates describe
+addressability only and never promise that a specific record exists or is
+authorized.
 
 Resource IDs must be a single nonempty segment using letters, digits, `.`, `_`,
 `~`, or `-`, and cannot be `.` or `..`. Paths, percent escapes, query strings,
 and fragments are rejected.
 
 `resources/read` returns JSON text and preserves the requested URI in
-`contents[].uri`. Malformed, unsupported, or missing resources return a protocol
-invalid-params error (`-32602`); the maintained SDK maps the internal legacy
-resource-not-found code to this wire code for every supported protocol revision.
-Access failures and upstream outages return a sanitized internal protocol error
-(`-32603`). These are JSON-RPC errors, not tool `content`/`isError` results.
-Resource errors do not include upstream response bodies or credentials.
+`contents[].uri`. Reading `attio://catalog/capabilities` returns the static,
+mode-filtered capability and schema catalog with zero CRM calls and no workspace
+data or secrets. Reading a CRM record or list URI performs a fresh authorization
+check against Attio and is always marked private (`cacheScope: "private"`,
+`ttlMs: 0`) on 2026-07-28 connections. Malformed, unsupported, or missing
+resources return a protocol invalid-params error (`-32602`); the maintained SDK
+maps the internal legacy resource-not-found code to this wire code for every
+supported protocol revision. Access failures and upstream outages return a
+sanitized internal protocol error (`-32603`). These are JSON-RPC errors, not
+tool `content`/`isError` results. Resource errors do not include upstream
+response bodies or credentials.
 
-`resources/list` currently queries companies, people, and lists. Every fetch must
-succeed before it returns a catalog. Company and person queries are bounded to
-20 records each: if either page is full, completeness is unproven and discovery
-returns a protocol error instead of a partial catalog. Lists must carry confirmed
-exhaustion from the list operation. A genuinely empty catalog still returns
-`resources: []`. Discovery cursors, including an empty cursor, are unsupported
-and rejected before an upstream request; no `nextCursor` is fabricated.
+`resources/list` and `resources/templates/list` are completely static and
+CRM-independent: they list `attio://catalog/capabilities` and the
+company/person/list URI templates without calling Attio or requiring credentials.
+Discovery cursors, including an empty cursor, are unsupported and rejected with
+`-32602` before any work; no `nextCursor` is emitted.
 
-When discovery cannot establish a complete catalog, use `records_search` and
-`lists_list` to find identifiers, then read an authorized URI directly. A listing
-failure does not disable direct reads. This policy does not provide static,
-CRM-independent resource discovery.
+To browse workspace companies, people, or lists, use explicit paged tools such as
+`records_search` and `lists_list` to find identifiers, then read authorized
+`attio://` URIs directly. This replaces the earlier behavior that eagerly
+enumerated record samples during `resources/list`.
 
 ## Security Considerations
 

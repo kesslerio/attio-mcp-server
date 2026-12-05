@@ -398,27 +398,43 @@ describe('protocol 2026-07-28 raw stdio wire contract', () => {
       ],
     });
 
-    // resources/list (credential-sensitive -> private, 0 TTL)
+    // resources/list (static discovery -> public, 60s TTL, zero CRM calls)
+    const upstreamBeforeStaticDiscovery = upstreamRequests.length;
     const resourcesList = await client.request(5, 'resources/list', {
       _meta: modernMeta(),
     });
     expect(resourcesList.error).toBeUndefined();
     expect(resourcesList.result).toMatchObject({
       resultType: 'complete',
-      ttlMs: 0,
-      cacheScope: 'private',
+      ttlMs: 60_000,
+      cacheScope: 'public',
     });
     const resourceUris = (
       resourcesList.result?.resources as Array<{ uri: string }>
     ).map((r) => r.uri);
-    expect(resourceUris).toEqual([
-      `attio://companies/${company.id.record_id}`,
-      `attio://people/${person.id.record_id}`,
-      `attio://lists/${list.id.list_id}`,
-    ]);
+    expect(resourceUris).toEqual(['attio://catalog/capabilities']);
 
-    // resources/read (credential-sensitive -> private, 0 TTL)
-    const resourceRead = await client.request(6, 'resources/read', {
+    // resources/read on static catalog URI (public, 60s TTL, zero CRM calls)
+    const staticCatalogRead = await client.request(6, 'resources/read', {
+      _meta: modernMeta(),
+      uri: 'attio://catalog/capabilities',
+    });
+    expect(staticCatalogRead.error).toBeUndefined();
+    expect(staticCatalogRead.result).toMatchObject({
+      resultType: 'complete',
+      ttlMs: 60_000,
+      cacheScope: 'public',
+      contents: [
+        expect.objectContaining({
+          uri: 'attio://catalog/capabilities',
+          mimeType: 'application/json',
+        }),
+      ],
+    });
+    expect(upstreamRequests).toHaveLength(upstreamBeforeStaticDiscovery);
+
+    // resources/read on CRM record URI (credential-sensitive -> private, 0 TTL)
+    const resourceRead = await client.request(7, 'resources/read', {
       _meta: modernMeta(),
       uri: `attio://companies/${company.id.record_id}`,
     });
@@ -473,7 +489,28 @@ describe('protocol 2026-07-28 raw stdio wire contract', () => {
       cacheScope: 'private',
     });
 
-    const readWithResponses = await client.request(4, 'resources/read', {
+    const resourcesListWithState = await client.request(4, 'resources/list', {
+      _meta: modernMeta(),
+      requestState: 'state-3',
+    });
+    expect(resourcesListWithState.result).toMatchObject({
+      resultType: 'complete',
+      ttlMs: 0,
+      cacheScope: 'private',
+    });
+
+    const staticReadWithResponses = await client.request(5, 'resources/read', {
+      _meta: modernMeta(),
+      inputResponses: { step1: { action: 'accept' } },
+      uri: 'attio://catalog/capabilities',
+    });
+    expect(staticReadWithResponses.result).toMatchObject({
+      resultType: 'complete',
+      ttlMs: 0,
+      cacheScope: 'private',
+    });
+
+    const readWithResponses = await client.request(6, 'resources/read', {
       _meta: modernMeta(),
       inputResponses: { step1: { action: 'accept' } },
       uri: `attio://companies/${company.id.record_id}`,

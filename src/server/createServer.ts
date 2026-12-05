@@ -45,9 +45,12 @@ const SERVER_INFO = {
 
 /**
  * Per-operation cache hints for protocol revision 2026-07-28.
- * Static discovery surfaces are publicly cacheable; credential-sensitive
- * CRM resource surfaces start private with a zero TTL. Legacy 2025-era
- * responses never emit cache fields.
+ * Static discovery surfaces (including static `resources/list` and
+ * `resources/templates/list`) are publicly cacheable; `resources/read`
+ * defaults to private with a zero TTL so CRM record/list reads never become
+ * shared-cache public data (the static catalog URI opts into public caching
+ * explicitly on normal modern requests). Legacy 2025-era responses never emit
+ * cache fields.
  */
 export const SERVER_CACHE_HINTS = {
   'server/discover': { ttlMs: 60_000, cacheScope: 'public' as const },
@@ -57,7 +60,7 @@ export const SERVER_CACHE_HINTS = {
     ttlMs: 60_000,
     cacheScope: 'public' as const,
   },
-  'resources/list': { ttlMs: 0, cacheScope: 'private' as const },
+  'resources/list': { ttlMs: 60_000, cacheScope: 'public' as const },
   'resources/read': { ttlMs: 0, cacheScope: 'private' as const },
 } as const;
 
