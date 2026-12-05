@@ -9,7 +9,31 @@
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/kesslerio/attio-mcp-server)
 [![npm provenance](https://img.shields.io/npm/attio-mcp/provenance)](https://www.npmjs.com/package/attio-mcp)
 
-Model Context Protocol (MCP) server for [Attio](https://attio.com/). Connects Claude, ChatGPT, Cursor, and other MCP clients directly to your Attio workspace to search, read, update, and manage companies, people, deals, tasks, lists, notes, meetings, call recordings, transcripts, threads, and custom objects.
+Model Context Protocol (MCP) server for [Attio](https://attio.com/). Built as a headless control plane so autonomous GTM agents can read, configure, and mutate Attio CRM safely without a human clicking through the web UI.
+
+## Who this is for (Vision TL;DR)
+
+Read the full acceptance policy in [VISION.md](./VISION.md).
+
+`attio-mcp-server` is built for **GTM engineers, RevOps builders, and technical founders** running autonomous or high-volume agents (Claude Code, Codex, cron/webhook workers, and internal bots) against Attio.
+
+Attio's official hosted MCP (`mcp.attio.com`) is designed for interactive browser chat over thin 1:1 endpoints. `attio-mcp-server` is built for headless agent operations where thin pass-through wrappers fall short:
+
+- **Gated high-leverage mutations**: `records_merge` defaults to `dry_run: true` with `plan_fingerprint` confirmation and per-object dangerous-fill rules; `records_upsert` aborts on ambiguous matches; `records_batch` and `records_delete` stay first-class; uncertain writes never auto-retry.
+- **Structured, token-efficient context**: every tool returns Zod-validated `structuredContent` alongside concise readable summaries, with static zero-CRM-call discovery (`capabilities_get`, `attio://catalog/capabilities`).
+- **Strict boundaries and governance**: request-local credentials that fail closed without host fallback, search-only mode (`ATTIO_MCP_TOOL_MODE=search`), untrusted-data framing on notes/comments/transcripts, and exact `Origin` validation.
+- **Headless deployment freedom**: runs identically over local stdio, API-key automation, and self-hosted or hosted Cloudflare Workers with OAuth 2.1 and shared cross-replica cursor keys.
+
+### Concrete Examples
+
+1. **Dedupe person and company twins without losing synced activity**
+   A RevOps agent finds two duplicate person records (one from form ingest, one from email enrichment). Calling `records_merge` with `resource_type: "people"` first returns a dry-run field plan flagging `email_addresses` uniqueness and `company` mismatches plus a `plan_fingerprint`. After review, passing `dry_run: false`, `confirm: true`, and `plan_fingerprint` executes Attio's native merge atomically so synced emails and calendar meetings survive instead of being lost in a manual copy-and-delete.
+2. **Idempotent lead enrichment from a webhook or coding agent**
+   An enrichment script calls `records_upsert` matched on `email_addresses` or `domains`. If zero records match, it creates one; if one matches, it updates only changed fields (returning `noop` when nothing changed); if two match, it aborts with both candidate IDs instead of silently polluting the CRM.
+3. **Full deal context and note updates in one agent session**
+   Before a renewal call, an agent calls `workspace_identity_get` to confirm the active workspace, reads record discussions with `threads_list` and `threads_get`, opens a copied Attio call link with `call_transcripts_get`, fetches the full discovery note via `notes_get`, and updates it in markdown via `notes_update`.
+4. **Reliable pagination and list management at scale**
+   A GTM bot queries a large prospecting list over a multi-replica Cloudflare Worker. `list_entries_list` returns concise summaries with `structuredContent`, steps down page size cleanly on Attio `429` / `Retry-After` limits, and continues `next_cursor` across different Worker isolates using the shared `CURSOR_KEYRING`.
 
 ## Overview
 
