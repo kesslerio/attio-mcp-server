@@ -2,6 +2,7 @@ import type { CallToolResult } from '@modelcontextprotocol/server';
 import { AjvJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/ajv';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAttioClient } from '@/api/attio-client.js';
+import { DEFAULT_RETRY_CONFIG } from '@/api/operations/retry.js';
 import {
   ThreadReadError,
   getComment,
@@ -209,29 +210,35 @@ describe('Attio thread and comment API operations', () => {
   it('maps Attio HTTP errors and malformed payloads to static ThreadReadError messages', async () => {
     installMock();
     const secretMarker = 'RAW_UPSTREAM_COMMENT_SECRET_123';
+    const originalMaxRetries = DEFAULT_RETRY_CONFIG.maxRetries;
+    DEFAULT_RETRY_CONFIG.maxRetries = 0;
 
-    for (const [status, expectedSnippet] of [
-      [400, 'rejected the lookup'],
-      [401, 'rejected this credential'],
-      [403, 'denied this lookup'],
-      [404, 'could not find'],
-      [429, 'rate-limited'],
-    ] as const) {
-      get.mockRejectedValueOnce({
-        isAxiosError: true,
-        response: { status, data: { message: secretMarker } },
-      });
-      await expect(getComment(commentId)).rejects.toMatchObject({
-        status,
-        message: expect.stringContaining(expectedSnippet),
-      });
-      get.mockRejectedValueOnce({
-        isAxiosError: true,
-        response: { status, data: { message: secretMarker } },
-      });
-      await expect(getComment(commentId)).rejects.not.toMatchObject({
-        message: expect.stringContaining(secretMarker),
-      });
+    try {
+      for (const [status, expectedSnippet] of [
+        [400, 'rejected the lookup'],
+        [401, 'rejected this credential'],
+        [403, 'denied this lookup'],
+        [404, 'could not find'],
+        [429, 'rate-limited'],
+      ] as const) {
+        get.mockRejectedValueOnce({
+          isAxiosError: true,
+          response: { status, data: { message: secretMarker } },
+        });
+        await expect(getComment(commentId)).rejects.toMatchObject({
+          status,
+          message: expect.stringContaining(expectedSnippet),
+        });
+        get.mockRejectedValueOnce({
+          isAxiosError: true,
+          response: { status, data: { message: secretMarker } },
+        });
+        await expect(getComment(commentId)).rejects.not.toMatchObject({
+          message: expect.stringContaining(secretMarker),
+        });
+      }
+    } finally {
+      DEFAULT_RETRY_CONFIG.maxRetries = originalMaxRetries;
     }
 
     get.mockResolvedValueOnce({ data: { unexpected: true } });

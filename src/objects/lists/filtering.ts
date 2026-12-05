@@ -5,7 +5,11 @@ import { UniversalValidationError } from '@/handlers/tool-configs/universal/erro
 import { getLazyAttioClient } from '@/api/lazy-client.js';
 import { FilterValue } from '@/types/api-operations.js';
 import type { AttioListEntry } from '@/types/attio.js';
-import { ListEntryFilters } from '@/api/operations/index.js';
+import {
+  executeScoreAwarePaginatedListRead,
+  ListEntryFilters,
+  type RetryConfig,
+} from '@/api/operations/index.js';
 import { hasErrorResponse } from '@/types/list-types.js';
 import { createScopedLogger } from '@/utils/logger.js';
 import {
@@ -23,7 +27,8 @@ export async function filterListEntries(
   condition: string,
   value: unknown,
   limit: number = 20,
-  offset: number = 0
+  offset: number = 0,
+  retryConfig?: Partial<RetryConfig>
 ): Promise<AttioListEntry[]> {
   if (!listId || typeof listId !== 'string') {
     throw new UniversalValidationError(
@@ -54,7 +59,7 @@ export async function filterListEntries(
     matchAny: false,
   };
 
-  return getListEntries(listId, limit, offset, filters);
+  return getListEntries(listId, limit, offset, filters, retryConfig);
 }
 
 /**
@@ -64,7 +69,8 @@ export async function advancedFilterListEntries(
   listId: string,
   filters: ListEntryFilters,
   limit: number = 20,
-  offset: number = 0
+  offset: number = 0,
+  retryConfig?: Partial<RetryConfig>
 ): Promise<AttioListEntry[]> {
   if (!listId || typeof listId !== 'string') {
     throw new UniversalValidationError(
@@ -82,7 +88,7 @@ export async function advancedFilterListEntries(
     );
   }
 
-  return getListEntries(listId, limit, offset, filters);
+  return getListEntries(listId, limit, offset, filters, retryConfig);
 }
 
 /**
@@ -95,7 +101,8 @@ export async function filterListEntriesByParent(
   condition: string,
   value: unknown,
   limit: number = 20,
-  offset: number = 0
+  offset: number = 0,
+  retryConfig?: Partial<RetryConfig>
 ): Promise<AttioListEntry[]> {
   if (!listId || typeof listId !== 'string') {
     throw new UniversalValidationError(
@@ -131,32 +138,43 @@ export async function filterListEntriesByParent(
       value
     );
 
-    const payload = {
-      limit,
-      offset,
-      expand: ['record'],
-      path,
-      constraints,
-    };
-
-    if (process.env.NODE_ENV === 'development') {
-      const log = createScopedLogger(
-        'objects.lists',
-        'filterListEntriesByParent'
-      );
-      log.info('Filtering with path-based filter', {
-        listId,
-        parentObjectType,
-        parentAttributeSlug,
-        condition,
-        value,
-        payload,
-      });
-    }
-
     const endpoint = `/lists/${listId}/entries/query`;
-    const response = await api.post(endpoint, payload);
-    const entries = processListEntries(response.data.data || []);
+
+    const entries = await executeScoreAwarePaginatedListRead(
+      async (pageLimit, pageOffset) => {
+        const payload = {
+          limit: pageLimit,
+          offset: pageOffset,
+          expand: ['record'],
+          path,
+          constraints,
+        };
+
+        if (process.env.NODE_ENV === 'development') {
+          const log = createScopedLogger(
+            'objects.lists',
+            'filterListEntriesByParent'
+          );
+          log.info('Filtering with path-based filter', {
+            listId,
+            parentObjectType,
+            parentAttributeSlug,
+            condition,
+            value,
+            payload,
+          });
+        }
+
+        const response = await api.post(endpoint, payload);
+        return processListEntries(response.data.data || []);
+      },
+      {
+        limit,
+        offset,
+        retryConfig,
+        operationName: 'filterListEntriesByParent',
+      }
+    );
 
     if (process.env.NODE_ENV === 'development') {
       createScopedLogger('objects.lists', 'filterListEntriesByParent').info(
@@ -190,7 +208,8 @@ export async function filterListEntriesByParentId(
   listId: string,
   recordId: string,
   limit: number = 20,
-  offset: number = 0
+  offset: number = 0,
+  retryConfig?: Partial<RetryConfig>
 ): Promise<AttioListEntry[]> {
   return filterListEntriesByParent(
     listId,
@@ -199,6 +218,7 @@ export async function filterListEntriesByParentId(
     'equals',
     recordId,
     limit,
-    offset
+    offset,
+    retryConfig
   );
 }
