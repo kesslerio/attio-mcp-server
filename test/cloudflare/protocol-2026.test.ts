@@ -237,9 +237,14 @@ describe('Cloudflare Worker 2026-07-28 HTTP wire contract', () => {
     ).map((resource) => resource.uri);
     expect(resourceUris).toEqual(['attio://catalog/capabilities']);
 
-    const catalogReadRes = await postRpc(worker, validBearer, 'resources/read', {
-      uri: 'attio://catalog/capabilities',
-    });
+    const catalogReadRes = await postRpc(
+      worker,
+      validBearer,
+      'resources/read',
+      {
+        uri: 'attio://catalog/capabilities',
+      }
+    );
     expect(catalogReadRes.status).toBe(200);
     expect(catalogReadRes.headers.get('mcp-session-id')).toBeNull();
     const catalogReadBody = (await catalogReadRes.json()) as JsonRpcReply;
