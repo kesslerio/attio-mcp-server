@@ -384,8 +384,13 @@ export function isMutationCompletionUncertain(error: unknown): boolean {
       ? (error as AxiosErrorLike).response?.status
       : undefined;
   return (
-    !(typeof status === 'number' && status >= 400 && status < 500) ||
-    classifyToolExecutionError(error) === 'RESULT_ENCODING_FAILED'
+    !(
+      typeof status === 'number' &&
+      status >= 400 &&
+      status < 500 &&
+      status !== 408 &&
+      status !== 429
+    ) || classifyToolExecutionError(error) === 'RESULT_ENCODING_FAILED'
   );
 }
 

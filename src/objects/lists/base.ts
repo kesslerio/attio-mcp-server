@@ -8,6 +8,7 @@ import { getLazyAttioClient } from '@/api/lazy-client.js';
 import {
   getAllLists as getGenericLists,
   getListDetails as getGenericListDetails,
+  type RetryConfig,
 } from '@/api/operations/index.js';
 import { EnhancedApiError } from '@/errors/enhanced-api-errors.js';
 import { AttioApiError } from '@/errors/api-errors.js';
@@ -27,9 +28,10 @@ import {
  */
 export async function getLists(
   objectSlug?: string,
-  limit: number = 20
+  limit: number = 20,
+  retryConfig?: Partial<RetryConfig>
 ): Promise<AttioList[]> {
-  const lists = await getGenericLists(objectSlug, limit);
+  const lists = await getGenericLists(objectSlug, limit, retryConfig);
   return Object.defineProperty(asListArray(lists), 'truncated', {
     value: (lists as AttioList[] & { truncated?: boolean }).truncated ?? true,
   });
@@ -38,8 +40,11 @@ export async function getLists(
 /**
  * Gets details for a specific list.
  */
-export async function getListDetails(listId: string): Promise<AttioList> {
-  const list = await getGenericListDetails(listId);
+export async function getListDetails(
+  listId: string,
+  retryConfig?: Partial<RetryConfig>
+): Promise<AttioList> {
+  const list = await getGenericListDetails(listId, retryConfig);
   return ensureListShape(list);
 }
 

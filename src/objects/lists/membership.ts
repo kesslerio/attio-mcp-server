@@ -3,6 +3,11 @@
  */
 import { UniversalValidationError } from '@/handlers/tool-configs/universal/errors/validation-errors.js';
 import { getLazyAttioClient } from '@/api/lazy-client.js';
+import {
+  callWithRetry,
+  LIST_READ_RETRY_CONFIG,
+  type RetryConfig,
+} from '@/api/operations/retry.js';
 import { ResourceType } from '@/types/attio.js';
 import { ListEntryValues, ListMembership } from '@/types/list-types.js';
 import { getErrorMessage } from '@/types/error-interfaces.js';
@@ -14,7 +19,8 @@ export async function getRecordListMemberships(
   recordId: string,
   objectType?: string,
   includeEntryValues: boolean = false,
-  batchSize: number = 5
+  batchSize: number = 5,
+  retryConfig?: Partial<RetryConfig>
 ): Promise<ListMembership[]> {
   if (!recordId || typeof recordId !== 'string' || !isValidUUID(recordId)) {
     return [];
@@ -43,8 +49,10 @@ export async function getRecordListMemberships(
 
     for (const objType of typesToQuery) {
       try {
-        const response = await api.get(
-          `/objects/${objType}/records/${recordId}/entries`
+        const response = await callWithRetry(
+          () => api.get(`/objects/${objType}/records/${recordId}/entries`),
+          { ...LIST_READ_RETRY_CONFIG, ...retryConfig },
+          { uncertainMutation: false }
         );
         truncated ||=
           Boolean(response?.data?.meta?.next_cursor) ||
