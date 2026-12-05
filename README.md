@@ -1,15 +1,24 @@
-[![MseeP.ai Security Assessment Badge](https://mseep.net/pr/kesslerio-attio-mcp-server-badge.png)](https://mseep.net/app/kesslerio-attio-mcp-server)
-
 # Attio MCP Server
 
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-[![npm version](https://badge.fury.io/js/attio-mcp.svg)](https://badge.fury.io/js/attio-mcp)
-[![Node.js Version](https://img.shields.io/badge/node-%3E%3D20.0.0-brightgreen.svg)](https://nodejs.org/)
+[![npm version](https://img.shields.io/npm/v/attio-mcp)](https://www.npmjs.com/package/attio-mcp)
+[![npm downloads](https://img.shields.io/npm/dm/attio-mcp)](https://www.npmjs.com/package/attio-mcp)
 [![GitHub Release](https://img.shields.io/github/v/release/kesslerio/attio-mcp-server)](https://github.com/kesslerio/attio-mcp-server/releases)
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/kesslerio/attio-mcp-server)
-[![npm provenance](https://img.shields.io/npm/attio-mcp/provenance)](https://www.npmjs.com/package/attio-mcp)
+[![CI](https://img.shields.io/github/actions/workflow/status/kesslerio/attio-mcp-server/ci.yml?branch=main&label=CI)](https://github.com/kesslerio/attio-mcp-server/actions/workflows/ci.yml)
+[![MCP Protocol](https://img.shields.io/badge/MCP-2026--07--28%20%2B%20legacy-blue)](./docs/mcp-protocol-communication.md)
+[![Node.js Version](https://img.shields.io/badge/node-%3E%3D20.0.0-brightgreen.svg)](https://nodejs.org/)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
 Model Context Protocol (MCP) server for [Attio](https://attio.com/). Built as a headless control plane so autonomous GTM agents can read, configure, and mutate Attio CRM safely without a human clicking through the web UI.
+
+[![Install in VS Code](https://img.shields.io/badge/VS%20Code-Install%20attio--mcp-007ACC?logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=attio-mcp&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22attio-mcp%22%5D%2C%22env%22%3A%7B%22ATTIO_API_KEY%22%3A%22%24%7Binput%3Aattio-api-key%7D%22%7D%7D)
+
+```bash
+# Claude Code
+claude mcp add attio -e ATTIO_API_KEY=your_api_key_here -- npx -y attio-mcp
+
+# Codex CLI
+codex mcp add attio --env ATTIO_API_KEY=your_api_key_here -- npx -y attio-mcp
+```
 
 ## Who this is for (Vision TL;DR)
 
@@ -104,7 +113,7 @@ See [docs/mcp-protocol-communication.md](./docs/mcp-protocol-communication.md) a
 | Claude Desktop       | Supported (recommended)  | Supported                  |
 | Claude Web / Mobile  | N/A                      | Supported                  |
 | ChatGPT (Pro / Plus) | N/A                      | Supported (recommended)    |
-| Cursor IDE           | Supported                | Supported                  |
+| Grok Build           | Supported                | Supported                  |
 | Claude Code (CLI)    | Supported (recommended)  | Partial                    |
 
 ### Tier 1: Shell Installers
@@ -117,7 +126,7 @@ One-command installers configure `attio-mcp` for your local client, back up exis
 curl -fsSL https://raw.githubusercontent.com/kesslerio/attio-mcp-server/main/scripts/install-claude-desktop.sh | bash
 ```
 
-**Cursor IDE**:
+**Grok Build**:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/kesslerio/attio-mcp-server/main/scripts/install-cursor.sh | bash
@@ -164,9 +173,9 @@ Quit and reopen Claude Desktop after saving.
 </details>
 
 <details>
-<summary><strong>Cursor IDE</strong></summary>
+<summary><strong>Grok Build</strong></summary>
 
-Edit `~/.cursor/mcp.json`:
+Add `attio-mcp` to your Grok Build MCP config (`~/.cursor/mcp.json`):
 
 ```json
 {
@@ -181,7 +190,7 @@ Edit `~/.cursor/mcp.json`:
 }
 ```
 
-Restart Cursor after saving.
+Restart Grok Build after saving.
 
 </details>
 
