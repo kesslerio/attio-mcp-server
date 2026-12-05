@@ -104,17 +104,12 @@ if (!isMain) {
     }
 
     // Dynamic imports to avoid loading modules during help/version
-    const { StdioServerTransport } =
-      await import('@modelcontextprotocol/server/stdio');
+    const { serveStdio } = await import('@modelcontextprotocol/server/stdio');
     const { createServer } = await import('./server/createServer.js');
     const { error: logError, OperationType } =
       await import('./utils/logger.js');
 
     try {
-      // Create the configured MCP server
-      console.error('[mcp:cli] Creating server instance');
-      const mcpServer = createServer();
-
       // Handle EPIPE errors gracefully (broken pipe during shutdown)
       process.stdout.on('error', (error: NodeJS.ErrnoException) => {
         if (error.code === 'EPIPE') {
@@ -146,10 +141,25 @@ if (!isMain) {
         }
       });
 
-      // Connect to stdio transport - this is all we need!
-      console.error('[mcp:cli] Connecting to stdio transport');
-      const transport = new StdioServerTransport();
-      await mcpServer.connect(transport);
+      // Serve modern (2026-07-28) and legacy (2025-era) MCP clients through
+      // the explicit SDK stdio entry and shared server factory.
+      console.error('[mcp:cli] Starting stdio server');
+      serveStdio(() => createServer(), {
+        legacy: 'serve',
+        onerror: (error) => {
+          if ((error as NodeJS.ErrnoException).code === 'EPIPE') {
+            process.exit(0);
+          }
+          logError(
+            'main',
+            'Stdio transport error',
+            error,
+            { pid: process.pid },
+            'stdio-error',
+            OperationType.SYSTEM
+          );
+        },
+      });
       console.error('[mcp:cli] Server connected and ready');
 
       // Server is now running and will process requests via stdio

@@ -20,7 +20,11 @@ import { withGlobalContext } from '@/api/lazy-client.js';
 
 // Import from modular components
 import { findToolConfig } from '@/handlers/tools/registry.js';
-import { getToolsListPayload } from '@/utils/mcp-discovery.js';
+import {
+  getToolsListPayload,
+  isNonCacheableModernRequest,
+  NON_CACHEABLE_HINT,
+} from '@/utils/mcp-discovery.js';
 import { executeToolRequest } from '@/handlers/tools/dispatcher.js';
 import { initializeToolContext } from '@/handlers/tools/dispatcher/logging.js';
 import { createSecureToolErrorResult } from '@/utils/secure-error-handler.js';
@@ -36,8 +40,30 @@ interface LooseCallToolRequest extends Omit<CallToolRequest, 'params'> {
   params: {
     name: string;
     arguments?: Record<string, unknown>;
+    _meta?: CallToolRequest['params']['_meta'];
+    inputResponses?: Record<string, unknown>;
+    requestState?: string;
     [key: string]: unknown; // Allow additional properties
   };
+}
+
+/**
+ * Extract reserved MCP protocol fields so they remain outside business/CRM arguments.
+ */
+function pickReservedProtocolParams(
+  params: LooseCallToolRequest['params']
+): Record<string, unknown> {
+  const protocolParams: Record<string, unknown> = {};
+  if ('_meta' in params && params._meta !== undefined) {
+    protocolParams._meta = params._meta;
+  }
+  if ('inputResponses' in params && params.inputResponses !== undefined) {
+    protocolParams.inputResponses = params.inputResponses;
+  }
+  if ('requestState' in params && params.requestState !== undefined) {
+    protocolParams.requestState = params.requestState;
+  }
+  return protocolParams;
 }
 
 /**
@@ -48,10 +74,14 @@ interface LooseCallToolRequest extends Omit<CallToolRequest, 'params'> {
  * 1. Standard format: { name: "tool", arguments: { query: "value" } }
  * 2. Loose format: { name: "tool", query: "value" }
  *
+ * Reserved protocol fields (`_meta`, `inputResponses`, `requestState`) are
+ * always preserved on `params` outside `arguments` so they never leak into
+ * business/CRM attributes.
+ *
  * @param request - The incoming tool request (may have loose arguments)
  * @returns Normalized request with proper arguments structure
  */
-function normalizeToolRequest(
+export function normalizeToolRequest(
   request: CallToolRequest | LooseCallToolRequest
 ): CallToolRequest {
   // Validate request structure
@@ -59,32 +89,44 @@ function normalizeToolRequest(
     throw new Error('Invalid tool request: missing params or tool name');
   }
 
+  const rawParams = request.params as LooseCallToolRequest['params'];
+  const protocolParams = pickReservedProtocolParams(rawParams);
+
   // Type guard to check if arguments are already properly wrapped
-  if ('arguments' in request.params && request.params.arguments !== undefined) {
+  if ('arguments' in rawParams && rawParams.arguments !== undefined) {
     // Validate argument size to prevent DoS
-    const argSize = JSON.stringify(request.params.arguments).length;
+    const argSize = JSON.stringify(rawParams.arguments).length;
     if (argSize > MAX_ARGUMENT_SIZE) {
       throw new Error(
         `Tool arguments too large: ${argSize} bytes (max: ${MAX_ARGUMENT_SIZE})`
       );
     }
 
-    // Return clean request with only name and arguments
-    // This ensures no extra parameters pollute the request
+    // Preserve reserved protocol fields outside business arguments
     return {
       ...request,
       params: {
-        name: request.params.name,
-        arguments: request.params.arguments,
+        ...protocolParams,
+        name: rawParams.name,
+        arguments: rawParams.arguments,
       },
     };
   }
 
-  // Handle loose arguments format
-  const params = request.params as LooseCallToolRequest['params'];
-  const { name, ...potentialArgs } = params;
+  // Handle loose arguments format, keeping reserved protocol fields out of arguments
+  const {
+    name,
+    _meta: _ignoredMeta,
+    inputResponses: _ignoredInputResponses,
+    requestState: _ignoredRequestState,
+    ...potentialArgs
+  } = rawParams;
+  void _ignoredMeta;
+  void _ignoredInputResponses;
+  void _ignoredRequestState;
 
-  // If there are additional params beyond 'name', treat them as arguments
+  // If there are additional business params beyond 'name' and protocol fields,
+  // treat them as arguments
   const hasAdditionalParams = Object.keys(potentialArgs).length > 0;
 
   if (hasAdditionalParams) {
@@ -111,21 +153,23 @@ function normalizeToolRequest(
       );
     }
 
-    // Create normalized request with wrapped arguments
+    // Create normalized request with wrapped arguments and preserved protocol fields
     return {
       ...request,
       params: {
+        ...protocolParams,
         name,
         arguments: potentialArgs,
       },
     };
   }
 
-  // No additional params, tool might not need arguments
+  // No additional business params, tool might not need arguments
   return {
     ...request,
     params: {
-      name: request.params.name,
+      ...protocolParams,
+      name: rawParams.name,
       arguments: undefined,
     },
   };
@@ -142,8 +186,14 @@ export function registerToolHandlers(
   context?: ServerContext
 ): void {
   // Handler for listing available tools
-  server.setRequestHandler('tools/list', async () => {
+  server.setRequestHandler('tools/list', async (_request, extra) => {
     const { tools } = getToolsListPayload();
+    if (isNonCacheableModernRequest(extra)) {
+      return {
+        tools,
+        ...NON_CACHEABLE_HINT,
+      };
+    }
     return {
       tools,
     };
