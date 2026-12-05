@@ -92,7 +92,12 @@ describe.each([
         expect(connector.isError).not.toBe(true);
         expect(connector.content[0]).toMatchObject({ type: 'text' });
         expect((await client.listPrompts()).prompts.length).toBeGreaterThan(0);
-        expect((await client.listResources()).resources).toEqual([]);
+        expect((await client.listResources()).resources).toEqual([
+          expect.objectContaining({
+            uri: 'attio://catalog/capabilities',
+            mimeType: 'application/json',
+          }),
+        ]);
         await expect(
           client.callTool({ name: 'unknown-tool' })
         ).rejects.toMatchObject({ code: -32602 });

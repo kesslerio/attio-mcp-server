@@ -229,17 +229,31 @@ describe('Cloudflare Worker 2026-07-28 HTTP wire contract', () => {
     const resourcesBody = (await resourcesRes.json()) as JsonRpcReply;
     expect(resourcesBody.result).toMatchObject({
       resultType: 'complete',
-      ttlMs: 0,
-      cacheScope: 'private',
+      ttlMs: 60_000,
+      cacheScope: 'public',
     });
     const resourceUris = (
       resourcesBody.result?.resources as Array<{ uri: string }>
     ).map((resource) => resource.uri);
-    expect(resourceUris).toEqual([
-      `attio://companies/${company.id.record_id}`,
-      `attio://people/${person.id.record_id}`,
-      `attio://lists/${list.id.list_id}`,
-    ]);
+    expect(resourceUris).toEqual(['attio://catalog/capabilities']);
+
+    const catalogReadRes = await postRpc(worker, validBearer, 'resources/read', {
+      uri: 'attio://catalog/capabilities',
+    });
+    expect(catalogReadRes.status).toBe(200);
+    expect(catalogReadRes.headers.get('mcp-session-id')).toBeNull();
+    const catalogReadBody = (await catalogReadRes.json()) as JsonRpcReply;
+    expect(catalogReadBody.result).toMatchObject({
+      resultType: 'complete',
+      ttlMs: 60_000,
+      cacheScope: 'public',
+      contents: [
+        expect.objectContaining({
+          uri: 'attio://catalog/capabilities',
+          mimeType: 'application/json',
+        }),
+      ],
+    });
 
     const readRes = await postRpc(worker, validBearer, 'resources/read', {
       uri: `attio://companies/${company.id.record_id}`,

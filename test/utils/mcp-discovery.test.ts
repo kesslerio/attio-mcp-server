@@ -11,6 +11,9 @@ import {
   getCapabilityManifest,
   getPermittedToolDescriptors,
   getPromptsListPayload,
+  getResourceTemplatesPayload,
+  getStaticResourceCatalog,
+  getStaticResourcesPayload,
 } from '@/utils/mcp-discovery.js';
 import {
   capabilitiesGetConfig,
@@ -79,6 +82,9 @@ async function collectDiscoveryPayloads(): Promise<string> {
   const chunks: string[] = [];
   chunks.push(JSON.stringify(getToolsListPayload()));
   chunks.push(JSON.stringify(getPromptsListPayload()));
+  chunks.push(JSON.stringify(getStaticResourcesPayload()));
+  chunks.push(JSON.stringify(getResourceTemplatesPayload()));
+  chunks.push(JSON.stringify(getStaticResourceCatalog()));
   chunks.push(JSON.stringify(getCapabilityManifest()));
 
   const manifest = await (
