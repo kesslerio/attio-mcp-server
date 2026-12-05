@@ -8,9 +8,26 @@ export {
   callWithRetry,
   calculateRetryDelay,
   isRetryableError,
+  isRateLimitError,
+  getRetryErrorStatus,
+  parseRetryAfterHeader,
+  extractRetryAfterMs,
   DEFAULT_RETRY_CONFIG,
+  LIST_READ_RETRY_CONFIG,
+  DEFAULT_MAX_RETRY_AFTER_MS,
 } from './retry.js';
-export type { RetryConfig } from './retry.js';
+export type {
+  RetryConfig,
+  RetryAttemptContext,
+  RetryAttemptInfo,
+} from './retry.js';
+export {
+  executeScoreAwarePaginatedListRead,
+  computeFallbackPageLimit,
+  SCORE_AWARE_MIN_CHUNK_LIMIT,
+  SCORE_AWARE_MAX_CHUNK_LIMIT,
+} from './list-backoff.js';
+export type { ScoreAwarePaginatedReadOptions } from './list-backoff.js';
 
 // Re-export all types
 export type {

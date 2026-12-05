@@ -10,9 +10,9 @@ export interface ApiError {
   message: string;
   response?: {
     status: number;
-    statusText: string;
+    statusText?: string;
     data?: unknown;
-    headers?: Record<string, string>;
+    headers?: Record<string, unknown>;
   };
   request?: unknown;
   code?: string;
