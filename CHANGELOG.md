@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Deployment-owned shared cursor keyring for HTTP replicas** — HTTP/Worker serving now accepts a deployment-bound `CURSOR_KEYRING` (`activeKeyId` + up to 4 previous keys for rotation overlap) and derives independent 256-bit AEAD sealing and HMAC scope-fingerprinting keys per key ID via HKDF-SHA256 bound to the deployment identifier. Separate HTTP replicas and restarted Workers can continue each other's valid cursors while retaining tenant/operation/resource/filter/sort/page-size/expiry/tamper checks and fresh upstream authorization; missing or invalid HTTP cursor keyrings fail explicitly with HTTP `503` rather than minting unusable replica-local tokens. Stdio serving keeps ephemeral process-local cursor keys as its default (#1321)
 - **Native stdio serving activates the 2026-07-28 MCP wire contract alongside legacy compatibility** — `dist/cli.js` now serves via `@modelcontextprotocol/server/stdio`'s `serveStdio` entry and the shared `createServer` factory, supporting `server/discover`, direct modern requests with `io.modelcontextprotocol/` `_meta` envelopes, `resultType: "complete"` discriminators, `resources/templates/list`, and `ttlMs`/`cacheScope` cache hints (with credential-sensitive CRM resources starting `private` with `0` TTL and retry-parameter requests non-cacheable) while keeping legacy `initialize` clients fully functional (#1316)
 
 ### Changed

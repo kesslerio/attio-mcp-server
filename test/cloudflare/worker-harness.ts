@@ -19,6 +19,12 @@ export const CLIENT_CAPABILITIES_META_KEY =
 export const SERVER_INFO_META_KEY = 'io.modelcontextprotocol/serverInfo';
 
 const encryptionKey = 'ab'.repeat(32);
+export const DEFAULT_WORKER_CURSOR_KEYRING = JSON.stringify({
+  activeKeyId: 'k1',
+  keys: {
+    k1: 'cd'.repeat(32),
+  },
+});
 // dist is shared by every suite in the run; parallel rebuilds rewrite it in place.
 const buildLock = join(
   tmpdir(),
@@ -179,6 +185,7 @@ export async function createWorkerHarness(): Promise<WorkerHarness> {
         kvNamespaces: ['TOKEN_STORE'],
         bindings: {
           TOKEN_ENCRYPTION_KEY: encryptionKey,
+          CURSOR_KEYRING: DEFAULT_WORKER_CURSOR_KEYRING,
           WORKER_URL: 'https://worker.example',
           ...bindings,
         },
