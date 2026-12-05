@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Resource discovery is now static and CRM-independent instead of eagerly enumerating workspace records** — `resources/list` publishes the deterministic static capabilities and schema catalog (`attio://catalog/capabilities`) derived from the active mode's permitted tool descriptors, and `resources/templates/list` advertises addressable URI templates (`attio://companies/{id}`, `attio://people/{id}`, `attio://lists/{id}`) without calling Attio or requiring credentials. Use explicit paged tools (`records_search`, `lists_list`) to browse workspace records, then read authorized `attio://` URIs directly. Static discovery and static catalog reads emit `cacheScope: "public"` with a 60s TTL on 2026-07-28 connections, while CRM record/list reads remain `cacheScope: "private"` with `ttlMs: 0` and fresh authorization checks (#1320)
 - Advertise only implemented server capabilities (`resources`, `tools`, `prompts` without unimplemented `prompts.listChanged`) and preserve reserved protocol fields (`_meta` trace metadata, `inputResponses`, `requestState`) outside business/CRM tool arguments, including through legacy loose-argument normalization (#1316)
 
 ## [2.0.1] - 2026-12-04
