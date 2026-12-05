@@ -574,6 +574,8 @@ The server supports two authentication methods—both use the same Bearer token 
 > **Note:** If both are set, `ATTIO_API_KEY` takes precedence.
 >
 > **OAuth Users:** For detailed setup including PKCE flow and token refresh, see [OAuth Authentication Guide](./docs/guides/oauth-authentication.md).
+>
+> **Verify Active Identity:** Before running writes (especially in remote/OAuth deployments), call `workspace_identity_get` (`GET /v2/self`) to confirm the active workspace (`workspace_id`, `workspace_name`, `workspace_slug`), authorizing member ID (`authorized_by_workspace_member_id`), `token_level`, and granted `scopes` without exposing raw tokens. Use `workspace_members_get` to resolve the authorizing member's profile. Note that Attio REST API v2 does not expose a dedicated teams endpoint (Attio only exposes teams via the workspace-token-only SCIM provisioning API at `/scim/v2/Groups`), so team listing is not included in the REST v2 tool surface.
 
 ### 1. Set Environment Variables
 

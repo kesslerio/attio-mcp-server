@@ -427,6 +427,30 @@ export const workspaceMemberResultContract = resultContract(
   singular(workspaceMemberDataSchema)
 );
 
+/**
+ * Strict projection of Attio GET /v2/self identity metadata.
+ * Strict keys prevent unvalidated upstream fields or secrets from passing.
+ */
+export const workspaceIdentityDataSchema = z.strictObject({
+  active: z.boolean(),
+  workspace_id: identifier.optional(),
+  workspace_name: z.string().optional(),
+  workspace_slug: z.string().optional(),
+  workspace_logo_url: z.string().nullable().optional(),
+  authorized_by_workspace_member_id: identifier.optional(),
+  token_level: z.enum(['workspace', 'user']).optional(),
+  token_type: z.string().optional(),
+  client_id: z.string().optional(),
+  iss: z.string().optional(),
+  iat: z.number().optional(),
+  exp: z.number().nullable().optional(),
+  scopes: z.array(z.string()),
+});
+
+export const workspaceIdentityResultContract = resultContract(
+  singular(workspaceIdentityDataSchema)
+);
+
 // Health and static diagnostics stay credential-free and secret-free (KTD5).
 /**
  * Capability manifest data contract (KTD8).

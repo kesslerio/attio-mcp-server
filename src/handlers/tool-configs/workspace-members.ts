@@ -1,18 +1,22 @@
 import { defineOperationTool } from '@/handlers/tools/operation-descriptor.js';
-import { AttioWorkspaceMember } from '@/types/attio.js';
+import { AttioWorkspaceMember, AttioWorkspaceIdentity } from '@/types/attio.js';
 import { z } from 'zod';
 import {
   listWorkspaceMembers,
   searchWorkspaceMembers,
   getWorkspaceMember,
+  getWorkspaceIdentity,
 } from '@/objects/workspace-members.js';
 import { ToolConfig } from '@/handlers/tool-types.js';
 import {
+  workspaceIdentityDataSchema,
+  workspaceIdentityResultContract,
   workspaceMemberCollectionResultContract,
   workspaceMemberDataSchema,
   workspaceMemberResultContract,
 } from '@/handlers/tools/result-schemas.js';
 import { boundedPaginationMetadata } from '@/handlers/tools/result-cursor.js';
+import { createErrorResult } from '@/utils/error-handler.js';
 
 /** Member responses always publish the native workspace_member_id identifier. */
 function normalizeMemberCollection(result: unknown): Record<string, unknown> {
@@ -37,6 +41,49 @@ function normalizeMember(result: unknown): Record<string, unknown> {
   }
   return { data: workspaceMemberDataSchema.parse(result) };
 }
+
+function normalizeWorkspaceIdentity(result: unknown): Record<string, unknown> {
+  return { data: workspaceIdentityDataSchema.parse(result) };
+}
+
+const formatWorkspaceIdentity = (identity: AttioWorkspaceIdentity): string => {
+  if (!identity.active) {
+    return 'Active Attio token is inactive (unknown, revoked, or deleted).';
+  }
+
+  const lines = ['Active Attio Workspace Identity:'];
+  if (identity.workspace_name || identity.workspace_slug) {
+    const slugPart = identity.workspace_slug
+      ? ` (${identity.workspace_slug})`
+      : '';
+    lines.push(
+      `- Workspace: ${identity.workspace_name || 'Unknown'}${slugPart}`
+    );
+  }
+  if (identity.workspace_id) {
+    lines.push(`- Workspace ID: ${identity.workspace_id}`);
+  }
+  if (identity.authorized_by_workspace_member_id) {
+    lines.push(
+      `- Authorized Member ID: ${identity.authorized_by_workspace_member_id}`
+    );
+  }
+  if (identity.token_level) {
+    lines.push(`- Token Level: ${identity.token_level}`);
+  }
+  if (identity.client_id) {
+    lines.push(`- Client ID: ${identity.client_id}`);
+  }
+  if (typeof identity.iat === 'number') {
+    lines.push(`- Issued At: ${new Date(identity.iat * 1000).toISOString()}`);
+  }
+  lines.push(
+    `- Granted Scopes (${identity.scopes.length}): ${
+      identity.scopes.length > 0 ? identity.scopes.join(', ') : 'None'
+    }`
+  );
+  return lines.join('\n');
+};
 
 const formatWorkspaceMemberSummary = (member: AttioWorkspaceMember): string => {
   const name = [member.first_name, member.last_name].filter(Boolean).join(' ');
@@ -146,6 +193,27 @@ export const workspaceMembersToolConfigs = {
 - ID: ${member.id.workspace_member_id}
 - Created: ${member.created_at}
 - Updated: ${member.updated_at}`;
+    },
+  } as ToolConfig,
+
+  getWorkspaceIdentity: {
+    name: 'workspace_identity_get',
+    ...workspaceIdentityResultContract,
+    structuredOutput: normalizeWorkspaceIdentity,
+    handler: async () => getWorkspaceIdentity(),
+    formatResult: (identity: AttioWorkspaceIdentity): string => {
+      try {
+        return formatWorkspaceIdentity(identity);
+      } catch (error: unknown) {
+        const fallback = createErrorResult(
+          error instanceof Error ? error : new Error(String(error)),
+          'workspace_identity_get#format',
+          'FORMAT'
+        ) as { content?: Array<{ text?: string }> };
+        return (
+          fallback.content?.[0]?.text || 'Error formatting workspace identity'
+        );
+      }
     },
   } as ToolConfig,
 };
@@ -269,6 +337,37 @@ export const workspaceMembersToolDefinitions = [
         },
       },
       required: ['memberId'],
+      additionalProperties: false,
+    },
+  }),
+  defineOperationTool({
+    name: 'workspace_identity_get',
+    facts: {
+      operation: {
+        customObjectSlugs: false,
+        authRequired: true,
+        pagination: { kind: 'none', supported: false, cap: null },
+        action: 'read',
+        resourceTypes: ['workspace_members'],
+        readOnly: true,
+        destructive: false,
+        idempotent: true,
+      },
+      guidance: {
+        capability:
+          'Identify the active Attio workspace, authorizing member ID, token level, and granted scopes.',
+        boundaries:
+          'modify workspace settings, list workspace teams (Attio REST v2 has no teams endpoint), or expose raw tokens.',
+        constraints:
+          'Takes no arguments; reads the active credential context via GET /v2/self.',
+        recovery:
+          'Use workspace_members_get with authorized_by_workspace_member_id for member profile details.',
+        alternatives: ['workspace_members_get', 'workspace_members_list'],
+      },
+    },
+    inputSchema: {
+      type: 'object',
+      properties: {},
       additionalProperties: false,
     },
   }),

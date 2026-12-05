@@ -113,6 +113,7 @@ export const TOOL_NAME_MIGRATION = [
   { canonical: 'call_recordings_list' },
   { canonical: 'call_recordings_get' },
   { canonical: 'call_transcripts_get' },
+  { canonical: 'workspace_identity_get' },
 ] as const satisfies readonly ToolNameMigrationEntry[];
 
 /**
@@ -203,6 +204,7 @@ export const TOOL_NAMES = {
   WORKSPACE_MEMBERS_LIST: canonicalName('workspace_members_list'),
   WORKSPACE_MEMBERS_SEARCH: canonicalName('workspace_members_search'),
   WORKSPACE_MEMBERS_GET: canonicalName('workspace_members_get'),
+  WORKSPACE_IDENTITY_GET: canonicalName('workspace_identity_get'),
   AAA_HEALTH_CHECK: canonicalName('aaa-health-check'),
   SEARCH: canonicalName('search'),
   FETCH: canonicalName('fetch'),

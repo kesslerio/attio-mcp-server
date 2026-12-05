@@ -565,6 +565,26 @@ export interface AttioWorkspaceMember {
 }
 
 /**
+ * Safe projection of Attio GET /v2/self token introspection metadata.
+ * Excludes raw credentials, headers, and opaque token subject fields.
+ */
+export interface AttioWorkspaceIdentity {
+  active: boolean;
+  workspace_id?: string;
+  workspace_name?: string;
+  workspace_slug?: string;
+  workspace_logo_url?: string | null;
+  authorized_by_workspace_member_id?: string;
+  token_level?: 'workspace' | 'user';
+  token_type?: string;
+  client_id?: string;
+  iss?: string;
+  iat?: number;
+  exp?: number | null;
+  scopes: string[];
+}
+
+/**
  * Resource type enum for better type safety
  */
 export enum ResourceType {
