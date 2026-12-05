@@ -352,8 +352,14 @@ describe('v2 legacy surface removal', () => {
         'deals',
         'records',
         'general',
+        'relationships',
         'tasks.js',
         'resource-specific-tools.js',
+        'prompts.js',
+        'paginated-people.js',
+        'rate-limited-people.js',
+        'people-types.js',
+        'index.js',
       ]) {
         expect(
           existsSync(join(output, 'handlers/tool-configs', module)),
