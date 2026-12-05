@@ -2,7 +2,8 @@
  * Tool registry module - handles tool registration mechanics and discovery
  *
  * The v2 registration surface is the only registration surface: universal
- * operations, list containers, workspace members, and conversation reads. The deprecated
+ * operations, list containers, workspace members, conversation reads, and
+ * thread/comment reads. The deprecated
  * `DISABLE_UNIVERSAL_TOOLS` branch and its resource-specific tool configs were
  * retired with the v2 migration; no environment variable restores the legacy
  * surface. Names that only existed there are absent from discovery and resolve
@@ -17,7 +18,7 @@ import { resolveToolName } from '@/config/tool-aliases.js';
 
 // Type for return values that can include special resource markers
 type ToolConfigResult = {
-  resourceType: ResourceType | 'CONVERSATIONS' | 'UNIVERSAL';
+  resourceType: ResourceType | 'CONVERSATIONS' | 'THREADS' | 'UNIVERSAL';
   toolConfig: ToolConfig;
   toolType: string;
 };
@@ -46,6 +47,11 @@ import {
   conversationToolConfigs,
   conversationToolDefinitions,
 } from '@/handlers/tool-configs/conversations.js';
+
+import {
+  threadToolConfigs,
+  threadToolDefinitions,
+} from '@/handlers/tool-configs/threads.js';
 
 // Import universal tool configurations for consolidated operations
 import {
@@ -84,6 +90,7 @@ export const TOOL_CONFIGS: Record<string, Record<string, ToolConfig>> = {
   // Workspace members for user discovery (Issue #684)
   [ResourceType.WORKSPACE_MEMBERS]: workspaceMembersToolConfigs,
   CONVERSATIONS: conversationToolConfigs,
+  THREADS: threadToolConfigs,
 };
 
 /**
@@ -97,6 +104,7 @@ export const TOOL_DEFINITIONS: Record<string, RegisteredToolDefinitions> = {
   // Workspace members for user discovery (Issue #684)
   [ResourceType.WORKSPACE_MEMBERS]: workspaceMembersToolDefinitions,
   CONVERSATIONS: conversationToolDefinitions,
+  THREADS: threadToolDefinitions,
 };
 
 /**
@@ -126,6 +134,7 @@ export function findToolConfig(
   for (const resourceType of [
     ...Object.values(ResourceType),
     'CONVERSATIONS',
+    'THREADS',
   ] as const) {
     const resourceConfig = TOOL_CONFIGS[resourceType];
     if (!resourceConfig) {
