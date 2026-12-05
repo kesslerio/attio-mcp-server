@@ -18,4 +18,10 @@ export interface Env {
   // Optional: Additional allowed redirect URIs (comma-separated)
   // Known MCP clients (Claude.ai, ChatGPT) and localhost are pre-approved
   ALLOWED_REDIRECT_URIS?: string;
+
+  // Optional: Exact allowed browser Origin values (comma-separated, e.g.
+  // "https://claude.ai,https://chatgpt.com"). When omitted, known MCP web
+  // clients (Claude.ai, ChatGPT) are pre-approved. Originless non-browser
+  // clients are always allowed.
+  ALLOWED_ORIGINS?: string;
 }

@@ -21,7 +21,12 @@
 
 import type { Env } from './src/env.js';
 import { createTokenStorage } from './src/token-storage.js';
-import { createMcpHandler } from './src/mcp-handler.js';
+import {
+  createMcpHandler,
+  MCP_PROTOCOL_VERSION,
+  mcpCorsHeaders,
+  validateExactOrigin,
+} from './src/mcp-handler.js';
 import { corsHeaders } from './src/oauth-utils.js';
 import {
   handleDiscovery,
@@ -35,13 +40,17 @@ import {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-    const origin = request.headers.get('Origin') || undefined;
+    const originCheck = validateExactOrigin(request, env.ALLOWED_ORIGINS);
+    if (!originCheck.ok) {
+      return originCheck.response;
+    }
+    const origin = originCheck.origin;
 
-    // Handle CORS preflight
+    // Handle CORS preflight (only after Origin validation passes)
     if (request.method === 'OPTIONS') {
       return new Response(null, {
         status: 204,
-        headers: corsHeaders(origin),
+        headers: mcpCorsHeaders(origin),
       });
     }
 
@@ -50,8 +59,8 @@ export default {
       return new Response(null, {
         status: 200,
         headers: {
-          'MCP-Protocol-Version': '2024-11-05',
-          ...corsHeaders(origin),
+          'MCP-Protocol-Version': MCP_PROTOCOL_VERSION,
+          ...mcpCorsHeaders(origin),
         },
       });
     }
@@ -80,7 +89,7 @@ export default {
         case '/mcp':
         case '/':
           // Claude Desktop hits root path for MCP, so we serve MCP at both / and /mcp
-          return handleMcp(request, env);
+          return handleMcp(request, env, origin);
 
         case '/health':
         case '/ping':
@@ -133,15 +142,17 @@ function jsonRpcError(
       headers: {
         'Content-Type': 'application/json',
         ...(wwwAuthenticate && { 'WWW-Authenticate': 'Bearer' }),
-        ...corsHeaders(origin),
+        ...mcpCorsHeaders(origin),
       },
     }
   );
 }
 
-async function handleMcp(request: Request, env: Env): Promise<Response> {
-  const origin = request.headers.get('Origin') || undefined;
-
+async function handleMcp(
+  request: Request,
+  env: Env,
+  origin?: string
+): Promise<Response> {
   // Extract authorization token
   const authHeader = request.headers.get('Authorization');
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -214,9 +225,10 @@ async function handleMcp(request: Request, env: Env): Promise<Response> {
     );
   }
 
-  // Create MCP handler with the token
+  // Create MCP handler with the verified request-scoped credential
   const mcpHandler = createMcpHandler({
     attioToken,
+    allowedOrigins: env.ALLOWED_ORIGINS,
   });
 
   return mcpHandler.handleHttpRequest(request);

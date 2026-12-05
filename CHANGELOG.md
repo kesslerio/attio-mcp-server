@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Cloudflare Worker now routes MCP traffic through `@modelcontextprotocol/server`'s `createMcpHandler` and the shared `createServer` factory** — replaces the separate manual JSON-RPC dispatcher with the maintained web-standard HTTP handler supporting stateless `2026-07-28` direct discovery/calls (with `MCP-Protocol-Version`, `Mcp-Method`, and `Mcp-Name` validation and no `Mcp-Session-Id`), stateless legacy compatibility, exact `Origin` validation at the outer request boundary (including `OPTIONS` preflight `403` rejection and `ALLOWED_ORIGINS` configuration), and full shared tool/resource/prompt parity while preserving independent OAuth bearer session enforcement (#1317)
 - Advertise only implemented server capabilities (`resources`, `tools`, `prompts` without unimplemented `prompts.listChanged`) and preserve reserved protocol fields (`_meta` trace metadata, `inputResponses`, `requestState`) outside business/CRM tool arguments, including through legacy loose-argument normalization (#1316)
 
 ## [2.0.1] - 2026-12-04
