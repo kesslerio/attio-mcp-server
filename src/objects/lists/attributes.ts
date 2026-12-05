@@ -1,11 +1,18 @@
 /**
  * List attribute utilities.
  */
-import { getLazyAttioClient } from '../../api/lazy-client.js';
-import { createScopedLogger, OperationType } from '../../utils/logger.js';
-import { extract } from './shared.js';
+import { getLazyAttioClient } from '@/api/lazy-client.js';
+import {
+  callWithRetry,
+  LIST_READ_RETRY_CONFIG,
+  type RetryConfig,
+} from '@/api/operations/retry.js';
+import { createScopedLogger, OperationType } from '@/utils/logger.js';
+import { extract } from '@/objects/lists/shared.js';
 
-export async function getListAttributes(): Promise<Record<string, unknown>> {
+export async function getListAttributes(
+  retryConfig?: Partial<RetryConfig>
+): Promise<Record<string, unknown>> {
   const log = createScopedLogger(
     'objects.lists',
     'getListAttributes',
@@ -15,7 +22,11 @@ export async function getListAttributes(): Promise<Record<string, unknown>> {
   const path = '/lists/attributes';
 
   try {
-    const response = await api.get(path);
+    const response = await callWithRetry(
+      () => api.get(path),
+      { ...LIST_READ_RETRY_CONFIG, ...retryConfig },
+      { uncertainMutation: false }
+    );
     return extract<Record<string, unknown>>(response);
   } catch (error) {
     if (process.env.NODE_ENV === 'development') {

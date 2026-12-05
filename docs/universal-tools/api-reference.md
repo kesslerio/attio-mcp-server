@@ -369,6 +369,18 @@ await client.callTool('records_delete', {
 });
 ```
 
+### 5b. records_merge (alias: merge_records)
+
+**Description**: Dry-run, then merge two `deals`, `people`, or `companies` records via Attio's native `POST /v2/objects/{object}/records/merge` endpoint. Unsupported objects (`tasks`, `lists`, `notes`, `records`, and custom objects) are refused fail-closed.
+
+**Per-object dangerous-fill & linked-mismatch policies**:
+
+- **deals**: Dangerous empty-primary fills for `stage`, `owner`, `value`, and `consent_to_contact=false`; linked mismatches on `associated_people` and `associated_company`.
+- **people**: Dangerous empty-primary fills for `email_addresses` (unique; kept empty-primary emails are carried over atomically by native merge to avoid `uniqueness_conflict`), `company` (enrichment-override interaction), and `consent_to_contact=false`; linked mismatches on `company` and `associated_deals`. Native merge ports synced email and calendar interactions onto the surviving record.
+- **companies**: Dangerous empty-primary fills for `domains` (unique; kept empty-primary domains are carried over atomically by native merge) and `name` (keep-primary identity); linked mismatches on `team`, `associated_deals`, and `associated_people`.
+
+**Execute gates**: Defaults to `dry_run: true`. Execution requires `dry_run: false`, `confirm: true`, and the `plan_fingerprint` from the dry-run (re-diffed before mutation). Both original record IDs become unreadable after native merge; HTTP 202 returns a wait payload with `new_record_id` without in-tool polling.
+
 ### 6. records.get_attributes
 
 **Description**: Get attributes for any resource type.

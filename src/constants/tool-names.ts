@@ -115,6 +115,10 @@ export const TOOL_NAME_MIGRATION = [
   { canonical: 'call_recordings_list' },
   { canonical: 'call_recordings_get' },
   { canonical: 'call_transcripts_get' },
+  { canonical: 'threads_list' },
+  { canonical: 'threads_get' },
+  { canonical: 'comments_get' },
+  { canonical: 'workspace_identity_get' },
 ] as const satisfies readonly ToolNameMigrationEntry[];
 
 /**
@@ -207,6 +211,7 @@ export const TOOL_NAMES = {
   WORKSPACE_MEMBERS_LIST: canonicalName('workspace_members_list'),
   WORKSPACE_MEMBERS_SEARCH: canonicalName('workspace_members_search'),
   WORKSPACE_MEMBERS_GET: canonicalName('workspace_members_get'),
+  WORKSPACE_IDENTITY_GET: canonicalName('workspace_identity_get'),
   AAA_HEALTH_CHECK: canonicalName('aaa-health-check'),
   SEARCH: canonicalName('search'),
   FETCH: canonicalName('fetch'),
@@ -216,6 +221,9 @@ export const TOOL_NAMES = {
   CALL_RECORDINGS_LIST: canonicalName('call_recordings_list'),
   CALL_RECORDINGS_GET: canonicalName('call_recordings_get'),
   CALL_TRANSCRIPTS_GET: canonicalName('call_transcripts_get'),
+  THREADS_LIST: canonicalName('threads_list'),
+  THREADS_GET: canonicalName('threads_get'),
+  COMMENTS_GET: canonicalName('comments_get'),
 } as const;
 
 export type ToolName = (typeof TOOL_NAMES)[keyof typeof TOOL_NAMES];

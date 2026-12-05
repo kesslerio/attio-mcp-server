@@ -11,6 +11,7 @@ import {
   updateListEntry as updateGenericListEntry,
   removeRecordFromList as removeGenericRecordFromList,
   ListEntryFilters,
+  type RetryConfig,
 } from '@/api/operations/index.js';
 import type { AttioListEntry } from '@/types/attio.js';
 import { ResourceType } from '@/types/attio.js';
@@ -33,9 +34,10 @@ export async function getListEntries(
   listId: string,
   limit: number = 20,
   offset: number = 0,
-  filters?: ListEntryFilters
+  filters?: ListEntryFilters,
+  retryConfig?: Partial<RetryConfig>
 ): Promise<AttioListEntry[]> {
-  return getGenericListEntries(listId, limit, offset, filters);
+  return getGenericListEntries(listId, limit, offset, filters, retryConfig);
 }
 
 /**

@@ -1,6 +1,39 @@
 # Attio MCP Lists Tools
 
-The Attio MCP server provides several tools for working with lists in Attio:
+The Attio MCP server provides tools for listing, inspecting, filtering, configuring, and managing entries in Attio lists.
+
+## Agent-Readable Summaries & Structured Output
+
+All active list tools (`lists_list`, `lists_get`, `list_entries_list`, `list_entries_filter`, `list_entries_manage`, `records_get_list_memberships`, `lists_create`, `lists_update_configuration`, and deprecated aliases) return a dual-channel MCP result:
+
+- **`structuredContent` (and `content[0]`)**: The validated machine-readable JSON envelope for programmatic clients.
+- **`content[1]`**: A concise, human-readable summary for conversational MCP clients (list name, API slug, IDs, parent record, key fields, filter/action context, and pagination hints). Set `MCP_TEXT_RESULTS=false` to omit the prose block while keeping `structuredContent` and `content[0]` unchanged.
+
+Example summaries emitted in `content[1]`:
+
+```text
+# lists_list
+Found 2 lists:
+1. Sales Pipeline [companies] (slug: sales-pipeline, ID: list-1, 42 entries)
+2. Recruiting Tracker [people] (ID: list-2)
+
+# list_entries_list (paginated)
+Found 2 list entries (showing 21-22; more available via next_cursor):
+1. Entry entry-1 | Parent: Acme Corp (companies: comp-1) | stage: Demo Scheduling, priority: High
+2. Entry entry-2 | Parent: Globex (companies: comp-2) | stage: Qualified
+
+# list_entries_filter
+Matched 1 list entry (filter: stage equals "Qualified"):
+1. Entry entry-10 | Parent: companies: comp-10 | stage: Qualified, priority: High
+
+# list_entries_manage (update / remove)
+Updated list entry:
+- Entry ID: entry-42
+- List ID: list-99
+- Updated Values: stage: Negotiation, priority: High
+
+Removed list entry entry-42 from list list-99.
+```
 
 ## Available Tools
 

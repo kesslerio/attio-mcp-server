@@ -392,7 +392,7 @@ const toolValidators: Record<string, ToolValidator> = {
       throw new UniversalValidationError(
         'Missing required parameter: record_id',
         ErrorType.USER_ERROR,
-        { field: 'record_id', example: `record_id: 'deal_uuid'` }
+        { field: 'record_id', example: `record_id: 'record_uuid'` }
       );
     }
     if (!p.secondary_record_id) {
@@ -401,7 +401,7 @@ const toolValidators: Record<string, ToolValidator> = {
         ErrorType.USER_ERROR,
         {
           field: 'secondary_record_id',
-          example: `secondary_record_id: 'deal_uuid'`,
+          example: `secondary_record_id: 'record_uuid'`,
         }
       );
     }
