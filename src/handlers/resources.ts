@@ -4,6 +4,7 @@
 import { Server } from '@modelcontextprotocol/server';
 import {
   ListResourcesResult,
+  ListResourceTemplatesResult,
   ReadResourceResult,
   ProtocolErrorCode as ErrorCode,
 } from '@modelcontextprotocol/server';
@@ -19,6 +20,11 @@ import {
   ResourceProtocolError,
   resourceFailure,
 } from '@/handlers/resource-errors.js';
+import {
+  getResourceTemplatesPayload,
+  isNonCacheableModernRequest,
+  NON_CACHEABLE_HINT,
+} from '@/utils/mcp-discovery.js';
 
 const RESOURCE_PAGE_SIZE = 20;
 
@@ -75,8 +81,28 @@ export function registerResourceHandlers(
   context?: ServerContext
 ): void {
   server.setRequestHandler(
+    'resources/templates/list',
+    async (request, extra): Promise<ListResourceTemplatesResult> => {
+      try {
+        if (request.params?.cursor !== undefined) {
+          throw new ResourceProtocolError(
+            ErrorCode.InvalidParams,
+            'Resource template listing does not support cursors'
+          );
+        }
+        const { resourceTemplates } = getResourceTemplatesPayload();
+        return isNonCacheableModernRequest(extra)
+          ? { resourceTemplates, ...NON_CACHEABLE_HINT }
+          : { resourceTemplates };
+      } catch (error) {
+        throw resourceFailure(error, 'list');
+      }
+    }
+  );
+
+  server.setRequestHandler(
     'resources/list',
-    async (request): Promise<ListResourcesResult> => {
+    async (request, extra): Promise<ListResourcesResult> => {
       try {
         if (request.params?.cursor !== undefined) {
           throw new ResourceProtocolError(
@@ -106,7 +132,7 @@ export function registerResourceHandlers(
               'Resource catalog completeness cannot be established; use record and list search tools'
             );
           }
-          return {
+          const result: ListResourcesResult = {
             resources: [
               ...companies.map((record) =>
                 formatRecordAsResource(record, ResourceType.COMPANIES)
@@ -117,6 +143,9 @@ export function registerResourceHandlers(
               ...lists.map(formatListAsResource),
             ],
           };
+          return isNonCacheableModernRequest(extra)
+            ? { ...result, ...NON_CACHEABLE_HINT }
+            : result;
         };
         return await (context
           ? withGlobalContext(context, buildResources)
@@ -129,7 +158,7 @@ export function registerResourceHandlers(
 
   server.setRequestHandler(
     'resources/read',
-    async (request): Promise<ReadResourceResult> => {
+    async (request, extra): Promise<ReadResourceResult> => {
       try {
         const uri = request.params.uri;
         let resourceType: ResourceType;
@@ -161,7 +190,7 @@ export function registerResourceHandlers(
                 'Unsupported resource URI'
               );
           }
-          return {
+          const result: ReadResourceResult = {
             contents: [
               {
                 uri,
@@ -170,6 +199,9 @@ export function registerResourceHandlers(
               },
             ],
           };
+          return isNonCacheableModernRequest(extra)
+            ? { ...result, ...NON_CACHEABLE_HINT }
+            : result;
         };
         return await (context
           ? withGlobalContext(context, readResource)

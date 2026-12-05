@@ -38,6 +38,29 @@ export const configSchema = z.object({
   debug: z.boolean().default(false).describe('Enable verbose logging'),
 });
 
+const SERVER_INFO = {
+  name: 'attio-mcp-server',
+  version: '2.0.1',
+} as const;
+
+/**
+ * Per-operation cache hints for protocol revision 2026-07-28.
+ * Static discovery surfaces are publicly cacheable; credential-sensitive
+ * CRM resource surfaces start private with a zero TTL. Legacy 2025-era
+ * responses never emit cache fields.
+ */
+export const SERVER_CACHE_HINTS = {
+  'server/discover': { ttlMs: 60_000, cacheScope: 'public' as const },
+  'tools/list': { ttlMs: 60_000, cacheScope: 'public' as const },
+  'prompts/list': { ttlMs: 60_000, cacheScope: 'public' as const },
+  'resources/templates/list': {
+    ttlMs: 60_000,
+    cacheScope: 'public' as const,
+  },
+  'resources/list': { ttlMs: 0, cacheScope: 'private' as const },
+  'resources/read': { ttlMs: 0, cacheScope: 'private' as const },
+} as const;
+
 /**
  * Creates an MCP server instance
  *
@@ -78,23 +101,18 @@ export function createServer(context?: ServerContext) {
   setGlobalContext(ctx);
   logger.info('Global context set');
 
-  // Create MCP server with proper capabilities declaration
-  // Note: No API key validation here - it's checked when tools are invoked
-  const mcpServer = new Server(
-    {
-      name: 'attio-mcp-server',
-      version: '1.1.1',
+  // Create MCP server with truthful capabilities declaration.
+  // Only implemented capabilities are advertised (no listChanged, resource
+  // subscriptions, logging/setLevel, or sampling/elicitation).
+  // Note: No API key validation here - it's checked when tools are invoked.
+  const mcpServer = new Server(SERVER_INFO, {
+    capabilities: {
+      resources: {},
+      tools: {},
+      prompts: {},
     },
-    {
-      capabilities: {
-        resources: {},
-        tools: {},
-        prompts: {
-          listChanged: true,
-        },
-      },
-    }
-  );
+    cacheHints: SERVER_CACHE_HINTS,
+  });
 
   // Register all handlers with the context
   // The handlers will use the context to get API key when needed
@@ -112,7 +130,7 @@ export function createServer(context?: ServerContext) {
   if (process.env.MCP_LOG_LEVEL === 'DEBUG') {
     logger.debug('Server initialization complete', {
       duration: `${duration}ms`,
-      serverVersion: '1.1.2',
+      serverVersion: SERVER_INFO.version,
       capabilities: ['resources', 'tools', 'prompts'],
       hasContext: Boolean(context),
       timestamp: new Date().toISOString(),

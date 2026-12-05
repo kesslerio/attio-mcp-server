@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Native stdio serving activates the 2026-07-28 MCP wire contract alongside legacy compatibility** — `dist/cli.js` now serves via `@modelcontextprotocol/server/stdio`'s `serveStdio` entry and the shared `createServer` factory, supporting `server/discover`, direct modern requests with `io.modelcontextprotocol/` `_meta` envelopes, `resultType: "complete"` discriminators, `resources/templates/list`, and `ttlMs`/`cacheScope` cache hints (with credential-sensitive CRM resources starting `private` with `0` TTL and retry-parameter requests non-cacheable) while keeping legacy `initialize` clients fully functional (#1316)
+
+### Changed
+
+- Advertise only implemented server capabilities (`resources`, `tools`, `prompts` without unimplemented `prompts.listChanged`) and preserve reserved protocol fields (`_meta` trace metadata, `inputResponses`, `requestState`) outside business/CRM tool arguments, including through legacy loose-argument normalization (#1316)
+
 ## [2.0.1] - 2026-12-04
 
 **TL;DR for Users**: List creation and company, person, and timeframe searches now send requests Attio accepts.
