@@ -114,6 +114,9 @@ export async function createWorkerHarness(): Promise<WorkerHarness> {
           name: 'worker-node-builtins',
           setup(builder) {
             builder.onResolve({ filter: /.*/ }, ({ path }) => {
+              if (path.startsWith('cloudflare:')) {
+                return { path, external: true };
+              }
               if (path.startsWith('node:') || builtinModules.includes(path)) {
                 return {
                   path: path.startsWith('node:') ? path : `node:${path}`,

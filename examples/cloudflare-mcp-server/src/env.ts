@@ -1,3 +1,5 @@
+import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
+
 export interface Env {
   // Attio OAuth credentials
   ATTIO_CLIENT_ID: string;
@@ -6,14 +8,24 @@ export interface Env {
   // Worker configuration
   WORKER_URL: string; // e.g., https://your-worker.your-subdomain.workers.dev
 
-  // Token encryption key (32-byte hex string)
-  TOKEN_ENCRYPTION_KEY: string;
+  // KV namespace used by @cloudflare/workers-oauth-provider for grants,
+  // encrypted props, tokens, and DCR clients. Falls back to TOKEN_STORE when
+  // OAUTH_KV is not separately bound.
+  OAUTH_KV?: KVNamespace;
 
-  // KV namespace for token storage
-  TOKEN_STORE: KVNamespace;
+  // Legacy KV namespace for pre-consolidation encrypted sessions (and fallback
+  // binding for OAUTH_KV during migration).
+  TOKEN_STORE?: KVNamespace;
 
-  // Optional: Legacy session storage
-  OAUTH_SESSIONS?: KVNamespace;
+  // Legacy AES-256-GCM encryption key (32-byte hex string). Used strictly for
+  // read-only compatibility with pre-consolidation TOKEN_STORE sessions during
+  // their explicit compatibility lifetime.
+  TOKEN_ENCRYPTION_KEY?: string;
+
+  // Optional explicit compatibility cutoff (ISO-8601 timestamp or Unix epoch
+  // seconds) after which pre-consolidation TOKEN_STORE sessions are rejected.
+  // Legacy sessions are strictly read-only and never issued via the retired flow.
+  LEGACY_SESSION_COMPAT_UNTIL?: string;
 
   // Optional: Additional allowed redirect URIs (comma-separated)
   // Known MCP clients (Claude.ai, ChatGPT) and localhost are pre-approved
@@ -24,4 +36,7 @@ export interface Env {
   // clients (Claude.ai, ChatGPT) are pre-approved. Originless non-browser
   // clients are always allowed.
   ALLOWED_ORIGINS?: string;
+
+  // Injected at request time by @cloudflare/workers-oauth-provider
+  OAUTH_PROVIDER?: OAuthHelpers;
 }

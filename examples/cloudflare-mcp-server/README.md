@@ -7,8 +7,8 @@ A full remote MCP server that runs on Cloudflare Workers, enabling Claude.ai and
 This Cloudflare Worker provides:
 
 - **Shared MCP HTTP Serving (`2026-07-28` + Legacy Compatibility)**: Routes `/mcp` and `/` through `@modelcontextprotocol/server`'s `createMcpHandler` and the shared `createServer` factory
-- **OAuth 2.1 Authentication**: Secure token-based access to Attio (independent of MCP transport statelessness)
-- **Encrypted Token Storage**: AES-256-GCM encrypted tokens in Workers KV
+- **OAuth 2.1 Authentication (`@cloudflare/workers-oauth-provider`)**: Consolidated RFC 8414 discovery, RFC 9728 protected resource metadata, RFC 7591 dynamic client registration, PKCE S256 token exchange/refresh/revocation, and bearer validation owned by Cloudflare's maintained provider, with Attio-specific upstream sign-in and per-client consent as application adapters
+- **Encrypted Token Storage**: Provider-encrypted `props` in Workers KV (`OAUTH_KV`, with `TOKEN_STORE` fallback) plus explicit read-only compatibility for pre-consolidation AES-256-GCM sessions until `LEGACY_SESSION_COMPAT_UNTIL`
 - **Exact Origin Validation**: Validates `Origin` at the outer request boundary (including `OPTIONS` preflight), allowing configured exact origins and documented originless clients
 - **Claude.ai & ChatGPT Compatible**: Works with modern `2026-07-28` and legacy `2025-era` stateless HTTP MCP clients
 - **Full Tool, Resource, and Prompt Parity**: Mirrors the shared `createServer` capabilities (`tools`, `resources`, `prompts`)
@@ -38,7 +38,7 @@ for required connector content. Protocol errors remain JSON-RPC errors.
 From the repository root, with dependencies installed:
 
 ```bash
-bun run test:single --no-file-parallelism test/cloudflare/credential-concurrency.test.ts test/cloudflare/structured-results.test.ts test/cloudflare/protocol-2026.test.ts
+bun run test:single --no-file-parallelism test/cloudflare/oauth-provider-parity.test.ts test/cloudflare/credential-concurrency.test.ts test/cloudflare/structured-results.test.ts test/cloudflare/protocol-2026.test.ts
 ```
 
 These suites rebuild `dist`, bundle the actual example Worker, and send serialized
@@ -232,18 +232,18 @@ If you see "error code: 1042", check the [Troubleshooting](#troubleshooting) sec
 
 ## Endpoints
 
-| Endpoint                                  | Method | Description                                      |
-| ----------------------------------------- | ------ | ------------------------------------------------ |
-| `/mcp`                                    | POST   | MCP JSON-RPC endpoint                            |
-| `/.well-known/oauth-authorization-server` | GET    | OAuth discovery (Claude.ai)                      |
-| `/.well-known/oauth-protected-resource`   | GET    | Protected resource (ChatGPT)                     |
-| `/oauth/authorize`                        | GET    | Start OAuth flow                                 |
-| `/oauth/callback`                         | GET    | OAuth callback                                   |
-| `/oauth/token`                            | POST   | Token exchange/refresh                           |
-| `/oauth/register`                         | POST   | Dynamic client registration (disabled, see note) |
-| `/health`, `/ping`                        | GET    | Health check                                     |
+| Endpoint                                  | Method    | Description                                                       |
+| ----------------------------------------- | --------- | ----------------------------------------------------------------- |
+| `/mcp`, `/`                               | POST      | MCP JSON-RPC endpoint (Bearer protected)                          |
+| `/.well-known/oauth-authorization-server` | GET       | RFC 8414 OAuth discovery (`@cloudflare/workers-oauth-provider`)   |
+| `/.well-known/oauth-protected-resource`   | GET       | RFC 9728 protected resource metadata                              |
+| `/oauth/authorize`                        | GET, POST | Attio consent page & browser-bound upstream OAuth redirect        |
+| `/oauth/callback`                         | GET       | Attio upstream callback & grant completion                        |
+| `/oauth/token`                            | POST      | PKCE token exchange, refresh rotation, and RFC 7009 revocation    |
+| `/oauth/register`                         | POST      | RFC 7591 dynamic client registration (redirect URI allowlisted)   |
+| `/health`, `/ping`                        | GET       | Health check                                                      |
 
-> **Note**: `/oauth/register` is disabled for security. MCP clients authenticate through our OAuth proxy without needing the Attio client secret.
+> **Note**: `/oauth/register` enforces the `isAllowedRedirectUri` allowlist (`claude.ai`, `chatgpt.com`, loopback, and `ALLOWED_REDIRECT_URIS`). Pre-consolidation `TOKEN_STORE` sessions remain readable only until `LEGACY_SESSION_COMPAT_UNTIL` (default `2027-06-30T00:00:00Z`) and are never issued through the retired flow.
 
 ## Security
 
