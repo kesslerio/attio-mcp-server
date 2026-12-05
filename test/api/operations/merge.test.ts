@@ -38,6 +38,33 @@ describe('merge API operations', () => {
     });
   });
 
+  it('merges people and companies through their object-scoped native merge endpoints', async () => {
+    for (const objectSlug of ['people', 'companies'] as const) {
+      post.mockResolvedValueOnce({
+        status: 200,
+        data: {
+          data: { id: { record_id: `new-${objectSlug}-id` } },
+        },
+      });
+
+      await expect(
+        mergeRecords(objectSlug, 'primary-id', 'secondary-id')
+      ).resolves.toMatchObject({
+        status: 200,
+        new_record_id: `new-${objectSlug}-id`,
+      });
+      expect(post).toHaveBeenCalledWith(
+        `/objects/${objectSlug}/records/merge`,
+        {
+          data: {
+            primary_record_id: 'primary-id',
+            secondary_record_id: 'secondary-id',
+          },
+        }
+      );
+    }
+  });
+
   it('returns a wait result for 202 without polling', async () => {
     post.mockResolvedValueOnce({
       status: 202,
