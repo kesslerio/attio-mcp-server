@@ -306,8 +306,9 @@ describe('v2 legacy surface removal', () => {
       }
     }
 
-    // The v2 registration surface is exactly the three surviving groups.
+    // The v2 registration surface includes native conversation reads.
     expect(Object.keys(TOOL_CONFIGS).sort()).toEqual([
+      'CONVERSATIONS',
       'UNIVERSAL',
       'lists',
       'workspace_members',

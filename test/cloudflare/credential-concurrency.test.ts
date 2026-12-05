@@ -38,6 +38,12 @@ const ownerByRecord = new Map(
     name as Tenant,
   ])
 );
+const conversation = {
+  meeting_id: 'cb59ab17-ad15-460c-a126-0715617c0853',
+  call_recording_id: 'e8f2a3b7-9b4d-4c5e-8a1f-3d7b2c5e8f9a',
+};
+const recordingPath = `/v2/meetings/${conversation.meeting_id}/call_recordings/${conversation.call_recording_id}`;
+const callUrl = `https://app.attio.com/example/calls/${conversation.meeting_id}/${conversation.call_recording_id}`;
 const listId = ListMockFactory.create().id.list_id;
 
 // Any write or delete of the process-wide credential slots throws inside the
@@ -77,6 +83,7 @@ describe('Worker request-local credentials under overlapping calls', () => {
   /** Tenant whose record reads are held until the test releases them. */
   let held: { tenant: Tenant; release: ReturnType<typeof deferred> } | null;
   let failHeldRead = false;
+  let recordingRevoked = false;
   let heldReached = deferred();
 
   beforeAll(async () => {
@@ -95,6 +102,37 @@ describe('Worker request-local credentials under overlapping calls', () => {
         if (!tenant)
           throw new Error(`Unattributed upstream credential: ${url.pathname}`);
         upstream.push({ tenant, method: request.method, path: url.pathname });
+
+        if (request.method === 'GET' && url.pathname === recordingPath) {
+          if (tenant !== 'a' || recordingRevoked) {
+            return Response.json(
+              {
+                code: 'insufficient_scopes',
+                message: 'opaque transcript marker',
+              },
+              { status: 403 }
+            );
+          }
+          return Response.json({
+            data: {
+              id: conversation,
+              status: 'completed',
+              created_at: '2026-12-01T10:00:00Z',
+              web_url: callUrl,
+              video_url: 'https://media.invalid/temporary',
+              transcript: {
+                segments: [
+                  {
+                    speech: 'Read only content. '.repeat(320),
+                    start_time: 0,
+                    end_time: 50,
+                    speaker: { name: 'Example' },
+                  },
+                ],
+              },
+            },
+          });
+        }
 
         if (url.pathname.endsWith('/attributes'))
           return Response.json({ data: [] });
@@ -146,6 +184,7 @@ describe('Worker request-local credentials under overlapping calls', () => {
     upstream = [];
     held = null;
     failHeldRead = false;
+    recordingRevoked = false;
     heldReached = deferred();
   }
 
@@ -280,5 +319,48 @@ describe('Worker request-local credentials under overlapping calls', () => {
     expect(
       upstream.some((r) => r.tenant === 'b' && r.path.includes('/lists/'))
     ).toBe(false);
+  });
+
+  it('isolates conversation reads and rechecks access on continuation', async () => {
+    reset();
+    const args = { ...conversation, max_bytes: 2048 };
+    const [allowed, denied] = await Promise.all([
+      call('a', 'call_transcripts_get', args),
+      call('b', 'call_transcripts_get', args),
+    ]);
+    expect(allowed).toMatchObject({
+      isError: false,
+      structuredContent: { next_cursor: expect.any(String) },
+    });
+    expect(denied).toMatchObject({
+      isError: true,
+      structuredContent: { error: { code: 'PERMISSION_DENIED' } },
+    });
+    expect(JSON.stringify(denied)).not.toContain('opaque transcript marker');
+
+    const nextPage = {
+      ...args,
+      cursor: allowed.structuredContent?.next_cursor,
+    };
+    expect(await call('b', 'call_transcripts_get', nextPage)).toMatchObject({
+      isError: true,
+      structuredContent: { error: { code: 'INVALID_CURSOR' } },
+    });
+    expect(upstream).toHaveLength(2);
+    recordingRevoked = true;
+    expect(await call('a', 'call_transcripts_get', nextPage)).toMatchObject({
+      isError: true,
+      structuredContent: { error: { code: 'PERMISSION_DENIED' } },
+    });
+    expect(upstream.map(({ tenant }) => tenant).sort()).toEqual([
+      'a',
+      'a',
+      'b',
+    ]);
+    expect(
+      upstream.every(
+        ({ method, path }) => method === 'GET' && path === recordingPath
+      )
+    ).toBe(true);
   });
 });

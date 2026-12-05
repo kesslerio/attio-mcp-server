@@ -230,7 +230,7 @@ describe('static discovery projection', () => {
         expect(attioClientModule[factory], factory).not.toHaveBeenCalled();
       }
       expect(fetchSpy).not.toHaveBeenCalled();
-      expect(output).not.toContain('attio.com');
+      expect(output).not.toContain('https://api.attio.com');
     } finally {
       sink.restore();
       vi.unstubAllEnvs();
