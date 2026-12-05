@@ -188,18 +188,10 @@ describe('records_merge MCP e2e', () => {
     const result = await client.callTool('records_create', {
       resource_type: 'people',
       record_data: {
-        values: {
-          name: [
-            {
-              first_name: 'SafeMerge',
-              last_name: `${label}_${suffix}`,
-              full_name: `SafeMerge ${label}_${suffix}`,
-            },
-          ],
-          email_addresses: [
-            `safemerge_${label.toLowerCase()}_${suffix}@example.com`,
-          ],
-        },
+        name: `SafeMerge ${label}_${suffix}`,
+        email_addresses: [
+          `safemerge_${label.toLowerCase()}_${suffix}@example.com`,
+        ],
       },
     });
     expect((result as McpResult).isError).toBeFalsy();
@@ -211,14 +203,12 @@ describe('records_merge MCP e2e', () => {
 
   async function createCompany(label: string): Promise<string> {
     if (!client) throw new Error('MCP e2e client is not ready');
-    const suffix = `${Date.now()}_${Math.floor(Math.random() * 10000)}`;
+    const suffix = `${Date.now()}-${Math.floor(Math.random() * 10000)}`;
     const result = await client.callTool('records_create', {
       resource_type: 'companies',
       record_data: {
-        values: {
-          name: `SAFE_MERGE_E2E_${label}_${suffix}`,
-          domains: [`safemerge-${label.toLowerCase()}-${suffix}.example.com`],
-        },
+        name: `SAFE_MERGE_E2E_${label}_${suffix}`,
+        domains: [`safemerge-${label.toLowerCase()}-${suffix}.example.com`],
       },
     });
     expect((result as McpResult).isError).toBeFalsy();

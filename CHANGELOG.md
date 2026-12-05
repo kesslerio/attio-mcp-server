@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-05
+
+**TL;DR for Users**: Activates modern MCP `2026-07-28` serving alongside legacy compatibility, switches resource discovery to a zero-CRM-call static catalog, extends `records_merge` to people and companies, adds thread/comment lookup, full note body retrieval/update, and `workspace_identity_get`, makes list responses concise and resilient to `429` limits, and consolidates the Cloudflare Worker onto `@modelcontextprotocol/server`, `@cloudflare/workers-oauth-provider`, and shared cross-replica cursor keys.
+
 ### Added
 
 - **Full note body retrieval and note update tools** — added `notes_get` (call-only alias `get_note_body`) backed by `GET /v2/notes/{note_id}` for read-only full note body retrieval (with UUID pre-validation, untrusted CRM body delimiting, and structured `{ data }` output) and `notes_update` (call-only alias `update_note`) backed by `PATCH /v2/notes/{note_id}` for updating note `title` and/or `content` with `plaintext`/`markdown` format support, clear validation/recovery hints, and non-retrying mutation safety (#1192)
@@ -1067,7 +1071,8 @@ Users upgrading from v0.1.x should note:
 - Troubleshooting guides
 - Development and contribution guidelines
 
-[Unreleased]: https://github.com/kesslerio/attio-mcp-server/compare/v2.0.1...HEAD
+[Unreleased]: https://github.com/kesslerio/attio-mcp-server/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/kesslerio/attio-mcp-server/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/kesslerio/attio-mcp-server/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/kesslerio/attio-mcp-server/compare/v1.8.0...v2.0.0
 [1.8.0]: https://github.com/kesslerio/attio-mcp-server/compare/v1.7.0...v1.8.0
