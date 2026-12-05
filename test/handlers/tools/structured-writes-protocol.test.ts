@@ -38,7 +38,9 @@ const cases = [
   ['records_upsert', upsert],
   ['records_merge', { mode: 'dry_run', plan, message: 'Preview' }],
   ['notes_create', note],
+  ['notes_get', note],
   ['notes_list', [note]],
+  ['notes_update', note],
 ] as const;
 
 describe('core writes over serialized MCP transport', () => {
@@ -116,7 +118,7 @@ describe('core writes over serialized MCP transport', () => {
       expect(result.structuredContent).toMatchObject({
         error: {
           code: 'UPSTREAM_UNAVAILABLE',
-          retryable: name === 'notes_list',
+          retryable: name === 'notes_list' || name === 'notes_get',
         },
       });
       expect(JSON.parse((result.content[0] as { text: string }).text)).toEqual(

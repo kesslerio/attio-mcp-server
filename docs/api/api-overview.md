@@ -51,10 +51,12 @@ Claude can interact with Attio using **41 fully implemented tools** provided by 
 - **`records_batch`** - Bulk operations for multiple records
 - **`records_batch_search`** - Bulk search operations
 
-#### ✅ Note Tools (2 tools)
+#### ✅ Note Tools (4 tools)
 
 - **`notes_create`** - Create notes attached to any record type
+- **`notes_get`** - Retrieve a single note and its full body by note ID (`GET /v2/notes/{note_id}`)
 - **`notes_list`** - List notes for specific records
+- **`notes_update`** - Update an existing note's title and/or body (`PATCH /v2/notes/{note_id}`)
 
 #### ✅ Utility Tools (2 tools)
 

@@ -45,6 +45,8 @@ export const TOOL_NAME_MIGRATION = [
   },
   { previous: 'create_note', canonical: 'notes_create' },
   { previous: 'list_notes', canonical: 'notes_list' },
+  { previous: 'get_note_body', canonical: 'notes_get' },
+  { previous: 'update_note', canonical: 'notes_update' },
   {
     previous: 'search_records_advanced',
     canonical: 'records_search_advanced',
@@ -183,6 +185,8 @@ export const TOOL_NAMES = {
   UPDATE_DEAL: canonicalName('deals_update'),
   CREATE_NOTE: canonicalName('notes_create'),
   LIST_NOTES: canonicalName('notes_list'),
+  GET_NOTE: canonicalName('notes_get'),
+  UPDATE_NOTE: canonicalName('notes_update'),
   SMITHERY_DEBUG_CONFIG: canonicalName('diagnostics_get'),
   LISTS_LIST: canonicalName('lists_list'),
   RECORDS_GET_LIST_MEMBERSHIPS: canonicalName('records_get_list_memberships'),

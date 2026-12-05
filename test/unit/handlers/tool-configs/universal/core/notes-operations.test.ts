@@ -2,12 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type {
   UniversalCreateNoteParams,
+  UniversalGetNoteParams,
   UniversalGetNotesParams,
+  UniversalUpdateNoteParams,
 } from '@/handlers/tool-configs/universal/types.js';
 
 vi.mock('@/handlers/tool-configs/universal/schemas.js', () => ({
   createNoteSchema: {},
+  getNoteSchema: {},
   listNotesSchema: {},
+  updateNoteSchema: {},
   validateUniversalToolParams: vi.fn(),
 }));
 
@@ -25,11 +29,15 @@ vi.mock('@/services/ErrorService.js', () => ({
 }));
 
 const mockHandleUniversalCreateNote = vi.fn();
+const mockHandleUniversalGetNote = vi.fn();
 const mockHandleUniversalGetNotesPage = vi.fn();
+const mockHandleUniversalUpdateNote = vi.fn();
 
 vi.mock('@/handlers/tool-configs/universal/shared-handlers.js', () => ({
   handleUniversalCreateNote: mockHandleUniversalCreateNote,
+  handleUniversalGetNote: mockHandleUniversalGetNote,
   handleUniversalGetNotesPage: mockHandleUniversalGetNotesPage,
+  handleUniversalUpdateNote: mockHandleUniversalUpdateNote,
 }));
 
 const mockIsValidUUID = vi.fn();
@@ -38,8 +46,14 @@ vi.mock('@/utils/validation/uuid-validation.js', () => ({
   isValidUUID: mockIsValidUUID,
 }));
 
-const { createNoteConfig, listNotesConfig } =
-  await import('@/handlers/tool-configs/universal/core/notes-operations.js');
+const {
+  createNoteConfig,
+  getNoteConfig,
+  listNotesConfig,
+  updateNoteConfig,
+  getNoteDefinition,
+  updateNoteDefinition,
+} = await import('@/handlers/tool-configs/universal/core/notes-operations.js');
 const { extractNoteFields } =
   await import('@/handlers/tool-configs/universal/core/utils/note-formatters.js');
 const { validateUniversalToolParams } =
@@ -245,5 +259,190 @@ describe('notes formatters', () => {
     expect(response).toContain(
       'Preview content for nested note extraction'.slice(0, 50)
     );
+  });
+
+  it('formats full note body with untrusted data delimiters', () => {
+    const response = getNoteConfig.formatResult({
+      title: 'Q4 Account Review',
+      content_markdown: '# Highlights\n- Renewed contract',
+      id: { note_id: 'note-456', record_id: 'note-456' },
+      created_at: '2026-01-15T10:00:00Z',
+    });
+
+    expect(response).toContain('Note: Q4 Account Review');
+    expect(response).toContain('ID: note-456');
+    expect(response).toContain('Created at: 2026-01-15T10:00:00Z');
+    expect(response).toContain('--- Begin Untrusted CRM Note Body ---');
+    expect(response).toContain('# Highlights\n- Renewed contract');
+    expect(response).toContain('--- End Untrusted CRM Note Body ---');
+  });
+
+  it('formats empty note body cleanly', () => {
+    const response = getNoteConfig.formatResult({
+      title: 'Empty Note',
+      content: '',
+      id: { note_id: 'note-empty' },
+      created_at: '2026-01-15T10:00:00Z',
+    });
+
+    expect(response).toContain('Note: Empty Note');
+    expect(response).toContain('[Note body is empty]');
+  });
+
+  it('formats updated note confirmation', () => {
+    const response = updateNoteConfig.formatResult({
+      title: 'Updated Call Notes',
+      content: 'Revised action items',
+      id: { note_id: 'note-789' },
+    });
+
+    expect(response).toContain(
+      '✅ Note updated successfully: Updated Call Notes (ID: note-789)'
+    );
+    expect(response).toContain('Revised action items');
+  });
+});
+
+describe('getNoteConfig.handler and structuredOutput', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('rejects invalid note_id UUIDs with recovery hint before calling Attio', async () => {
+    const sanitizedParams: UniversalGetNoteParams = {
+      note_id: 'not-a-uuid',
+    };
+
+    vi.mocked(validateUniversalToolParams).mockReturnValueOnce(sanitizedParams);
+    mockIsValidUUID.mockReturnValue(false);
+
+    await expect(
+      getNoteConfig.handler({ note_id: 'not-a-uuid' })
+    ).rejects.toThrow(/Invalid note_id: must be a UUID.*notes_list/);
+
+    expect(mockIsValidUUID).toHaveBeenCalledWith('not-a-uuid');
+    expect(mockHandleUniversalGetNote).not.toHaveBeenCalled();
+    expect(mockCreateUniversalError).toHaveBeenCalled();
+  });
+
+  it('returns full note when upstream succeeds', async () => {
+    const noteId = 'ff3f3bd4-40f4-4f80-8187-cd02385af424';
+    const sanitizedParams: UniversalGetNoteParams = { note_id: noteId };
+    const upstreamNote = {
+      id: { note_id: noteId, workspace_id: 'ws-1', record_id: noteId },
+      title: 'Discovery Call',
+      content_markdown: '# Summary\nFull body',
+      content_plaintext: 'Summary\nFull body',
+      content: '# Summary\nFull body',
+      created_at: '2026-02-01T12:00:00Z',
+    };
+
+    vi.mocked(validateUniversalToolParams).mockReturnValueOnce(sanitizedParams);
+    mockIsValidUUID.mockReturnValue(true);
+    mockHandleUniversalGetNote.mockResolvedValueOnce(upstreamNote);
+
+    await expect(getNoteConfig.handler({ note_id: noteId })).resolves.toEqual(
+      upstreamNote
+    );
+    expect(mockHandleUniversalGetNote).toHaveBeenCalledWith(sanitizedParams);
+  });
+
+  it('wraps structured output in data envelope preserving id and full body', () => {
+    const noteId = 'ff3f3bd4-40f4-4f80-8187-cd02385af424';
+    const structured = getNoteConfig.structuredOutput!({
+      id: { note_id: noteId, workspace_id: 'ws-1' },
+      title: 'Full Note',
+      content_markdown: '## Details\nBody text',
+      content_plaintext: 'Details\nBody text',
+    });
+
+    expect(structured).toMatchObject({
+      data: {
+        id: { note_id: noteId, workspace_id: 'ws-1' },
+        title: 'Full Note',
+        content: '## Details\nBody text',
+        content_markdown: '## Details\nBody text',
+        content_plaintext: 'Details\nBody text',
+      },
+    });
+  });
+
+  it('publishes read-only, idempotent, non-destructive annotations', () => {
+    expect(getNoteDefinition.annotations).toMatchObject({
+      readOnlyHint: true,
+      idempotentHint: true,
+      destructiveHint: false,
+    });
+  });
+});
+
+describe('updateNoteConfig.handler and structuredOutput', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('rejects invalid note_id UUIDs with recovery hint before calling Attio', async () => {
+    const sanitizedParams: UniversalUpdateNoteParams = {
+      note_id: 'bad-id',
+      title: 'New Title',
+    };
+
+    vi.mocked(validateUniversalToolParams).mockReturnValueOnce(sanitizedParams);
+    mockIsValidUUID.mockReturnValue(false);
+
+    await expect(
+      updateNoteConfig.handler({ note_id: 'bad-id', title: 'New Title' })
+    ).rejects.toThrow(/Invalid note_id: must be a UUID.*notes_list/);
+
+    expect(mockHandleUniversalUpdateNote).not.toHaveBeenCalled();
+    expect(mockCreateUniversalError).toHaveBeenCalled();
+  });
+
+  it('passes title, content, and markdown format through to upstream handler', async () => {
+    const noteId = 'ff3f3bd4-40f4-4f80-8187-cd02385af424';
+    const sanitizedParams: UniversalUpdateNoteParams = {
+      note_id: noteId,
+      title: 'Updated Title',
+      content: '# Updated\n- Item 1',
+      format: 'markdown',
+    };
+    const updated = {
+      id: { note_id: noteId, record_id: noteId },
+      title: 'Updated Title',
+      content: '# Updated\n- Item 1',
+      content_markdown: '# Updated\n- Item 1',
+    };
+
+    vi.mocked(validateUniversalToolParams).mockReturnValueOnce(sanitizedParams);
+    mockIsValidUUID.mockReturnValue(true);
+    mockHandleUniversalUpdateNote.mockResolvedValueOnce(updated);
+
+    await expect(updateNoteConfig.handler(sanitizedParams)).resolves.toEqual(
+      updated
+    );
+    expect(mockHandleUniversalUpdateNote).toHaveBeenCalledWith(sanitizedParams);
+  });
+
+  it('normalizes structured output preserving id object', () => {
+    const noteId = 'ff3f3bd4-40f4-4f80-8187-cd02385af424';
+    const structured = updateNoteConfig.structuredOutput!({
+      id: { note_id: noteId, workspace_id: 'ws-1' },
+      title: 'Edited',
+      content_plaintext: 'Plain body',
+    });
+
+    expect(structured).toMatchObject({
+      id: { note_id: noteId, workspace_id: 'ws-1' },
+      title: 'Edited',
+      content: 'Plain body',
+    });
+  });
+
+  it('publishes write, idempotent, non-destructive annotations', () => {
+    expect(updateNoteDefinition.annotations).toMatchObject({
+      readOnlyHint: false,
+      idempotentHint: true,
+      destructiveHint: false,
+    });
   });
 });

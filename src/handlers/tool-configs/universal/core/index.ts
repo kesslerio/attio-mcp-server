@@ -42,9 +42,13 @@ import {
 } from './detailed-info-operations.js';
 import {
   createNoteConfig,
+  getNoteConfig,
   listNotesConfig,
+  updateNoteConfig,
   createNoteDefinition,
+  getNoteDefinition,
   listNotesDefinition,
+  updateNoteDefinition,
 } from './notes-operations.js';
 import {
   getRecordInteractionsConfig,
@@ -57,7 +61,9 @@ import {
 
 export const coreOperationsToolConfigs = {
   notes_create: createNoteConfig,
+  notes_get: getNoteConfig,
   notes_list: listNotesConfig,
+  notes_update: updateNoteConfig,
   records_search: searchRecordsConfig,
   records_get_details: getRecordDetailsConfig,
   companies_create: createCompanyConfig,
@@ -92,7 +98,9 @@ export const coreOperationsToolDefinitions = {
   records_get_attribute_options: getAttributeOptionsDefinition,
   records_get_info: getDetailedInfoDefinition,
   notes_create: createNoteDefinition,
+  notes_get: getNoteDefinition,
   notes_list: listNotesDefinition,
+  notes_update: updateNoteDefinition,
   records_get_interactions: getRecordInteractionsDefinition,
   records_merge: mergeRecordsDefinition,
 };
@@ -118,7 +126,13 @@ export {
   getAttributeOptionsConfig,
   getDetailedInfoConfig,
   createNoteConfig,
+  getNoteConfig,
   listNotesConfig,
+  updateNoteConfig,
+  createNoteDefinition,
+  getNoteDefinition,
+  listNotesDefinition,
+  updateNoteDefinition,
   getRecordInteractionsConfig,
   mergeRecordsConfig,
   mergeRecordsDefinition,

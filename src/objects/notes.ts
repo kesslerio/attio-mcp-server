@@ -6,6 +6,7 @@
  */
 
 import { getLazyAttioClient } from '@/api/lazy-client.js';
+import { decodeMutationResult } from '@/api/operations/mutation-result.js';
 import { ResultEncodingError } from '@/handlers/tools/result-contract.js';
 import {
   UniversalValidationError,
@@ -31,6 +32,16 @@ export interface CreateNoteBody {
   format?: 'markdown' | 'plaintext';
   created_at?: string;
   meeting_id?: string;
+}
+
+/**
+ * Update note body for Attio API (PATCH /v2/notes/{note_id})
+ * Only provided fields are modified; providing content replaces the entire note body.
+ */
+export interface UpdateNoteBody {
+  title?: string;
+  content?: string;
+  format?: 'markdown' | 'plaintext';
 }
 
 /**
@@ -195,6 +206,137 @@ export async function getNote(noteId: string): Promise<{ data: AttioNote }> {
 
     throw error;
   }
+}
+
+/**
+ * Update a note by ID (PATCH /v2/notes/{note_id})
+ *
+ * Updates title and/or content. Omitted fields remain untouched.
+ * Providing content replaces the entire note body. A note's parent record
+ * cannot be changed.
+ *
+ * Never auto-retries uncertain mutations; response decoding runs through
+ * `decodeMutationResult` so encoding failures do not trigger fallback writes.
+ */
+export async function updateNote(
+  noteId: string,
+  body: UpdateNoteBody
+): Promise<{ data: AttioNote }> {
+  debug('notes', 'Updating note', {
+    noteId,
+    hasTitle: body.title !== undefined,
+    hasContent: body.content !== undefined,
+    format: body.format,
+  });
+
+  if (!noteId || typeof noteId !== 'string' || !noteId.trim()) {
+    throw new UniversalValidationError(
+      'Note ID is required',
+      ErrorType.USER_ERROR,
+      {
+        field: 'note_id',
+        suggestion: 'Provide the note UUID (obtain from notes_list).',
+      }
+    );
+  }
+
+  const hasTitle = body.title !== undefined;
+  const hasContent = body.content !== undefined;
+
+  if (!hasTitle && !hasContent) {
+    throw new UniversalValidationError(
+      'At least one of title or content must be provided to update a note',
+      ErrorType.USER_ERROR,
+      {
+        field: 'content',
+        suggestion: 'Provide title, content, or both.',
+      }
+    );
+  }
+
+  if (body.format !== undefined && !hasContent) {
+    throw new UniversalValidationError(
+      'format can only be specified when updating content',
+      ErrorType.USER_ERROR,
+      {
+        field: 'format',
+        suggestion:
+          'Provide content alongside format, or omit format to update only the title.',
+      }
+    );
+  }
+
+  if (
+    body.format !== undefined &&
+    body.format !== 'plaintext' &&
+    body.format !== 'markdown'
+  ) {
+    throw new UniversalValidationError(
+      `Invalid format: must be "plaintext" or "markdown". Got: ${String(body.format)}`,
+      ErrorType.USER_ERROR,
+      { field: 'format' }
+    );
+  }
+
+  const payload: UpdateNoteBody = {};
+  if (hasTitle) {
+    payload.title = body.title;
+  }
+  if (hasContent) {
+    payload.content = body.content;
+    payload.format = body.format ?? 'plaintext';
+  }
+
+  const api = getLazyAttioClient();
+
+  let response: { data?: unknown } | undefined;
+  try {
+    response = await api.patch(`/notes/${noteId}`, { data: payload });
+  } catch (error: unknown) {
+    debug('notes', 'Update note failed', {
+      error: getErrorMessage(error) || 'Unknown error',
+    });
+
+    const status = getErrorStatus(error);
+    if (status === 404) {
+      throw Object.assign(createRecordNotFoundError(noteId, 'note'), {
+        cause: error,
+      });
+    }
+
+    if (status === 413) {
+      throw new UniversalValidationError(
+        'Note content is too large for Attio API (413 Content Too Large). Shorten the content or split across multiple notes.',
+        ErrorType.USER_ERROR,
+        {
+          field: 'content',
+          suggestion: 'Reduce note content size and retry.',
+        }
+      );
+    }
+
+    if (status === 400 || status === 422) {
+      const apiMessage =
+        typeof error === 'object' && error !== null
+          ? (error as HttpErrorLike).response?.data?.message
+          : undefined;
+      throw new UniversalValidationError(
+        `Validation failed: ${apiMessage || 'Invalid note update data'}`,
+        ErrorType.USER_ERROR,
+        { field: 'content' }
+      );
+    }
+
+    throw error;
+  }
+
+  return decodeMutationResult(() => {
+    const data = response?.data as { data?: AttioNote } | undefined;
+    if (!data || typeof data !== 'object' || !data.data) {
+      throw new ResultEncodingError();
+    }
+    return data as { data: AttioNote };
+  });
 }
 
 /**

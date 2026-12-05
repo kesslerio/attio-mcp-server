@@ -65,19 +65,25 @@ describe('Tool Name Consistency Validation', () => {
 
     it('exposes notes and diagnostics under their canonical names', () => {
       expect(universalToolConfigs.notes_create).toBeDefined();
+      expect(universalToolConfigs.notes_get).toBeDefined();
       expect(universalToolConfigs.notes_list).toBeDefined();
+      expect(universalToolConfigs.notes_update).toBeDefined();
       expect(universalToolConfigs.diagnostics_get).toBeDefined();
       expect(universalToolConfigs.notes_create.name).toBe('notes_create');
+      expect(universalToolConfigs.notes_get.name).toBe('notes_get');
       expect(universalToolConfigs.notes_list.name).toBe('notes_list');
+      expect(universalToolConfigs.notes_update.name).toBe('notes_update');
       expect(universalToolConfigs.diagnostics_get.name).toBe('diagnostics_get');
     });
   });
 
   describe('migration alias registry', () => {
-    it('points 42 prior default names at canonical targets', () => {
+    it('points 44 prior default names at canonical targets', () => {
       const registry = getToolAliasRegistry();
       const entries = Object.entries(registry);
-      expect(entries).toHaveLength(42);
+      expect(entries).toHaveLength(44);
+      expect(registry.get_note_body?.target).toBe('notes_get');
+      expect(registry.update_note?.target).toBe('notes_update');
 
       const canonical = new Set(canonicalToolNames());
       for (const [alias, definition] of entries) {

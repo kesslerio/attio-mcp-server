@@ -95,11 +95,11 @@ describe('v2 tool name migration', () => {
   it('keeps canonical names unique and resolves each previous name once', () => {
     const canonical = canonicalToolNames();
     expect(new Set(canonical).size).toBe(canonical.length);
-    // The v2 migration surface, static discovery, and five conversation reads.
-    expect(canonical).toHaveLength(51);
+    // The v2 migration surface, static discovery, five conversation reads, and note get/update.
+    expect(canonical).toHaveLength(53);
 
     const aliases = migrationAliasMap();
-    expect(aliases.size).toBe(42);
+    expect(aliases.size).toBe(44);
     expect(Object.keys(getToolAliasRegistry())).toEqual([...aliases.keys()]);
 
     for (const [previous, target] of aliases) {
