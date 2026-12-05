@@ -1,8 +1,8 @@
 # Universal Tools API Reference
 
-Complete reference for all 13 universal tools that consolidate 40+ resource-specific operations. Each tool works across multiple resource types using parameter-based routing.
+Reference for the universal record tools in the Attio MCP Server (part of the 57-tool v2 catalog). Each universal tool operates across multiple resource types using parameter-based routing.
 
-> **📝 Field Mapping Update**: Enhanced with Issue #473 improvements including corrected field mappings, category validation, special character preservation, and response normalization. See [Field Mapping Guide](../api/field-mapping-improvements.md) for details.
+> **Field Mapping**: See the [Field Mapping Guide](../api/field-mapping-improvements.md) for custom attribute mapping, category validation, and response normalization details.
 
 ## Resource Types
 
@@ -144,9 +144,9 @@ Inspect each item outcome before considering a retry; never re-run successful wr
 See the [formatter contract](developer-guide.md#formatresult-architecture-update-pr-483)
 for companion prose formatting.
 
-## Core Universal Tools (8 tools)
+## Core Universal Tools
 
-### 1. records.search
+### 1. records_search
 
 **Description**: Universal search across all resource types with flexible filtering and intelligent query parsing for multi-field lookups. Strategy-based records/custom-object routes reject text query; tasks use it only in content mode. Companies, people, and deals reject query when filters are supplied.
 
@@ -160,32 +160,32 @@ For `fields`, `match_type`, and `sort`, see [Supported search inputs](#supported
 
 ```typescript
 // Basic search for companies
-await client.callTool('records.search', {
+await client.callTool('records_search', {
   resource_type: 'companies',
   query: 'tech startup',
   limit: 20,
 });
 
 // Multi-field people lookup (name + email handled automatically)
-await client.callTool('records.search', {
+await client.callTool('records_search', {
   resource_type: 'people',
   query: 'Alex Rivera alex.rivera@example.com',
 });
 
 // Phone number search (normalizes formatting + country code)
-await client.callTool('records.search', {
+await client.callTool('records_search', {
   resource_type: 'people',
   query: '555-010-4477',
 });
 
 // Domain-aware company search (extracts domains from queries/emails)
-await client.callTool('records.search', {
+await client.callTool('records_search', {
   resource_type: 'companies',
   query: 'examplecorp.com',
 });
 
 // Content search across multiple fields
-await client.callTool('records.search', {
+await client.callTool('records_search', {
   resource_type: 'companies',
   query: 'artificial intelligence',
   search_type: 'content',
@@ -193,7 +193,7 @@ await client.callTool('records.search', {
 });
 
 // Search people with filters
-await client.callTool('records.search', {
+await client.callTool('records_search', {
   resource_type: 'people',
   filters: {
     and: [{ attribute: 'industry', condition: 'equals', value: 'Technology' }],
@@ -201,7 +201,7 @@ await client.callTool('records.search', {
 });
 
 // Partial match content search
-await client.callTool('records.search', {
+await client.callTool('records_search', {
   resource_type: 'companies',
   query: 'automat',
   search_type: 'content',
@@ -209,11 +209,11 @@ await client.callTool('records.search', {
 });
 ```
 
-### 2. records.get_details
+### 2. records_get_details
 
 **Description**: Get detailed information for any record type.
 
-**Consolidates**: `get-company-details`, `get-person-details`, `records.get_details`, `get-task-details`
+**Consolidates**: `get-company-details`, `get-person-details`, `records_get_details`, `get-task-details`
 
 **Schema**:
 
@@ -229,19 +229,19 @@ await client.callTool('records.search', {
 
 ```typescript
 // Get company details
-await client.callTool('records.get_details', {
+await client.callTool('records_get_details', {
   resource_type: 'companies',
   record_id: 'comp_123',
 });
 
 // Get custom object details
-await client.callTool('records.get_details', {
+await client.callTool('records_get_details', {
   resource_type: 'funds',
   record_id: 'fund_123',
 });
 
 // Get person details with specific fields
-await client.callTool('records.get_details', {
+await client.callTool('records_get_details', {
   resource_type: 'people',
   record_id: 'person_456',
   fields: ['name', 'email', 'company'],
@@ -381,7 +381,7 @@ await client.callTool('records_delete', {
 
 **Execute gates**: Defaults to `dry_run: true`. Execution requires `dry_run: false`, `confirm: true`, and the `plan_fingerprint` from the dry-run (re-diffed before mutation). Both original record IDs become unreadable after native merge; HTTP 202 returns a wait payload with `new_record_id` without in-tool polling.
 
-### 6. records.get_attributes
+### 6. records_get_attributes
 
 **Description**: Get attributes for any resource type.
 
@@ -402,19 +402,19 @@ await client.callTool('records_delete', {
 
 ```typescript
 // Get all company attributes
-await client.callTool('records.get_attributes', {
+await client.callTool('records_get_attributes', {
   resource_type: 'companies',
 });
 
 // Get specific record attributes
-await client.callTool('records.get_attributes', {
+await client.callTool('records_get_attributes', {
   resource_type: 'people',
   record_id: 'person_456',
   fields: ['name', 'email', 'company'],
 });
 ```
 
-### 7. records.discover_attributes
+### 7. records_discover_attributes
 
 **Description**: Discover available attributes for any resource type.
 
@@ -432,12 +432,12 @@ await client.callTool('records.get_attributes', {
 
 ```typescript
 // Discover company attributes
-await client.callTool('records.discover_attributes', {
+await client.callTool('records_discover_attributes', {
   resource_type: 'companies',
 });
 ```
 
-### 8. records.get_info
+### 8. records_get_info
 
 **Description**: Get specific types of detailed information (contact, business, social).
 
@@ -457,27 +457,27 @@ await client.callTool('records.discover_attributes', {
 
 ```typescript
 // Get company contact info
-await client.callTool('records.get_info', {
+await client.callTool('records_get_info', {
   resource_type: 'companies',
   record_id: 'comp_123',
   info_type: 'contact',
 });
 
 // Get company business info
-await client.callTool('records.get_info', {
+await client.callTool('records_get_info', {
   resource_type: 'companies',
   record_id: 'comp_123',
   info_type: 'business',
 });
 ```
 
-## Advanced Universal Tools (5 tools)
+## Advanced Universal Tools
 
-### 9. records.search_advanced
+### 9. records_search_advanced
 
 **Description**: Nested attribute filtering for companies, people, deals, records, and configured custom objects. Basic task/list routes reject filters; notes use only parent-object and parent-record filters, not nested groups. `sort_by` and `sort_order` are rejected when explicitly supplied; omit them to use provider order. Timeframe routes reject modified/updated searches for people and companies and reject additional attribute filters or text queries. On strategy-based routes, records and configured custom objects reject text query; tasks use query only in content mode. Companies, people, and deals reject query when filters are supplied.
 
-**Consolidates**: `records.search_advanced-companies`, `records.search_advanced-people`
+**Consolidates**: `records_search_advanced-companies`, `records_search_advanced-people`
 
 **Schema**: Read the callable descriptor from `tools/list` or `capabilities_get`; see [supported search inputs](#supported-search-inputs) for valid combinations.
 
@@ -485,7 +485,7 @@ await client.callTool('records.get_info', {
 
 ```typescript
 // Advanced company search
-await client.callTool('records.search_advanced', {
+await client.callTool('records_search_advanced', {
   resource_type: 'companies',
   filters: {
     and: [
@@ -496,7 +496,7 @@ await client.callTool('records.search_advanced', {
 });
 ```
 
-### 10. records.search_by_relationship
+### 10. records_search_by_relationship
 
 **Description**: Cross-resource relationship searches.
 
@@ -518,14 +518,14 @@ await client.callTool('records.search_advanced', {
 
 ```typescript
 // Find people at a company
-await client.callTool('records.search_by_relationship', {
+await client.callTool('records_search_by_relationship', {
   relationship_type: 'company_to_people',
   source_id: 'comp_123',
   limit: 50,
 });
 
 // Find companies associated with a person
-await client.callTool('records.search_by_relationship', {
+await client.callTool('records_search_by_relationship', {
   relationship_type: 'people_to_company',
   source_id: 'person_456',
 });
@@ -535,7 +535,7 @@ await client.callTool('records.search_by_relationship', {
 
 This name remains discoverable for compatibility, but all combinations of `resource_type`, `content_type`, and `search_query` return a nonretryable `VALIDATION_ERROR` without upstream work. It does not substitute company search for note search or last-month activity for a supplied query. Use `notes_list` for notes on a known record, or `records_get_interactions` for interaction metadata. Workspace-wide note-body search is deferred to a later minor release.
 
-### 12. records.search_by_timeframe
+### 12. records_search_by_timeframe
 
 **Description**: Time-based searches with date ranges. Supports natural language date expressions (v0.2.1+).
 
@@ -568,7 +568,7 @@ This name remains discoverable for compatibility, but all combinations of `resou
 
 ```typescript
 // Search people created in January 2024 (ISO format)
-await client.callTool('records.search_by_timeframe', {
+await client.callTool('records_search_by_timeframe', {
   resource_type: 'people',
   timeframe_type: 'created',
   start_date: '2024-01-01T00:00:00Z',
@@ -576,21 +576,21 @@ await client.callTool('records.search_by_timeframe', {
 });
 
 // Search people created in the last 30 days (natural language)
-await client.callTool('records.search_by_timeframe', {
+await client.callTool('records_search_by_timeframe', {
   resource_type: 'people',
   timeframe_type: 'created',
   preset: 'last 30 days',
 });
 
 // Search companies with interactions after January 1, 2024
-await client.callTool('records.search_by_timeframe', {
+await client.callTool('records_search_by_timeframe', {
   resource_type: 'companies',
   timeframe_type: 'last_interaction',
   start_date: '2024-01-01T00:00:00Z',
 });
 
 // Search companies by last interaction using relative dates
-await client.callTool('records.search_by_timeframe', {
+await client.callTool('records_search_by_timeframe', {
   resource_type: 'companies',
   timeframe_type: 'last_interaction',
   start_date: 'last 7 days',
@@ -598,11 +598,11 @@ await client.callTool('records.search_by_timeframe', {
 });
 ```
 
-### 13. records.batch
+### 13. records_batch
 
 **Description**: Bulk operations on multiple records.
 
-**Consolidates**: `batch-create-companies`, `batch-update-companies`, `batch-delete-companies`, `records.search_batch-companies`, `batch-get-company-details`, `batch-create-records`, `batch-update-records`
+**Consolidates**: `batch-create-companies`, `batch-update-companies`, `batch-delete-companies`, `records_search_batch-companies`, `batch-get-company-details`, `batch-create-records`, `batch-update-records`
 
 **Schema**:
 
@@ -622,7 +622,7 @@ await client.callTool('records.search_by_timeframe', {
 
 ```typescript
 // Batch create companies
-await client.callTool('records.batch', {
+await client.callTool('records_batch', {
   resource_type: 'companies',
   operation_type: 'create',
   records: [
@@ -632,14 +632,14 @@ await client.callTool('records.batch', {
 });
 
 // Batch get company details
-await client.callTool('records.batch', {
+await client.callTool('records_batch', {
   resource_type: 'companies',
   operation_type: 'get',
   record_ids: ['comp_123', 'comp_456', 'comp_789'],
 });
 
 // Batch search companies
-await client.callTool('records.batch', {
+await client.callTool('records_batch', {
   resource_type: 'companies',
   operation_type: 'search',
   queries: ['technology startup'],
@@ -651,21 +651,27 @@ await client.callTool('records.batch', {
 
 Collection tools return a `{ data, count, next_cursor, pagination? }`
 envelope. `count` measures this response. `next_cursor` is an opaque,
-versioned token sealed with authenticated encryption under an ephemeral server
-key; it is bound to the effective credential scope, the canonical operation,
-the resource, the query shape (filters, sorts, projections), and the page size.
-Tokens expire after 30 minutes, become invalid when the server restarts, and
-grant no permission: verification uses the caller's current credential scope
-before any Attio request, and Attio still authorizes that request. Tokens are
-bounded to 512 characters. A non-null token is the continuation signal. A null
-token means exhaustion only when `pagination.supported` is true and
-`pagination.truncated` is false.
+versioned token sealed with authenticated encryption; it is bound to the
+effective credential scope, the canonical operation, the resource, the query
+shape (filters, sorts, projections), and the page size. Stdio serving uses an
+ephemeral process-local key (so cursors invalidate on process restart). HTTP
+and Cloudflare Worker deployments use a deployment-owned `CURSOR_KEYRING`
+secret (`activeKeyId` + up to 4 previous keys for rotation overlap, derived via
+HKDF-SHA256 bound to the deployment identifier), allowing separate HTTP
+replicas and restarted Workers to continue each other's valid cursors. Tokens
+expire after 30 minutes and grant no permission: verification uses the caller's
+current credential scope before any Attio request, and Attio still authorizes
+that request. Tokens are bounded to 512 characters. A non-null token is the
+continuation signal. A null token means exhaustion only when
+`pagination.supported` is true and `pagination.truncated` is false.
 
 **Supported continuation** (offset-backed query paths): `records_search`,
-`records_search_advanced`, `records_search_by_timeframe`, `notes_list`, and
-`list_entries_list`. Supported record query and list-entry paths fetch one lookahead item ahead of the returned page; notes use bounded offset lookahead and preserve native cursors when provided,
-so a token is only issued on reliable continuation evidence and a returned
-page never drops the sentinel item — the next page refetches it. Relative date
+`records_search_advanced`, `records_search_by_timeframe`, `notes_list`,
+`list_entries_list`, `threads_list`, and `threads_get`. Supported record query
+and list-entry paths fetch one lookahead item ahead of the returned page; notes
+use bounded offset lookahead and preserve native cursors when provided, so a
+token is only issued on reliable continuation evidence and a returned page
+never drops the sentinel item (the next page refetches it). Relative date
 queries bind their resolved dates; replay is rejected when the relative range
 resolves to different dates.
 
@@ -695,21 +701,24 @@ Continuation rules:
 - Offset pagination is a live view, not a snapshot: concurrent writes can
   shift or repeat items across pages. Deduplicate by record identifier when
   your consumer needs stability.
-- Tokens carry no raw credentials or filter values — only keyed fingerprints —
+- Tokens carry no raw credentials or filter values (only keyed fingerprints),
   and a token issued under one tenant's credentials fails under another's.
 
 ## Capability Discovery: `capabilities_get` (U7)
 
 The permitted capability manifest answers "what can this server do" without a
 trial call. It is a projection of the same registry `tools/list` reads, so the
-names and schemas can never disagree with the advertised surface.
+names and schemas can never disagree with the advertised surface. The same
+static catalog (plus addressable URI templates `attio://companies/{id}`,
+`attio://people/{id}`, and `attio://lists/{id}`) is also published via MCP
+resource discovery at `attio://catalog/capabilities` with zero Attio calls.
 
 ```json
 // tools/call capabilities_get -> structuredContent.data
 {
   "schemaVersion": 1,
   "mode": "full",
-  "toolCount": 46,
+  "toolCount": 57,
   "authorization": {
     "enforcedAt": "call-time",
     "publishesCredentialGrants": false,
@@ -905,7 +914,7 @@ await client.callTool('records_create', {
 // Returns: Mock task with proper Attio field format
 
 // Special mock IDs trigger error scenarios
-await client.callTool('records.get_details', {
+await client.callTool('records_get_details', {
   resource_type: 'tasks',
   record_id: 'mock-error-not-found',
 });

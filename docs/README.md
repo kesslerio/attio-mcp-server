@@ -1,130 +1,45 @@
 # Documentation Hub
 
-Welcome to the comprehensive documentation for the Attio MCP Server. This hub provides clear navigation paths for different user types and use cases, including architectural improvements and Issue #480 resolution patterns.
+Index of user, deployment, and developer documentation for the Attio MCP Server (v2.1).
 
-## Quick Navigation
+## Getting Started
 
-### 🚀 New User Journey
+1. **[Main README](../README.md)** - Overview, 57-tool catalog summary, installation tiers, and quick start
+2. **[Getting Started](getting-started.md)** - Local setup and configuration walkthrough
+3. **[User Guide](user-guide.md)** - Common CRM workflows and query patterns
+4. **[Claude Desktop Configuration](claude-desktop-config.md)** - Desktop client setup
+5. **[Troubleshooting](../TROUBLESHOOTING.md)** - Common errors and fixes
 
-1. **[Getting Started](getting-started.md)** - Installation and basic configuration
-2. **[User Guide](user-guide.md)** - Common workflows and examples
-3. **[Troubleshooting](troubleshooting.md)** - Common issues and solutions
+## Tool & API Reference
 
-### 🏗️ Architecture & Implementation Guides
+- **[Attio Tools Reference](tools/attio-tools-reference.md)** - Overview of the 57 canonical v2 tools (records, scoped writes, notes, lists, meetings/calls, threads/comments, workspace identity, discovery)
+- **[Universal Tools API Reference](universal-tools/api-reference.md)** - Supported search inputs, collection continuation (U5), capability discovery (`capabilities_get`), record merge policies, and parameter validation
+- **[Migration Guide](MIGRATION-GUIDE.md)** - v2 resource-first tool naming map, call-only aliases, and legacy tool removal
+- **[Lists Tools Guide](mcp-tools/lists-tools.md)** - List configuration, access controls, agent-readable summaries, and entry operations
+- **[Advanced Search Guide](usage/advanced-search.md)** - Multi-criteria filtering and operators
+- **[Prompts API](api/prompts-api.md)** - Pre-built sales workflow prompts and templates
 
-#### 🎯 PR #483: formatResult Architecture Refactoring (EXCEPTIONAL SUCCESS)
+## Protocol & Remote Deployment
 
-- **[Architecture Decision Record](./architecture/adr-formatresult-refactoring.md)** - Complete ADR for 97.15/100 production readiness
-- **[Performance Report](./performance/formatresult-performance-report.md)** - 89.7% speed improvement documentation
-- **[formatResult Optimization Guide](./performance/formatResult-optimization.md)** - Practical optimization techniques and patterns
-- **[Mock Factory Pattern](./architecture/mock-factory-pattern.md)** - Clean test/production separation architecture
-- **[Production-Test Separation](./testing/production-test-separation.md)** - Complete architectural separation guide
-- **[Migration Guide](./migration/formatresult-consistency-migration.md)** - formatResult consistency patterns
-- **[Performance Optimization Strategies](./performance/optimization-strategies.md)** - Reusable optimization techniques
-- **[Anti-Pattern Prevention](./development/anti-patterns.md)** - Prevent architecture regressions
+- **[MCP Protocol Communication](mcp-protocol-communication.md)** - Stdio and HTTP wire contracts (`2026-07-28` + legacy compatibility), static resource discovery (`attio://catalog/capabilities`), and logging rules
+- **[Cloudflare Worker Remote Deployment](../examples/cloudflare-mcp-server/README.md)** - Self-hosted Worker with `@modelcontextprotocol/server` `createMcpHandler`, `@cloudflare/workers-oauth-provider`, exact `Origin` validation, and shared `CURSOR_KEYRING`
+- **[ChatGPT Developer Mode](chatgpt-developer-mode.md)** - Remote connector setup, safety annotations, and approval flows
+- **[OAuth Authentication Guide](guides/oauth-authentication.md)** - Attio OAuth setup, PKCE flow, and token refresh
+- **[Docker Guide](deployment/docker-guide.md)** and **[Security Guide](deployment/security-guide.md)** - Container deployment and hardening
 
-#### 🧪 Issue #480: E2E Test Infrastructure
+## Configuration
 
-- **[Issue #480 Implementation](./implementations/issue-480-e2e-test-mock-data-alignment.md)** - Complete E2E test failures resolution with mock factory architecture
-- **[Test Infrastructure Architecture](./development/test-infrastructure-architecture.md)** - Mock factory pattern and clean separation principles
-- **[E2E Test Troubleshooting](./development/e2e-test-troubleshooting.md)** - Systematic debugging for test failures
+- **[Field Verification Configuration](configuration/field-verification.md)** - Post-update persistence verification
+- **[Warning Filter Configuration](configuration/warning-filters.md)** - Cosmetic vs semantic mismatch handling
+- **[Search Scoring Configuration](configuration/search-scoring.md)** - Relevance scoring and caching variables
+- **[Claude Skills](usage/skills/README.md)** - Generating workspace-specific schema skills with `attio-discover`
 
-### 📖 Main Documentation Sections
+## Development & Testing
 
-#### 🔧 API & Usage
-
-- **[Universal Tools API](universal-tools/api-reference.md)** - Complete API reference for all 13 tools
-- **[Filtering & Search Guide](api/filtering-and-search.md)** - Advanced filtering and search capabilities
-- **[Error Handling](api/error-handling.md)** - Error handling and recovery
-
-#### ⚙️ Configuration
-
-- **[Warning Filter Configuration](configuration/warning-filters.md)** - Understanding cosmetic vs semantic mismatches, ESLint budgets, and suppression strategies
-- **[Field Verification Configuration](configuration/field-verification.md)** - Field persistence verification and validation settings
-
-#### 🚀 Deployment & Operations
-
-- **[Deployment Guide](deployment/README.md)** - Docker, security, and production deployment
-- **[Security Configuration](deployment/security.md)** - Security best practices
-
-#### 👨‍💻 Development & Contributing
-
-- **[Development Guide](development/README.md)** - Contributing, testing, and extending
-- **[Contributing Guidelines](development/contributing.md)** - How to contribute to the project
-- **[Testing Guide](development/testing.md)** - Testing framework and practices with Issue #480 improvements
-
-## 🎯 Recent Major Achievements
-
-### PR #483: formatResult Architecture Refactoring (EXCEPTIONAL SUCCESS)
-
-**Production Readiness Score**: **97.15/100** - Enterprise-grade quality achieved
-
-#### Performance Improvements
-
-- **Speed**: 89.7% faster formatResult execution across all universal tools
-- **Memory**: 227KB memory usage reduction through optimized string templates
-- **Quality**: 59% ESLint warning reduction (957→395) with 100% TypeScript error resolution
-
-#### Architecture Excellence
-
-- **Zero Breaking Changes**: Complete backward compatibility maintained
-- **Type Safety**: Consistent `: string` return types for all formatResult functions
-- **Anti-Pattern Elimination**: Removed dual-mode environment-dependent behavior
-- **Regression Prevention**: 295 comprehensive regression tests added
-
-### Issue #480: E2E Test Infrastructure Resolution
-
-**Achievement Summary**: Successfully resolved critical E2E test failures with architectural improvements.
-
-#### Key Improvements
-
-- **76% E2E Success Rate**: From ~17+ failures to 29/38 tests passing
-- **Mock Factory Architecture**: Clean separation of test and production concerns
-- **Production Safety**: Zero test code contamination in production bundles
-- **Compatibility Layer**: Issue #480 dual field support for backward compatibility
-
-#### Architectural Patterns Established
-
-- **Mock Factory Pattern**: `/test/utils/mock-factories/` architecture with consistent interfaces
-- **Environment Detection**: Multi-strategy test environment validation
-- **Type Safety**: Full TypeScript support with proper interfaces
-- **Extensibility**: Easy addition of new resource types following established patterns
-
-## Usage Examples
-
-Here are some examples of how to use the Attio MCP Server with Claude:
-
-### Finding Companies
-
-```
-Find all technology companies in the CRM
-```
-
-### Managing Contacts
-
-```
-Add a note to John Smith that we discussed the proposal on May 15th
-```
-
-### Working with Lists
-
-```
-Add ABC Corp to our "Hot Leads" list with priority high and stage set to "Discovery Call"
-```
-
-### Complex Queries
-
-```
-Find all healthcare companies in San Francisco that have more than 100 employees and were added to CRM in the last 3 months
-```
-
-## Reporting Issues
-
-If you encounter any issues with the documentation or the server itself, please report them on our [GitHub Issues](https://github.com/kesslerio/attio-mcp-server/issues) page.
-
-## Contributing to Documentation
-
-We welcome contributions to improve the documentation. Please see the [Documentation Guide](documentation-guide.md) for information on how to contribute.
+- **[Developer Guide](universal-tools/developer-guide.md)** - Structured result contracts, output schemas, and architecture boundaries
+- **[Testing Guide](testing.md)** - Unit, offline, integration, E2E, and MCP test commands
+- **[Integration CI Selection](testing/integration-ci.md)** - Live Attio CI prerequisites and scopes
+- **[Contributing Guidelines](../CONTRIB.md)** - PR standards, commit format, and quality gates
 
 ---
 
