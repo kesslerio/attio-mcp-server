@@ -14,23 +14,17 @@
     "tail": "wrangler tail",
     "kv:create": "wrangler kv:namespace create TOKEN_STORE",
     "kv:create:preview": "wrangler kv:namespace create TOKEN_STORE --preview",
-    "secret:set": "echo 'Run: wrangler secret put ATTIO_CLIENT_ID && wrangler secret put ATTIO_CLIENT_SECRET && wrangler secret put WORKER_URL && wrangler secret put TOKEN_ENCRYPTION_KEY'"
+    "secret:set": "echo 'Run: wrangler secret put ATTIO_CLIENT_ID && wrangler secret put ATTIO_CLIENT_SECRET && wrangler secret put WORKER_URL && wrangler secret put TOKEN_ENCRYPTION_KEY && wrangler secret put CURSOR_KEYRING'"
   },
   "dependencies": {
     "@attio-mcp/core": "file:../../packages/core",
-    "hono": "^4.13.12"
+    "@cloudflare/workers-oauth-provider": "1.4.0",
+    "@modelcontextprotocol/server": "2.3.1",
+    "hono": "^4.13.23"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20260829.1",
+    "@cloudflare/workers-types": "^5.20261201.1",
     "typescript": "^5.8.3",
-    "wrangler": "^4.149.0"
-  },
-  "peerDependencies": {
-    "@modelcontextprotocol/sdk": "^1.4.1"
-  },
-  "peerDependenciesMeta": {
-    "@modelcontextprotocol/sdk": {
-      "optional": true
-    }
+    "wrangler": "^4.169.0"
   }
 }

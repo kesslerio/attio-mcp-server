@@ -6,36 +6,49 @@ A full remote MCP server that runs on Cloudflare Workers, enabling Claude.ai and
 
 This Cloudflare Worker provides:
 
-- **Full MCP Protocol Support**: Implements JSON-RPC 2.0 MCP over HTTP
-- **OAuth 2.1 Authentication**: Secure token-based access to Attio
-- **Encrypted Token Storage**: AES-256-GCM encrypted tokens in Workers KV
-- **Claude.ai & ChatGPT Compatible**: Works with both MCP connector implementations
-- **All Attio Tools**: Search, create, update, delete records, notes, and more
+- **Shared MCP HTTP Serving (`2026-07-28` + Legacy Compatibility)**: Routes `/mcp` and `/` through `@modelcontextprotocol/server`'s `createMcpHandler` and the shared `createServer` factory
+- **OAuth 2.1 Authentication (`@cloudflare/workers-oauth-provider`)**: Consolidated RFC 8414 discovery, RFC 9728 protected resource metadata, RFC 7591 dynamic client registration, PKCE S256 token exchange/refresh/revocation, and bearer validation owned by Cloudflare's maintained provider, with Attio-specific upstream sign-in and per-client consent as application adapters
+- **Encrypted Token Storage**: Provider-encrypted `props` in Workers KV (`OAUTH_KV`, with `TOKEN_STORE` fallback) plus explicit read-only compatibility for pre-consolidation AES-256-GCM sessions until `LEGACY_SESSION_COMPAT_UNTIL`
+- **Exact Origin Validation**: Validates `Origin` at the outer request boundary (including `OPTIONS` preflight), allowing configured exact origins and documented originless clients
+- **Claude.ai & ChatGPT Compatible**: Works with modern `2026-07-28` and legacy `2025-era` stateless HTTP MCP clients
+- **Full Tool, Resource, and Prompt Parity**: Mirrors the shared `createServer` capabilities (`tools`, `resources`, `prompts`)
 
 ## Tool result contract
 
-The Worker forwards the shared dispatcher's complete tool result, including
-`structuredContent`, `content`, and `isError`. See the shared
+The Worker serves directly through the shared `createServer` factory and
+`@modelcontextprotocol/server` HTTP handler, preserving the complete tool result
+including `structuredContent`, `content`, and `isError`. See the shared
 [result contract](../../docs/universal-tools/developer-guide.md#structured-results-v2-boundary-a)
 for schema validation, execution errors, mutation uncertainty, and
 `MCP_TEXT_RESULTS=false`, and
 [connector results](../../docs/universal-tools/developer-guide.md#structured-surface-coverage-v2-boundary-d)
 for required connector content. Protocol errors remain JSON-RPC errors.
 
+### HTTP Wire Contract (`2026-07-28` & Legacy Compatibility)
+
+- **Stateless modern POST (`2026-07-28`)**: Each POST is independent — no prior `initialize` handshake is required, no `Mcp-Session-Id` header is emitted on modern responses, and standalone `GET` SSE streams / `Last-Event-ID` resumability are not exposed (`405`).
+- **Required modern routing headers**: Modern POST requests must include matching `MCP-Protocol-Version` and `Mcp-Method` headers, plus a matching `Mcp-Name` header for `tools/call`, `resources/read`, and `prompts/get`. Missing or mismatched routing headers return HTTP `400` with JSON-RPC error code `-32020`.
+- **No downgrade on malformed modern metadata**: Malformed modern `_meta` envelopes or unsupported protocol versions fail with `-32602` / `-32022` and never fall back to legacy handling.
+- **Legacy compatibility**: Legacy `2025-era` clients (`initialize`, `tools/list`, `tools/call`, etc.) are served through the SDK's stateless legacy fallback backed by the same `createServer` factory.
+- **Origin validation**: Present `Origin` headers are validated at the outer request boundary (including `OPTIONS` preflight) against exact configured origins (`ALLOWED_ORIGINS`, defaulting to `https://claude.ai`, `https://www.claude.ai`, `https://chatgpt.com`, `https://chat.openai.com`). Invalid present origins receive HTTP `403` before dispatch. Non-browser clients that omit `Origin` remain allowed.
+- **OAuth independence**: Missing, unknown, or expired Bearer session tokens still return HTTP `401` (`WWW-Authenticate: Bearer`); MCP transport statelessness does not disable OAuth session checks.
+
 ### Offline Worker verification
 
 From the repository root, with dependencies installed:
 
 ```bash
-bun run test:single test/cloudflare/structured-results.test.ts test/cloudflare/credential-concurrency.test.ts
+bun run test:single --no-file-parallelism test/cloudflare/oauth-provider-parity.test.ts test/cloudflare/cursor-replicas.test.ts test/cloudflare/credential-concurrency.test.ts test/cloudflare/structured-results.test.ts test/cloudflare/protocol-2026.test.ts
 ```
 
 These suites rebuild `dist`, bundle the actual example Worker, and send serialized
 HTTP requests through local Miniflare/workerd. Only upstream Attio HTTP responses
-are synthetic; encrypted session lookup, dispatch, schema validation, and Worker
-serialization execute normally. It checks read/write output schemas, prose
-opt-out, connector content, mode denials, and one mutation after an invalid or
-interrupted upstream response.
+are synthetic; encrypted session lookup, origin validation, SDK HTTP dispatch,
+schema validation, and Worker serialization execute normally. They check modern
+`2026-07-28` direct discovery/calls, required routing headers, malformed-metadata
+non-downgrade, stateless legacy parity, `Origin` boundary enforcement, OAuth
+session denial, read/write output schemas, prose opt-out, connector content, mode
+denials, and one mutation after an invalid or interrupted upstream response.
 
 Each tool call runs with its session's Attio credential in request-local context.
 The Worker never writes `ATTIO_API_KEY`/`ATTIO_ACCESS_TOKEN` and does not serialize
@@ -48,8 +61,7 @@ leaves later principals unaffected, and continuation cursors stay bound to the
 issuing principal.
 
 The test runtime uses Node.js 22+ and workerd compatibility date `2026-07-30` for
-Node built-in support. It does not certify the older Wrangler template's build
-polyfills or any deployed Worker. The Worker still speaks MCP `2024-11-05`. Live Attio verification and deployment are separate
+Node built-in support. Live Attio verification and deployment are separate
 release gates; this offline suite performs no live CRM writes.
 
 ## Prerequisites
@@ -124,29 +136,49 @@ binding = "TOKEN_STORE"
 id = "YOUR_ACTUAL_ID_HERE"  # Same ID
 ```
 
-### 5. Generate Encryption Key (REQUIRED)
+### 5. Generate Encryption Key & Shared Cursor Keyring (REQUIRED)
 
-> ⚠️ **CRITICAL**: The worker requires a 32-byte hex encryption key for secure token storage. Without this, the worker will crash.
+> ⚠️ **CRITICAL**: The worker requires both a 32-byte hex `TOKEN_ENCRYPTION_KEY` (for KV token storage) and a deployment-owned `CURSOR_KEYRING` JSON secret (so separate HTTP replicas and restarts can continue each other's valid pagination cursors). Missing or invalid `CURSOR_KEYRING` fails `/mcp` explicitly with HTTP `503` instead of minting unusable replica-local cursors.
 
 ```bash
 # Generate a 32-byte hex key for token encryption
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+
+# Generate an initial shared cursor keyring JSON secret
+node -e "console.log(JSON.stringify({ activeKeyId: 'k1', keys: { k1: require('crypto').randomBytes(32).toString('hex') } }))"
 ```
 
-Save this value securely - you'll need it in the next step.
+Save both values securely — you'll need them in the next step.
 
 ### 6. Set Secrets (REQUIRED)
 
-> ⚠️ **All four secrets are required** before the worker will start properly.
+> ⚠️ **All five secrets are required** before the worker will start properly.
 
 ```bash
 # Set your Attio OAuth credentials
 wrangler secret put ATTIO_CLIENT_ID
 wrangler secret put ATTIO_CLIENT_SECRET
 
-# Set the encryption key from step 5
+# Set the encryption key and shared cursor keyring from step 5
 wrangler secret put TOKEN_ENCRYPTION_KEY
+wrangler secret put CURSOR_KEYRING
 ```
+
+#### Rotating `CURSOR_KEYRING` without dropping active pagination
+
+1. Add a new key ID (e.g. `k2`, 32+ bytes hex or base64url) alongside the previous key (`k1`) and switch `activeKeyId` to `k2`:
+   ```json
+   {
+     "activeKeyId": "k2",
+     "keys": {
+       "k2": "<new-64-char-hex-secret>",
+       "k1": { "secret": "<previous-64-char-hex-secret>", "retiredAt": 1764890000000 }
+     }
+   }
+   ```
+2. Retain `k1` for at least **31 minutes** (`30m` cursor TTL + `60s` bounded clock skew). Up to 4 previous keys may be retained simultaneously.
+3. After the overlap window passes, remove `k1` from `CURSOR_KEYRING` and update the secret. Any remaining `k1` tokens fail with `INVALID_CURSOR` before upstream Attio calls.
+4. Each deployment (`WORKER_URL`, or explicit `"deployment"` override) is cryptographically bound via HKDF-SHA256 and AEAD AAD, so staging and production cursors never cross environments.
 
 ### 7. First Deploy (to get your Worker URL)
 
@@ -184,7 +216,7 @@ curl https://attio-mcp-server.<subdomain>.workers.dev/health
 You should see:
 
 ```json
-{"status":"healthy","has_client_id":true,"has_client_secret":true,"has_token_storage":true,"has_encryption_key":true,...}
+{"status":"healthy","has_client_id":true,"has_client_secret":true,"has_token_storage":true,"has_encryption_key":true,"has_cursor_keyring":true,...}
 ```
 
 If you see "error code: 1042", check the [Troubleshooting](#troubleshooting) section.
@@ -220,18 +252,18 @@ If you see "error code: 1042", check the [Troubleshooting](#troubleshooting) sec
 
 ## Endpoints
 
-| Endpoint                                  | Method | Description                                      |
-| ----------------------------------------- | ------ | ------------------------------------------------ |
-| `/mcp`                                    | POST   | MCP JSON-RPC endpoint                            |
-| `/.well-known/oauth-authorization-server` | GET    | OAuth discovery (Claude.ai)                      |
-| `/.well-known/oauth-protected-resource`   | GET    | Protected resource (ChatGPT)                     |
-| `/oauth/authorize`                        | GET    | Start OAuth flow                                 |
-| `/oauth/callback`                         | GET    | OAuth callback                                   |
-| `/oauth/token`                            | POST   | Token exchange/refresh                           |
-| `/oauth/register`                         | POST   | Dynamic client registration (disabled, see note) |
-| `/health`, `/ping`                        | GET    | Health check                                     |
+| Endpoint                                  | Method    | Description                                                       |
+| ----------------------------------------- | --------- | ----------------------------------------------------------------- |
+| `/mcp`, `/`                               | POST      | MCP JSON-RPC endpoint (Bearer protected)                          |
+| `/.well-known/oauth-authorization-server` | GET       | RFC 8414 OAuth discovery (`@cloudflare/workers-oauth-provider`)   |
+| `/.well-known/oauth-protected-resource`   | GET       | RFC 9728 protected resource metadata                              |
+| `/oauth/authorize`                        | GET, POST | Attio consent page & browser-bound upstream OAuth redirect        |
+| `/oauth/callback`                         | GET       | Attio upstream callback & grant completion                        |
+| `/oauth/token`                            | POST      | PKCE token exchange, refresh rotation, and RFC 7009 revocation    |
+| `/oauth/register`                         | POST      | RFC 7591 dynamic client registration (redirect URI allowlisted)   |
+| `/health`, `/ping`                        | GET       | Health check                                                      |
 
-> **Note**: `/oauth/register` is disabled for security. MCP clients authenticate through our OAuth proxy without needing the Attio client secret.
+> **Note**: `/oauth/register` enforces the `isAllowedRedirectUri` allowlist (`claude.ai`, `chatgpt.com`, loopback, and `ALLOWED_REDIRECT_URIS`). Pre-consolidation `TOKEN_STORE` sessions remain readable only until `LEGACY_SESSION_COMPAT_UNTIL` (default `2027-06-30T00:00:00Z`) and are never issued through the retired flow.
 
 ## Security
 
@@ -335,10 +367,10 @@ Check that `TOKEN_ENCRYPTION_KEY` is set and matches across deployments.
 
 ### CORS Errors
 
-The worker includes proper CORS headers. Verify:
+The worker validates `Origin` at the outer request boundary (including `OPTIONS` preflight). Verify:
 
-1. Request goes to correct endpoint
-2. `MCP-Protocol-Version` header is set
+1. If calling from a browser origin not in the defaults (`https://claude.ai`, `https://www.claude.ai`, `https://chatgpt.com`, `https://chat.openai.com`), add the exact origin to `ALLOWED_ORIGINS`
+2. Modern `2026-07-28` POST requests include matching `MCP-Protocol-Version`, `Mcp-Method`, and (for `tools/call`, `resources/read`, `prompts/get`) `Mcp-Name` headers
 
 ### Pre-Deployment Checklist
 
@@ -347,7 +379,8 @@ Before deploying, verify:
 - [ ] KV namespace created: `wrangler kv:namespace create "TOKEN_STORE"`
 - [ ] `wrangler.toml` updated with actual KV namespace ID (not placeholder)
 - [ ] Encryption key generated: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
-- [ ] All secrets set: `ATTIO_CLIENT_ID`, `ATTIO_CLIENT_SECRET`, `TOKEN_ENCRYPTION_KEY`
+- [ ] Shared cursor keyring generated: `node -e "console.log(JSON.stringify({ activeKeyId: 'k1', keys: { k1: require('crypto').randomBytes(32).toString('hex') } }))"`
+- [ ] All secrets set: `ATTIO_CLIENT_ID`, `ATTIO_CLIENT_SECRET`, `TOKEN_ENCRYPTION_KEY`, `CURSOR_KEYRING`
 - [ ] After first deploy: `WORKER_URL` secret set and redeployed
 
 ## License

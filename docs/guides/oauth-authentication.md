@@ -93,9 +93,11 @@ Or in your Claude Desktop configuration:
 }
 ```
 
-### 4. For Smithery Users
+### 4. For Local Smithery CLI / Runtime Config
 
-When configuring via [Smithery](https://smithery.ai/server/@kesslerio/attio-mcp-server), you can use either:
+> **Note**: The hosted Smithery listing (`@kesslerio/attio-mcp-server`) is currently retired/unavailable (HTTP 404). For hosted remote OAuth, use the [Cloudflare Worker deployment](../../examples/cloudflare-mcp-server/README.md).
+
+When configuring via local Smithery CLI runtime context, you can use either:
 
 ```json
 {

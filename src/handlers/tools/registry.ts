@@ -2,7 +2,7 @@
  * Tool registry module - handles tool registration mechanics and discovery
  *
  * The v2 registration surface is the only registration surface: universal
- * operations, list containers, and workspace members. The deprecated
+ * operations, list containers, workspace members, and conversation reads. The deprecated
  * `DISABLE_UNIVERSAL_TOOLS` branch and its resource-specific tool configs were
  * retired with the v2 migration; no environment variable restores the legacy
  * surface. Names that only existed there are absent from discovery and resolve
@@ -17,7 +17,7 @@ import { resolveToolName } from '@/config/tool-aliases.js';
 
 // Type for return values that can include special resource markers
 type ToolConfigResult = {
-  resourceType: ResourceType | 'UNIVERSAL';
+  resourceType: ResourceType | 'CONVERSATIONS' | 'UNIVERSAL';
   toolConfig: ToolConfig;
   toolType: string;
 };
@@ -41,6 +41,11 @@ import {
   workspaceMembersToolConfigs,
   workspaceMembersToolDefinitions,
 } from '@/handlers/tool-configs/workspace-members.js';
+
+import {
+  conversationToolConfigs,
+  conversationToolDefinitions,
+} from '@/handlers/tool-configs/conversations.js';
 
 // Import universal tool configurations for consolidated operations
 import {
@@ -78,6 +83,7 @@ export const TOOL_CONFIGS: Record<string, Record<string, ToolConfig>> = {
   [ResourceType.LISTS]: listsToolConfigs,
   // Workspace members for user discovery (Issue #684)
   [ResourceType.WORKSPACE_MEMBERS]: workspaceMembersToolConfigs,
+  CONVERSATIONS: conversationToolConfigs,
 };
 
 /**
@@ -90,6 +96,7 @@ export const TOOL_DEFINITIONS: Record<string, RegisteredToolDefinitions> = {
   [ResourceType.LISTS]: listsToolDefinitions,
   // Workspace members for user discovery (Issue #684)
   [ResourceType.WORKSPACE_MEMBERS]: workspaceMembersToolDefinitions,
+  CONVERSATIONS: conversationToolDefinitions,
 };
 
 /**
@@ -116,7 +123,10 @@ export function findToolConfig(
   // Search resource-scoped registrations that survived the v2 migration.
   // Resource types with no registered configs resolve to nothing, so a
   // legacy-only name can never reach a handler.
-  for (const resourceType of Object.values(ResourceType)) {
+  for (const resourceType of [
+    ...Object.values(ResourceType),
+    'CONVERSATIONS',
+  ] as const) {
     const resourceConfig = TOOL_CONFIGS[resourceType];
     if (!resourceConfig) {
       if (debugMode) {
@@ -145,7 +155,7 @@ export function findToolConfig(
 
         if (options.enforceMode === false || isToolAllowed(canonicalToolName)) {
           return {
-            resourceType: resourceType as ResourceType,
+            resourceType,
             toolConfig: config as ToolConfig,
             toolType,
           };

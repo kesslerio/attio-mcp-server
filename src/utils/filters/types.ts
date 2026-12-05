@@ -59,30 +59,32 @@ export interface AttioApiFilter {
  * New Query API format for Attio - proper path-based filtering
  * Based on Attio API documentation for advanced filtering with constraints
  */
-export interface AttioQueryApiFilter {
-  filter?:
-    | {
-        path: string[] | string[][];
-        constraints: {
-          operator: string;
-          value: unknown;
-        }[];
-      }
-    | {
-        path: string[] | string[][];
-        constraints: {
-          [operator: string]: unknown;
-        };
-      }
-    | {
-        $and?: AttioQueryApiFilter[];
-        $or?: AttioQueryApiFilter[];
-      }
-    | {
-        [field: string]: {
-          [operator: string]: unknown;
-        };
+type AttioQueryApiClause =
+  | {
+      path: string[] | string[][];
+      constraints: {
+        operator: string;
+        value: unknown;
+      }[];
+    }
+  | {
+      path: string[] | string[][];
+      constraints: {
+        [operator: string]: unknown;
       };
+    }
+  | {
+      $and?: (AttioQueryApiClause | AttioQueryApiFilter)[];
+      $or?: (AttioQueryApiClause | AttioQueryApiFilter)[];
+    }
+  | {
+      [field: string]: {
+        [operator: string]: unknown;
+      };
+    };
+
+export interface AttioQueryApiFilter {
+  filter?: AttioQueryApiClause;
 }
 
 /**
@@ -116,6 +118,7 @@ export interface TimeframeQuery {
   startDate?: string;
   endDate?: string;
   operator: 'greater_than' | 'less_than' | 'between' | 'equals';
+  invertRange?: boolean;
 }
 
 /**
