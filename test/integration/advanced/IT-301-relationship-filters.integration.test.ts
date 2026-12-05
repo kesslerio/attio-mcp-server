@@ -1,136 +1,152 @@
-/**
- * IT-301: Relationship filters integration suite
- *
- * Exercises relationship-based filtering helpers against the live Attio API to
- * ensure people and company queries return the expected structures.
- */
-
-import { beforeAll, describe, expect, it } from 'vitest';
-import {
-  createPeopleByCompanyFilter,
-  createCompaniesByPeopleFilter,
-  createRecordsByListFilter,
-  createPeopleByCompanyListFilter,
-  createCompaniesByPeopleListFilter,
-} from '@/utils/relationship-utils.js';
-import { FilterConditionType, ResourceType } from '@/types/attio.js';
-import type { ListEntryFilters } from '@/api/operations/index.js';
-import { advancedSearchPeople } from '@/objects/people/search.js';
-import { advancedSearchCompanies } from '@/objects/companies/search.js';
+/** IT-301: Live relationship and list traversal with run-owned records. */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { getAttioClient } from '@/api/attio-client.js';
+import { UniversalResourceType } from '@/handlers/tool-configs/universal/types.js';
+import { createCompany } from '@/objects/companies/index.js';
+import { addRecordToList, getListEntries } from '@/objects/lists/entries.js';
+import { QueryApiService } from '@/services/search/QueryApiService.js';
+import type { AttioList, AttioSingleResponse, Person } from '@/types/attio.js';
+import { createRelationshipQuery } from '@/utils/filters/index.js';
+import { IntegrationFixtures } from '@test/utils/integration-fixtures.js';
 import { shouldRunIntegrationTests } from '@test/utils/integration-guards.js';
 
-const runIntegrationTests = shouldRunIntegrationTests();
+const { COMPANIES, PEOPLE } = UniversalResourceType;
 
-const getTestListId = (): string => process.env.TEST_LIST_ID ?? 'list_test123';
+describe.skipIf(!shouldRunIntegrationTests())(
+  'IT-301: Relationship filters',
+  () => {
+    let fixtures: IntegrationFixtures;
+    let companyId: string;
+    let personId: string;
+    let unrelatedCompanyId: string;
+    let unrelatedPersonId: string;
+    let companyName: string;
+    let companyList: AttioList;
+    let peopleList: AttioList;
 
-describe.skipIf(!runIntegrationTests)('IT-301: Relationship filters', () => {
-  beforeAll(() => {
-    if (!process.env.ATTIO_API_KEY) {
-      throw new Error(
-        'ATTIO_API_KEY must be provided for relationship filters.'
+    async function createLinkedPerson(name: string, linkedCompanyId: string) {
+      const response = await getAttioClient().post<AttioSingleResponse<Person>>(
+        '/objects/people/records',
+        {
+          data: {
+            values: {
+              name: [{ first_name: name, last_name: '', full_name: name }],
+              company: [
+                { target_object: COMPANIES, target_record_id: linkedCompanyId },
+              ],
+            },
+          },
+        }
       );
+      return response.data.data;
     }
-  });
 
-  it('IT-301.1: finds people who work at tech companies', async () => {
-    const techCompanyFilter: ListEntryFilters = {
-      filters: [
-        {
-          attribute: { slug: 'industry' },
-          condition: FilterConditionType.EQUALS,
-          value: 'Technology',
-        },
-      ],
-      matchAny: false,
-    };
+    beforeAll(async () => {
+      fixtures = new IntegrationFixtures(getAttioClient());
+      const company = await fixtures.create('company', (name) => {
+        companyName = name;
+        return createCompany({ name });
+      });
+      companyId = company.id.record_id;
+      const person = await fixtures.create('person', (name) =>
+        createLinkedPerson(name, companyId)
+      );
+      personId = person.id.record_id;
+      unrelatedCompanyId = (
+        await fixtures.create('company', (name) => createCompany({ name }))
+      ).id.record_id;
+      unrelatedPersonId = (
+        await fixtures.create('person', (name) =>
+          createLinkedPerson(name, unrelatedCompanyId)
+        )
+      ).id.record_id;
 
-    const peopleFilter = createPeopleByCompanyFilter(techCompanyFilter);
+      companyList = await fixtures.reusableList('relationship_companies', {
+        parent_object: COMPANIES,
+        workspace_access: 'full-access',
+      });
+      peopleList = await fixtures.reusableList('relationship_people', {
+        parent_object: PEOPLE,
+        workspace_access: 'full-access',
+      });
+      await addRecordToList(companyList.id.list_id, companyId, COMPANIES);
+      await addRecordToList(peopleList.id.list_id, personId, PEOPLE);
+    }, 30000);
 
-    const response = await advancedSearchPeople(peopleFilter, {
-      limit: 5,
+    afterAll(async () => {
+      await fixtures?.cleanup();
+    }, 30000);
+
+    it('IT-301.1: finds people by the name of their linked company', async () => {
+      const query = createRelationshipQuery({
+        sourceObjectType: PEOPLE,
+        targetObjectType: COMPANIES,
+        targetAttribute: 'name',
+        condition: 'equals',
+        value: companyName,
+      });
+      const response = await getAttioClient().post<{ data: Person[] }>(
+        '/objects/people/records/query',
+        query
+      );
+      expect(response.data.data.map((record) => record.id.record_id)).toEqual([
+        personId,
+      ]);
     });
 
-    expect(response).toBeDefined();
-    expect(Array.isArray(response.results)).toBe(true);
-
-    if (response.results.length > 0) {
-      const firstPerson = response.results[0];
-      expect(firstPerson.id?.record_id).toBeDefined();
-    }
-  });
-
-  it('IT-301.2: finds companies with executive roles', async () => {
-    const executiveFilter: ListEntryFilters = {
-      filters: [
-        {
-          attribute: { slug: 'job_title' },
-          condition: FilterConditionType.CONTAINS,
-          value: 'CEO',
-        },
-      ],
-      matchAny: false,
-    };
-
-    const companiesFilter = createCompaniesByPeopleFilter(executiveFilter);
-
-    const response = await advancedSearchCompanies(companiesFilter, 5);
-
-    expect(response).toBeDefined();
-    expect(Array.isArray(response)).toBe(true);
-
-    if (response.length > 0) {
-      const firstCompany = response[0];
-      expect(firstCompany.id?.record_id).toBeDefined();
-    }
-  });
-
-  it('IT-301.3: finds people in a specific list', async () => {
-    const testListId = getTestListId();
-    const peopleInListFilter = createRecordsByListFilter(
-      ResourceType.PEOPLE,
-      testListId
-    );
-
-    const response = await advancedSearchPeople(peopleInListFilter, {
-      limit: 5,
+    it('IT-301.2: finds companies by their linked person ID', async () => {
+      const page = await QueryApiService.searchByRelationship(
+        COMPANIES,
+        PEOPLE,
+        personId
+      );
+      expect(page.data.map((record) => record.id.record_id)).toEqual([
+        companyId,
+      ]);
     });
 
-    expect(response).toBeDefined();
-    expect(Array.isArray(response.results)).toBe(true);
-  });
-
-  it('IT-301.4: finds companies in a specific list', async () => {
-    const testListId = getTestListId();
-    const companiesInListFilter = createRecordsByListFilter(
-      ResourceType.COMPANIES,
-      testListId
-    );
-
-    const response = await advancedSearchCompanies(companiesInListFilter, 5);
-
-    expect(response).toBeDefined();
-    expect(Array.isArray(response)).toBe(true);
-  });
-
-  it('IT-301.5: finds people via nested list relationships', async () => {
-    const testListId = getTestListId();
-    const peopleFilter = createPeopleByCompanyListFilter(testListId);
-
-    const response = await advancedSearchPeople(peopleFilter, {
-      limit: 5,
+    it('IT-301.3: finds the owned person in a people list', async () => {
+      const entries = await getListEntries(peopleList.id.list_id, 100);
+      const parents = entries.map((entry) => entry.parent_record_id);
+      expect(parents).toContain(personId);
+      expect(parents).not.toContain(unrelatedPersonId);
     });
 
-    expect(response).toBeDefined();
-    expect(Array.isArray(response.results)).toBe(true);
-  });
+    it('IT-301.4: finds the owned company in a company list', async () => {
+      const entries = await getListEntries(companyList.id.list_id, 100);
+      const parents = entries.map((entry) => entry.parent_record_id);
+      expect(parents).toContain(companyId);
+      expect(parents).not.toContain(unrelatedCompanyId);
+    });
 
-  it('IT-301.6: finds companies via nested list relationships', async () => {
-    const testListId = getTestListId();
-    const companiesFilter = createCompaniesByPeopleListFilter(testListId);
+    it('IT-301.5: follows a company list membership to the linked person', async () => {
+      const entries = await getListEntries(companyList.id.list_id, 100);
+      const entry = entries.find((item) => item.parent_record_id === companyId);
+      if (!entry) throw new Error('The owned list entry was not found');
 
-    const response = await advancedSearchCompanies(companiesFilter, 5);
+      const page = await QueryApiService.searchByRelationship(
+        PEOPLE,
+        COMPANIES,
+        entry.parent_record_id
+      );
+      expect(page.data.map((record) => record.id.record_id)).toEqual([
+        personId,
+      ]);
+    });
 
-    expect(response).toBeDefined();
-    expect(Array.isArray(response)).toBe(true);
-  });
-});
+    it('IT-301.6: follows a person list membership to the linked company', async () => {
+      const entries = await getListEntries(peopleList.id.list_id, 100);
+      const entry = entries.find((item) => item.parent_record_id === personId);
+      if (!entry) throw new Error('The owned list entry was not found');
+
+      const page = await QueryApiService.searchByRelationship(
+        COMPANIES,
+        PEOPLE,
+        entry.parent_record_id
+      );
+      expect(page.data.map((record) => record.id.record_id)).toEqual([
+        companyId,
+      ]);
+    });
+  }
+);

@@ -213,6 +213,7 @@ export interface UniversalSearchParams {
   start_date?: string;
   end_date?: string;
   date_operator?: 'greater_than' | 'less_than' | 'between' | 'equals';
+  invert_range?: boolean;
   // New TC-011: Enhanced content search parameters
   content_fields?: string[];
   use_or_logic?: boolean;

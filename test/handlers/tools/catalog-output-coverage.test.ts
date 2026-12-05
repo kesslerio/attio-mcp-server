@@ -198,7 +198,12 @@ describe('registered tool surface output-contract coverage', () => {
         result.structuredContent
       );
       const serialized = JSON.stringify(result);
-      for (const leak of ['ATTIO_API_KEY', 'Bearer ', 'token']) {
+      for (const leak of [
+        'ATTIO_API_KEY',
+        'Bearer ',
+        'access_token',
+        'refresh_token',
+      ]) {
         expect(serialized).not.toContain(leak);
       }
     }

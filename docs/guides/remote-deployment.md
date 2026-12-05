@@ -4,27 +4,12 @@ This guide covers deploying the Attio MCP Server for remote access from Claude.a
 
 ## Deployment Options
 
-| Option                                    | Best For                 | Complexity | Cost                |
-| ----------------------------------------- | ------------------------ | ---------- | ------------------- |
-| [Smithery](#smithery)                     | Quick setup, individuals | Very Low   | Free tier           |
-| [Cloudflare Workers](#cloudflare-workers) | Self-hosted, teams       | Medium     | Free tier           |
-| [Docker](#docker-production)              | On-premise, enterprise   | Medium     | Your infrastructure |
+| Option                                    | Best For               | Complexity | Cost                |
+| ----------------------------------------- | ---------------------- | ---------- | ------------------- |
+| [Cloudflare Workers](#cloudflare-workers) | Self-hosted, teams     | Medium     | Free tier           |
+| [Docker](#docker-production)              | On-premise, enterprise | Medium     | Your infrastructure |
 
----
-
-## Smithery
-
-The easiest way to deploy remotely. Smithery handles OAuth, hosting, and client configuration.
-
-```bash
-# Claude Desktop
-npx -y @smithery/cli install @kesslerio/attio-mcp-server --client claude
-
-# ChatGPT
-npx -y @smithery/cli install @kesslerio/attio-mcp-server --client chatgpt
-```
-
-See the [README installation section](../../README.md#tier-1-smithery-one-click---recommended) for details.
+> **Note on Smithery**: Smithery changed their deployment model to require external hosting, and the former hosted `@kesslerio/attio-mcp-server` endpoint (`server.smithery.ai/@kesslerio/attio-mcp-server/mcp`) is retired (HTTP 404). For remote access from Claude.ai, ChatGPT, or mobile apps, deploy via [Cloudflare Workers](#cloudflare-workers) or [Docker](#docker-production). For local Smithery CLI / Playground testing, see [docs/deployment/smithery-cli-setup.md](../deployment/smithery-cli-setup.md).
 
 ---
 
@@ -215,28 +200,6 @@ curl https://your-worker.workers.dev/health | jq .
 }
 ```
 
-### Smithery Checklist
-
-If deploying via Smithery:
-
-- [ ] `smithery.yaml` validated with `npx @smithery/cli build --dry-run`
-- [ ] `configSchema` exported correctly from `src/smithery.ts`
-- [ ] Discovery scan passes without errors
-- [ ] Tool count matches expected (40+ tools)
-- [ ] All required environment variables documented
-
-**Validation Commands:**
-
-```bash
-# Validate Smithery configuration
-npx @smithery/cli build --dry-run
-
-# Check exports
-node -e "import('./dist/smithery.js').then(m => console.log(Object.keys(m)))"
-
-# Expected: ['configSchema', 'default'] or ['configSchema', 'createServer']
-```
-
 ### Rollback Procedure
 
 Document and test your rollback strategy:
@@ -260,10 +223,6 @@ Document and test your rollback strategy:
    # Start previous version
    docker run -d --name attio-mcp attio-mcp:previous-tag
    ```
-
-3. **Smithery:**
-   - Use Smithery dashboard to revert to previous deployment
-   - Or redeploy previous npm version
 
 ### Health Check Monitoring Setup
 

@@ -427,6 +427,7 @@ export class UniversalSearchService {
         start_date: processedTimeframeParams.start_date,
         end_date: processedTimeframeParams.end_date,
         date_operator: processedTimeframeParams.date_operator,
+        invert_range: params.invert_range,
         content_fields,
         use_or_logic,
       });
@@ -481,6 +482,7 @@ export class UniversalSearchService {
       start_date?: string;
       end_date?: string;
       date_operator?: 'greater_than' | 'less_than' | 'between' | 'equals';
+      invert_range?: boolean;
       content_fields?: string[];
       use_or_logic?: boolean;
     }

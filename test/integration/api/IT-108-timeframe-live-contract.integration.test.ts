@@ -30,7 +30,7 @@ describe.skipIf(!runIntegrationTests)(
         limit: 3,
       });
 
-      expect(Array.isArray(results)).toBe(true);
+      expect(results).toMatchObject({ data: expect.any(Array) });
     });
 
     it('supports one-sided last_interaction timeframe queries for people', async () => {
@@ -41,7 +41,7 @@ describe.skipIf(!runIntegrationTests)(
         limit: 3,
       });
 
-      expect(Array.isArray(results)).toBe(true);
+      expect(results).toMatchObject({ data: expect.any(Array) });
     });
 
     it('fails modified timeframe queries honestly for people', async () => {

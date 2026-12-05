@@ -21,7 +21,7 @@ Transform your CRM workflows with AI-powered automation. Instead of clicking thr
 
 ## 🚀 **ChatGPT Developer Mode Integration**
 
-> **⚠️ Smithery Temporarily Unavailable**: Smithery has changed their deployment model to require external hosting. We're working on Cloudflare Worker hosting for ChatGPT users. In the meantime, use [Tier 4 (Cloudflare Worker)](#tier-4-cloudflare-worker-remote-deployment) for ChatGPT/remote access.
+> **⚠️ Smithery Temporarily Unavailable**: Smithery has changed their deployment model to require external hosting, and the former hosted `@kesslerio/attio-mcp-server` endpoint is retired. Use [Tier 3 (Cloudflare Worker)](#tier-3-cloudflare-worker-remote-deployment) for ChatGPT/remote access.
 
 ChatGPT Pro/Plus users can access the Attio toolset through natural language using a self-hosted Cloudflare Worker:
 
@@ -213,8 +213,8 @@ For complete prompt documentation, see [docs/prompts/v1-catalog.md](./docs/promp
 ### 🤝 **OpenAI MCP Compatibility**
 
 - **Developer Mode Ready**: Every tool now publishes MCP safety annotations (`readOnlyHint`, `destructiveHint`) so OpenAI Developer Mode can auto-approve reads and request confirmation for writes.
-- **Full Tool Access (Default)**: The complete catalogue is exposed by default; use MCP `tools/list` for the current inventory. Do NOT set `ATTIO_MCP_TOOL_MODE` in Smithery configuration for full access.
-- **Search-Only Mode**: To restrict to read-only tools (`search`, `fetch`, `aaa-health-check`), explicitly configure `ATTIO_MCP_TOOL_MODE: 'search'` in Smithery dashboard when Developer Mode is unavailable.
+- **Full Tool Access (Default)**: The complete catalogue is exposed by default; use MCP `tools/list` for the current inventory. Leave `ATTIO_MCP_TOOL_MODE` unset (or set to `'full'`) for full access.
+- **Search-Only Mode**: To restrict to read-only tools (`search`, `fetch`, `aaa-health-check`), explicitly set `ATTIO_MCP_TOOL_MODE='search'` in your server or Cloudflare Worker environment when Developer Mode is unavailable.
 
 ### Discovering What Tools Can Do (No Trial Calls)
 

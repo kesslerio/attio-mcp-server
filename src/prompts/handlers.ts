@@ -13,7 +13,11 @@ import {
 } from '@/prompts/templates/index.js';
 import { PromptTemplate, PromptExecutionRequest } from '@/prompts/types.js';
 import { createErrorResult } from '@/prompts/error-handler.js';
-import { getPromptsListPayload } from '@/utils/mcp-discovery.js';
+import {
+  getPromptsListPayload,
+  isNonCacheableModernRequest,
+  NON_CACHEABLE_HINT,
+} from '@/utils/mcp-discovery.js';
 import {
   getAllPromptsV1,
   getPromptV1ByName,
@@ -546,7 +550,7 @@ export function registerPromptHandlers(
   context?: ServerContext
 ): void {
   // Register handler for prompts/list endpoint
-  server.setRequestHandler('prompts/list', async () => {
+  server.setRequestHandler('prompts/list', async (_request, extra) => {
     const listPrompts = async () => {
       const legacyPrompts = getPromptsListPayload().prompts;
       const v1Prompts = getAllPromptsV1().map((p) => ({
@@ -559,9 +563,13 @@ export function registerPromptHandlers(
         })),
       }));
 
-      return {
+      const result = {
         prompts: [...legacyPrompts, ...v1Prompts],
       };
+
+      return isNonCacheableModernRequest(extra)
+        ? { ...result, ...NON_CACHEABLE_HINT }
+        : result;
     };
 
     return context ? withGlobalContext(context, listPrompts) : listPrompts();

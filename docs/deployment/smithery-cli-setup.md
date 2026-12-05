@@ -1,5 +1,7 @@
 # Smithery CLI Development Setup
 
+> **Note**: Smithery's hosted endpoint for `@kesslerio/attio-mcp-server` is currently retired/unavailable (HTTP 404) following Smithery's shift to external hosting. This guide is for **local development and testing** with the Smithery CLI/Playground. For production remote hosting, see the [Remote Deployment Guide](../guides/remote-deployment.md).
+
 This guide covers the local development setup for the Attio MCP Server using the Smithery CLI. This setup allows developers to test the MCP server in the Smithery Playground without deploying to production.
 
 ## Overview
@@ -183,13 +185,12 @@ The Smithery TypeScript runtime:
 
 ### URL Path Structure
 
-When deployed to Smithery, you may notice the endpoint URL appears as `/mcp/mcp`. This is expected behavior:
+When testing through a Smithery-managed proxy or external deployment, you may notice the endpoint path appears as `/mcp/mcp`:
 
-- Smithery's infrastructure adds its own `/mcp` prefix for routing
-- Our HTTP server also defines `/mcp` as its endpoint
-- Result: `https://server.smithery.ai/@kesslerio/attio-mcp-server/mcp/mcp`
+- Smithery's routing layer adds its own `/mcp` prefix
+- An upstream HTTP server may also expose `/mcp` as its endpoint
 
-This doesn't affect functionality - the TypeScript runtime handles routing internally.
+This doesn't affect functionality — the TypeScript runtime handles routing internally. Note that the legacy hosted URL `https://server.smithery.ai/@kesslerio/attio-mcp-server/mcp` is retired (HTTP 404).
 
 ### Key Differences from Standalone
 

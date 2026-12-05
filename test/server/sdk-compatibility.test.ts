@@ -92,7 +92,12 @@ describe.each([
         expect(connector.isError).not.toBe(true);
         expect(connector.content[0]).toMatchObject({ type: 'text' });
         expect((await client.listPrompts()).prompts.length).toBeGreaterThan(0);
-        expect((await client.listResources()).resources).toEqual([]);
+        expect((await client.listResources()).resources).toEqual([
+          expect.objectContaining({
+            uri: 'attio://catalog/capabilities',
+            mimeType: 'application/json',
+          }),
+        ]);
         await expect(
           client.callTool({ name: 'unknown-tool' })
         ).rejects.toMatchObject({ code: -32602 });
@@ -111,8 +116,7 @@ describe.each([
           /read back/i
         );
         expect(writes).toBe(1);
-        // The old Worker transports JSON content; structuredContent restoration is
-        // a separate unit. Exercise its real dist imports without changing that wire.
+        // Exercise the Cloudflare Worker handler through the shared SDK HTTP boundary.
         vi.stubEnv('ATTIO_BASE_URL', `http://127.0.0.1:${address.port}`);
         const { createMcpHandler } =
           await import('../../examples/cloudflare-mcp-server/src/mcp-handler.js');
@@ -120,12 +124,21 @@ describe.each([
         const reply = await worker.handleHttpRequest(
           new Request('https://worker.test/mcp', {
             method: 'POST',
-            headers: { 'content-type': 'application/json' },
+            headers: {
+              'content-type': 'application/json',
+              'mcp-protocol-version': '2026-07-28',
+              'mcp-method': 'tools/call',
+              'mcp-name': 'records_delete',
+            },
             body: JSON.stringify({
               jsonrpc: '2.0',
               id: 2,
               method: 'tools/call',
               params: {
+                _meta: {
+                  'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+                  'io.modelcontextprotocol/clientCapabilities': {},
+                },
                 name: 'records_delete',
                 arguments: {
                   resource_type: 'companies',
@@ -135,8 +148,12 @@ describe.each([
             }),
           })
         );
+        expect(reply.status).toBe(200);
         const workerResult = (await reply.json()).result;
         expect(workerResult.isError).toBe(true);
+        expect(workerResult.structuredContent).toMatchObject({
+          error: { retryable: false },
+        });
         expect(JSON.parse(workerResult.content[0].text)).toMatchObject({
           error: { retryable: false },
         });
@@ -153,7 +170,7 @@ describe.each([
   }
 );
 
-it('loads public build exports and the legacy Worker against the shared SDK boundary', async () => {
+it('loads public build exports and the Worker handler against the shared SDK boundary', async () => {
   const { createServer } = await import('attio-mcp/lib');
   const { Server } = await import('@modelcontextprotocol/server');
   const server = createServer({ getApiKey: () => 'sdk-offline-fixture' });
@@ -165,14 +182,29 @@ it('loads public build exports and the legacy Worker against the shared SDK boun
   const response = await handler.handleHttpRequest(
     new Request('https://worker.test/mcp', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+      headers: {
+        'content-type': 'application/json',
+        'mcp-protocol-version': '2026-07-28',
+        'mcp-method': 'tools/list',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/list',
+        params: {
+          _meta: {
+            'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+            'io.modelcontextprotocol/clientCapabilities': {},
+          },
+        },
+      }),
     })
   );
+  expect(response.status).toBe(200);
   const { result } = await response.json();
   const { getToolsListPayload } =
     await import('../../dist/utils/mcp-discovery.js');
-  expect(result).toEqual(getToolsListPayload());
+  expect(result.tools).toEqual(getToolsListPayload().tools);
   expect(
     result.tools.find(
       (tool: { name: string }) => tool.name === 'records_get_details'
