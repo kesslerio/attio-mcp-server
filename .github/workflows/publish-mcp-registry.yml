@@ -4,6 +4,12 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing release tag to publish (e.g. v2.1.0)'
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -20,7 +26,19 @@ jobs:
     steps:
       - name: Determine version
         id: version
-        run: echo "version=${GITHUB_REF_NAME}" >> $GITHUB_OUTPUT
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            VERSION="$INPUT_TAG"
+          else
+            VERSION="$GITHUB_REF_NAME"
+          fi
+          if ! [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?$ ]]; then
+            echo "::error::Invalid release tag: $VERSION"
+            exit 1
+          fi
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
 
       - name: Checkout code
         uses: actions/checkout@v4
@@ -72,15 +90,21 @@ jobs:
 
       - name: Install dependencies
         if: steps.check.outputs.should_publish == 'true'
-        run: bun install --frozen-lockfile
+        run: |
+          bun install --frozen-lockfile
+          npm --prefix examples/cloudflare-mcp-server ci --ignore-scripts
 
-      - name: Run tests
-        if: steps.check.outputs.should_publish == 'true'
-        run: bun run test:offline
-
+      # Build before tests: the stdio protocol tests spawn dist/cli.js.
       - name: Build package
         if: steps.check.outputs.should_publish == 'true'
         run: bun run build
+
+      # Mirrors release.yml: workerd-backed Cloudflare tests run serially.
+      - name: Run tests
+        if: steps.check.outputs.should_publish == 'true'
+        run: |
+          bun run test:offline -- --exclude 'test/cloudflare/**'
+          bun run test:single --no-file-parallelism test/cloudflare/
 
       - name: Show publish runtime versions
         if: steps.check.outputs.should_publish == 'true'
@@ -104,7 +128,19 @@ jobs:
     steps:
       - name: Determine version
         id: version
-        run: echo "version=${GITHUB_REF_NAME}" >> $GITHUB_OUTPUT
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            VERSION="$INPUT_TAG"
+          else
+            VERSION="$GITHUB_REF_NAME"
+          fi
+          if ! [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?$ ]]; then
+            echo "::error::Invalid release tag: $VERSION"
+            exit 1
+          fi
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
 
       - name: Checkout code
         uses: actions/checkout@v4
