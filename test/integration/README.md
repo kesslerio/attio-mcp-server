@@ -94,31 +94,23 @@ live-run guarantee; API latency and cleanup also count.
 
 ### Owned fixtures and cleanup
 
-Writing suites (IT-001, IT-106, IT-107, IT-302, IT-401 and list access-control)
-use `IntegrationFixtures` in `test/utils/integration-fixtures.ts`. Create new
-resources through its callback, using the supplied exact name; never assert or
-upsert existing workspace resources. The name includes the token UUID, a random
-run UUID, and a sequence. The helper records returned IDs before assertions,
-so teardown can clean partial setup and failed test runs. List membership tests
-use the maintained `list_entries_manage` tool (the old
-`records_update` membership payload is no longer supported). They
-create their own company and list; deleting that list also removes its entries.
-They require no `TEST_LIST_ID`, `TEST_COMPANY_ID`, or custom list attributes.
+Writing suites use `IntegrationFixtures`. Each company or person carries the
+API-token actor and a random run identifier in its name. Teardown waits for
+pending creations and checks the record ID, exact name, and immutable
+`values.created_by` actor before deleting. A record that has already gone away
+is harmless. Changed ownership and other API failures fail teardown.
 
-Cleanup permanently closes the fixture instance to new creations and waits for
-pending creations to settle before checking registered IDs. A creation awaiting
-identity resolution cannot start a write after cleanup begins. IT-107 creates a
-fresh fixture instance in `beforeEach` so each retry has its own cleanup lifecycle.
-See the offline lifecycle contracts in [integration-fixtures.test.ts](../utils/integration-fixtures.test.ts).
+Attio has no public list deletion endpoint. List suites use one reusable
+container per token and test purpose. They read it by deterministic slug and
+check its exact name, parent object, access level, and `created_by_actor`
+before using it. Only run-owned records are added to these lists. Attio
+removes their entries when the records are deleted. This keeps repeated runs
+bounded without requiring `TEST_LIST_ID` or `TEST_COMPANY_ID`. If you rotate
+the token, the old containers can be removed manually from the test workspace.
 
-Cleanup only fetches IDs registered in this fixture instance. Immediately before
-deletion it checks the returned ID, exact tagged name, and API-token creator
-(`values.created_by` for companies, `created_by_actor` for lists). It never scans
-by a shared name prefix, and never accepts an attribute's last updater as the
-resource creator. Unknown or changed ownership prevents deletion and fails
-teardown, while other owned resources are still attempted. Already absent
-resources are harmless; other API errors fail teardown and retain the ID for a
-retry. No workspace-wide cleanup script runs automatically.
+A creation awaiting identity resolution cannot start a write after cleanup
+begins. IT-107 creates a fresh fixture instance in `beforeEach` so each retry
+has its own lifecycle. See the [offline lifecycle tests](../utils/integration-fixtures.test.ts).
 
 Run this tier in an isolated workspace without concurrent human edits. Attio
 read-then-delete is not transactional: a rename between verification and delete

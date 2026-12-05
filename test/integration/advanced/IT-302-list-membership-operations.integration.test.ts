@@ -5,7 +5,6 @@ import type { CallToolRequest } from '@modelcontextprotocol/server';
 import { getAttioClient } from '@/api/attio-client.js';
 import { executeToolRequest } from '@/handlers/tools/dispatcher.js';
 import { createCompany } from '@/objects/companies/index.js';
-import { createList } from '@/objects/lists/base.js';
 import { getListEntries } from '@/objects/lists/entries.js';
 import { IntegrationFixtures } from '@test/utils/integration-fixtures.js';
 import { shouldRunIntegrationTests } from '@test/utils/integration-guards.js';
@@ -22,16 +21,13 @@ describe.skipIf(!shouldRunIntegrationTests())(
         createCompany({ name })
       );
       testRecordId = company.id.record_id;
-      const list = await fixtures.create('list', (name) =>
-        createList({
-          name,
-          parent_object: 'companies',
-          workspace_access: 'full-access',
-        })
-      );
+      const list = await fixtures.reusableList('membership_companies', {
+        parent_object: 'companies',
+        workspace_access: 'full-access',
+      });
       testListId = list.id.list_id;
     }, 30000);
-    // Deleting the owned list removes its entries before the owned company.
+    // Attio removes the owned company's entries when the record is deleted.
     afterAll(async () => {
       await fixtures?.cleanup();
     }, 30000);
@@ -73,15 +69,17 @@ describe.skipIf(!shouldRunIntegrationTests())(
     it.each(['recordId', 'objectType'])(
       'IT-302.2: rejects a missing %s without adding a membership',
       async (field) => {
-        const before = await getListEntries(testListId);
+        const entriesForRecord = async () =>
+          (await getListEntries(testListId, 100))
+            .filter((entry) => entry.parent_record_id === testRecordId)
+            .map((entry) => entry.id?.entry_id)
+            .sort();
+        const before = await entriesForRecord();
         const result = CallToolResultSchema.parse(
           await executeToolRequest(request({ [field]: undefined }))
         );
         expect(result.isError).toBe(true);
-        const after = await getListEntries(testListId);
-        expect(after.map((entry) => entry.id?.entry_id).sort()).toEqual(
-          before.map((entry) => entry.id?.entry_id).sort()
-        );
+        expect(await entriesForRecord()).toEqual(before);
       }
     );
   }

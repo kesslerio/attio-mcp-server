@@ -306,6 +306,13 @@ describe('list tool envelope chain (U4)', () => {
     expect(error.retryable).toBe(false);
     expect(error.message).toContain('Next steps:');
     expect(post).toHaveBeenCalledTimes(1);
+    expect(post).toHaveBeenCalledWith('/lists', {
+      data: expect.objectContaining({
+        api_slug: 'list_gated',
+        workspace_access: 'full-access',
+        workspace_member_access: [],
+      }),
+    });
   });
 
   it('rejects an unknown parent object before any list is created', async () => {

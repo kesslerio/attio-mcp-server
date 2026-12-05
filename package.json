@@ -1,6 +1,6 @@
 {
   "name": "attio-mcp",
-  "version": "1.8.0",
+  "version": "2.0.1",
   "description": "AI-powered access to Attio CRM. Manage contacts, companies, deals, tasks, and notes. Search records, update pipelines, and automate workflows for sales and GTM teams.",
   "mcpName": "io.github.kesslerio/attio-mcp-server",
   "main": "dist/smithery.js",
@@ -247,7 +247,7 @@
     "eslint-formatter-compact": "^9.0.1",
     "glob": "^13.0.6",
     "husky": "^9.1.7",
-    "lint-staged": "^16.1.6",
+    "lint-staged": "^17.6.0",
     "mcp-test-client": "^1.0.1",
     "miniflare": "4.20260730.0",
     "prettier": "^3.6.2",

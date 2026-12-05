@@ -87,7 +87,7 @@ describe('Worker serialized structured results', () => {
     // Use the listening HTTP socket, including real JSON encode/decode on both sides.
     const response = await postRpc(worker, bearer, method, params);
     expect(response.status).toBe(200);
-    expect(response.headers.get('MCP-Protocol-Version')).toBe('2024-11-05');
+    expect(response.headers.get('mcp-session-id')).toBeNull();
     return response.json();
   }
 
@@ -178,7 +178,9 @@ describe('Worker serialized structured results', () => {
       error: { code: 'PERMISSION_DENIED', retryable: false },
     });
     expect(requests).toBe(before);
-    const malformed = await rpc(worker, 'tools/call');
+    const malformedResponse = await postRpc(worker, bearer, 'tools/call');
+    expect([200, 400]).toContain(malformedResponse.status);
+    const malformed = (await malformedResponse.json()) as Rpc;
     expect(malformed.result).toBeUndefined();
     expect(malformed.error?.code).toBe(-32602);
   });

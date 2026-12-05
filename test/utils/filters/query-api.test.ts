@@ -32,31 +32,33 @@ describe('Query API Implementation - Issue #523', () => {
 
       expect(result).toEqual({
         filter: {
-          path: ['people', 'id'],
-          constraints: [
-            {
-              operator: 'equals',
-              value: 'person_123',
-            },
+          path: [
+            ['companies', 'team'],
+            ['people', 'record_id'],
           ],
+          constraints: { value: 'person_123' },
         },
       });
     });
 
-    it('should handle company to people relationship queries', () => {
+    it('filters people by a field on their linked company', () => {
       const config: RelationshipQuery = {
-        sourceObjectType: 'companies',
-        targetObjectType: 'people',
-        targetAttribute: 'company_id',
+        sourceObjectType: 'people',
+        targetObjectType: 'companies',
+        targetAttribute: 'name',
         condition: 'equals',
-        value: 'company_456',
+        value: 'Acme',
       };
 
       const result = createRelationshipQuery(config);
 
-      expect(result.filter?.path).toEqual(['people', 'company_id']);
-      expect(result.filter?.constraints?.[0].operator).toBe('equals');
-      expect(result.filter?.constraints?.[0].value).toBe('company_456');
+      expect(result.filter).toEqual({
+        path: [
+          ['people', 'company'],
+          ['companies', 'name'],
+        ],
+        constraints: { value: 'Acme' },
+      });
     });
   });
 
@@ -162,6 +164,30 @@ describe('Query API Implementation - Issue #523', () => {
             $gt: '2024-06-01',
           },
         },
+      });
+    });
+
+    it('uses both sides of the range when dates are inverted', () => {
+      const result = createTimeframeQuery({
+        resourceType: 'companies',
+        attribute: 'created_at',
+        startDate: '2024-01-01',
+        endDate: '2024-01-31',
+        operator: 'between',
+        invertRange: true,
+      });
+
+      expect(result.filter).toEqual({
+        $or: [
+          {
+            path: [['companies', 'created_at']],
+            constraints: { $lt: '2024-01-01' },
+          },
+          {
+            path: [['companies', 'created_at']],
+            constraints: { $gt: '2024-01-31' },
+          },
+        ],
       });
     });
 

@@ -22,7 +22,6 @@ import {
   getPluralResourceLabel,
   getSingularResourceLabel,
 } from '@/handlers/tool-configs/universal/core/utils.js';
-import { normalizeOperator } from '@/utils/AttioFilterOperators.js';
 import { mapFieldName } from '@/utils/AttioFieldMapper.js';
 
 function resolveTimeframeAttribute(
@@ -167,10 +166,6 @@ export const searchByTimeframeConfig: UniversalToolConfig<
         timeframe_type
       );
 
-      // Build the date filter using proper Attio API v2 filter syntax
-      // Use normalized operators with $ prefix
-      const dateFilters: Record<string, unknown>[] = [];
-
       const coerceIso = (
         d?: string,
         endBoundary = false
@@ -187,64 +182,15 @@ export const searchByTimeframeConfig: UniversalToolConfig<
       const endIso = coerceIso(processedEndDate, true);
       const timeframeOperator = resolveDateOperator(startIso, endIso);
 
-      // Handle invert_range logic (Issue #475)
-      if (invert_range) {
-        // For inverted searches, we want records that were NOT updated in the timeframe
-        // This means records older than the start date OR newer than the end date
-        if (startIso && endIso) {
-          // For a range inversion, we want records outside the range
-          // This is typically records older than the start date (before the timeframe)
-          dateFilters.push({
-            attribute: { slug: timestampField },
-            condition: normalizeOperator('$lt'), // Less than start date
-            value: startIso,
-          });
-        } else if (startIso) {
-          // Only start date - invert to find records older than this date
-          dateFilters.push({
-            attribute: { slug: timestampField },
-            condition: normalizeOperator('$lt'),
-            value: startIso,
-          });
-        } else if (endIso) {
-          // Only end date - invert to find records newer than this date
-          dateFilters.push({
-            attribute: { slug: timestampField },
-            condition: normalizeOperator('$gt'),
-            value: endIso,
-          });
-        }
-      } else {
-        // Normal (non-inverted) logic
-        if (startIso) {
-          dateFilters.push({
-            attribute: { slug: timestampField },
-            condition: normalizeOperator('$gte'),
-            value: startIso,
-          });
-        }
-
-        if (endIso) {
-          dateFilters.push({
-            attribute: { slug: timestampField },
-            condition: normalizeOperator('$lte'),
-            value: endIso,
-          });
-        }
-      }
-
-      // Create the filter object with the expected structure (legacy compatibility)
-      const filters = { filters: dateFilters } as Record<string, unknown>;
-
       return await handleUniversalSearchPage(
         {
           resource_type,
           query: '',
-          filters,
           timeframe_attribute: timestampField,
           start_date: startIso,
           end_date: endIso,
           date_operator: timeframeOperator,
+          invert_range: invert_range || undefined,
           limit: limit ?? 20,
           offset: sanitizedParams.offset,
           cursor: sanitizedParams.cursor,

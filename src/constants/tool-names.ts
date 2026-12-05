@@ -108,6 +108,11 @@ export const TOOL_NAME_MIGRATION = [
   // New in the v2 static-discovery surface (U7/KTD8): no prior default name,
   // so it has no migration alias.
   { canonical: 'capabilities_get' },
+  { canonical: 'meetings_list' },
+  { canonical: 'meetings_get' },
+  { canonical: 'call_recordings_list' },
+  { canonical: 'call_recordings_get' },
+  { canonical: 'call_transcripts_get' },
 ] as const satisfies readonly ToolNameMigrationEntry[];
 
 /**
@@ -202,6 +207,11 @@ export const TOOL_NAMES = {
   SEARCH: canonicalName('search'),
   FETCH: canonicalName('fetch'),
   CAPABILITIES_GET: canonicalName('capabilities_get'),
+  MEETINGS_LIST: canonicalName('meetings_list'),
+  MEETINGS_GET: canonicalName('meetings_get'),
+  CALL_RECORDINGS_LIST: canonicalName('call_recordings_list'),
+  CALL_RECORDINGS_GET: canonicalName('call_recordings_get'),
+  CALL_TRANSCRIPTS_GET: canonicalName('call_transcripts_get'),
 } as const;
 
 export type ToolName = (typeof TOOL_NAMES)[keyof typeof TOOL_NAMES];
