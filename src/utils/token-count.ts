@@ -80,13 +80,18 @@ async function getEncoder(model?: string) {
     return encoderCache.get(resolvedEncoding)!;
   }
 
-  const encoder = (() => {
+  let encoder: ReturnType<typeof tiktoken.get_encoding>;
+  try {
     try {
-      return tiktoken.encoding_for_model(modelName as any);
+      encoder = tiktoken.encoding_for_model(modelName as any);
     } catch {
-      return tiktoken.get_encoding(resolvedEncoding);
+      encoder = tiktoken.get_encoding(resolvedEncoding);
     }
-  })();
+  } catch {
+    // WASM binding unavailable in this runtime (e.g. Cloudflare Workers); fall back to estimation.
+    tiktokenLib = 'unavailable';
+    return null;
+  }
 
   encoderCache.set(resolvedEncoding, encoder);
   return encoder;
@@ -100,7 +105,13 @@ export async function countTokens(
   if (!encoder) {
     return estimateTokens(text);
   }
-  return encoder.encode(text).length;
+  try {
+    return encoder.encode(text).length;
+  } catch {
+    tiktokenLib = 'unavailable';
+    encoderCache.clear();
+    return estimateTokens(text);
+  }
 }
 
 export async function countJsonTokens(

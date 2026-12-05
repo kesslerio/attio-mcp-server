@@ -20,6 +20,10 @@ port = 8787
 # Vars that can be in config (non-sensitive)
 [vars]
 # WORKER_URL will be set as a secret for production
+# Optional: Comma-separated exact allowed Origin values for browser MCP clients.
+# When omitted, known MCP web clients (Claude.ai, ChatGPT) are pre-approved.
+# Originless non-browser clients (CLI, curl, server-to-server) are always allowed.
+# ALLOWED_ORIGINS = "https://claude.ai,https://chatgpt.com"
 
 # KV namespace for encrypted token storage
 # Create with: wrangler kv:namespace create "TOKEN_STORE"

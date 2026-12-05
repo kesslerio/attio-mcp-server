@@ -6,36 +6,49 @@ A full remote MCP server that runs on Cloudflare Workers, enabling Claude.ai and
 
 This Cloudflare Worker provides:
 
-- **Full MCP Protocol Support**: Implements JSON-RPC 2.0 MCP over HTTP
-- **OAuth 2.1 Authentication**: Secure token-based access to Attio
+- **Shared MCP HTTP Serving (`2026-07-28` + Legacy Compatibility)**: Routes `/mcp` and `/` through `@modelcontextprotocol/server`'s `createMcpHandler` and the shared `createServer` factory
+- **OAuth 2.1 Authentication**: Secure token-based access to Attio (independent of MCP transport statelessness)
 - **Encrypted Token Storage**: AES-256-GCM encrypted tokens in Workers KV
-- **Claude.ai & ChatGPT Compatible**: Works with both MCP connector implementations
-- **All Attio Tools**: Search, create, update, delete records, notes, and more
+- **Exact Origin Validation**: Validates `Origin` at the outer request boundary (including `OPTIONS` preflight), allowing configured exact origins and documented originless clients
+- **Claude.ai & ChatGPT Compatible**: Works with modern `2026-07-28` and legacy `2025-era` stateless HTTP MCP clients
+- **Full Tool, Resource, and Prompt Parity**: Mirrors the shared `createServer` capabilities (`tools`, `resources`, `prompts`)
 
 ## Tool result contract
 
-The Worker forwards the shared dispatcher's complete tool result, including
-`structuredContent`, `content`, and `isError`. See the shared
+The Worker serves directly through the shared `createServer` factory and
+`@modelcontextprotocol/server` HTTP handler, preserving the complete tool result
+including `structuredContent`, `content`, and `isError`. See the shared
 [result contract](../../docs/universal-tools/developer-guide.md#structured-results-v2-boundary-a)
 for schema validation, execution errors, mutation uncertainty, and
 `MCP_TEXT_RESULTS=false`, and
 [connector results](../../docs/universal-tools/developer-guide.md#structured-surface-coverage-v2-boundary-d)
 for required connector content. Protocol errors remain JSON-RPC errors.
 
+### HTTP Wire Contract (`2026-07-28` & Legacy Compatibility)
+
+- **Stateless modern POST (`2026-07-28`)**: Each POST is independent — no prior `initialize` handshake is required, no `Mcp-Session-Id` header is emitted on modern responses, and standalone `GET` SSE streams / `Last-Event-ID` resumability are not exposed (`405`).
+- **Required modern routing headers**: Modern POST requests must include matching `MCP-Protocol-Version` and `Mcp-Method` headers, plus a matching `Mcp-Name` header for `tools/call`, `resources/read`, and `prompts/get`. Missing or mismatched routing headers return HTTP `400` with JSON-RPC error code `-32020`.
+- **No downgrade on malformed modern metadata**: Malformed modern `_meta` envelopes or unsupported protocol versions fail with `-32602` / `-32022` and never fall back to legacy handling.
+- **Legacy compatibility**: Legacy `2025-era` clients (`initialize`, `tools/list`, `tools/call`, etc.) are served through the SDK's stateless legacy fallback backed by the same `createServer` factory.
+- **Origin validation**: Present `Origin` headers are validated at the outer request boundary (including `OPTIONS` preflight) against exact configured origins (`ALLOWED_ORIGINS`, defaulting to `https://claude.ai`, `https://www.claude.ai`, `https://chatgpt.com`, `https://chat.openai.com`). Invalid present origins receive HTTP `403` before dispatch. Non-browser clients that omit `Origin` remain allowed.
+- **OAuth independence**: Missing, unknown, or expired Bearer session tokens still return HTTP `401` (`WWW-Authenticate: Bearer`); MCP transport statelessness does not disable OAuth session checks.
+
 ### Offline Worker verification
 
 From the repository root, with dependencies installed:
 
 ```bash
-bun run test:single test/cloudflare/structured-results.test.ts test/cloudflare/credential-concurrency.test.ts
+bun run test:single --no-file-parallelism test/cloudflare/credential-concurrency.test.ts test/cloudflare/structured-results.test.ts test/cloudflare/protocol-2026.test.ts
 ```
 
 These suites rebuild `dist`, bundle the actual example Worker, and send serialized
 HTTP requests through local Miniflare/workerd. Only upstream Attio HTTP responses
-are synthetic; encrypted session lookup, dispatch, schema validation, and Worker
-serialization execute normally. It checks read/write output schemas, prose
-opt-out, connector content, mode denials, and one mutation after an invalid or
-interrupted upstream response.
+are synthetic; encrypted session lookup, origin validation, SDK HTTP dispatch,
+schema validation, and Worker serialization execute normally. They check modern
+`2026-07-28` direct discovery/calls, required routing headers, malformed-metadata
+non-downgrade, stateless legacy parity, `Origin` boundary enforcement, OAuth
+session denial, read/write output schemas, prose opt-out, connector content, mode
+denials, and one mutation after an invalid or interrupted upstream response.
 
 Each tool call runs with its session's Attio credential in request-local context.
 The Worker never writes `ATTIO_API_KEY`/`ATTIO_ACCESS_TOKEN` and does not serialize
@@ -48,8 +61,7 @@ leaves later principals unaffected, and continuation cursors stay bound to the
 issuing principal.
 
 The test runtime uses Node.js 22+ and workerd compatibility date `2026-07-30` for
-Node built-in support. It does not certify the older Wrangler template's build
-polyfills or any deployed Worker. The Worker still speaks MCP `2024-11-05`. Live Attio verification and deployment are separate
+Node built-in support. Live Attio verification and deployment are separate
 release gates; this offline suite performs no live CRM writes.
 
 ## Prerequisites
@@ -335,10 +347,10 @@ Check that `TOKEN_ENCRYPTION_KEY` is set and matches across deployments.
 
 ### CORS Errors
 
-The worker includes proper CORS headers. Verify:
+The worker validates `Origin` at the outer request boundary (including `OPTIONS` preflight). Verify:
 
-1. Request goes to correct endpoint
-2. `MCP-Protocol-Version` header is set
+1. If calling from a browser origin not in the defaults (`https://claude.ai`, `https://www.claude.ai`, `https://chatgpt.com`, `https://chat.openai.com`), add the exact origin to `ALLOWED_ORIGINS`
+2. Modern `2026-07-28` POST requests include matching `MCP-Protocol-Version`, `Mcp-Method`, and (for `tools/call`, `resources/read`, `prompts/get`) `Mcp-Name` headers
 
 ### Pre-Deployment Checklist
 
