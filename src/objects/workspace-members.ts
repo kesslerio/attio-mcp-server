@@ -2,9 +2,10 @@ import {
   listWorkspaceMembers as apiList,
   searchWorkspaceMembers as apiSearch,
   getWorkspaceMember as apiGet,
-} from '../api/operations/workspace-members.js';
-import { AttioWorkspaceMember } from '../types/attio.js';
-import { shouldUseMockData } from '../services/create/index.js';
+  getWorkspaceIdentity as apiGetIdentity,
+} from '@/api/operations/workspace-members.js';
+import { AttioWorkspaceMember, AttioWorkspaceIdentity } from '@/types/attio.js';
+import { shouldUseMockData } from '@/services/create/index.js';
 
 export async function listWorkspaceMembers(
   search?: string,
@@ -124,4 +125,37 @@ export async function getWorkspaceMember(
   }
 
   return apiGet(memberId);
+}
+
+export async function getWorkspaceIdentity(): Promise<AttioWorkspaceIdentity> {
+  if (shouldUseMockData()) {
+    if (
+      process.env.NODE_ENV === 'development' ||
+      process.env.VERBOSE_TESTS === 'true'
+    ) {
+      const { createScopedLogger } = await import('@/utils/logger.js');
+      createScopedLogger(
+        'objects.workspace-members',
+        'getWorkspaceIdentity'
+      ).debug('Using mock data for workspace identity');
+    }
+
+    return {
+      active: true,
+      workspace_id: 'mock-workspace-id',
+      workspace_name: 'Mock Workspace',
+      workspace_slug: 'mock-workspace',
+      workspace_logo_url: null,
+      authorized_by_workspace_member_id: 'mock-member-1',
+      token_level: 'workspace',
+      token_type: 'Bearer',
+      client_id: 'mock-client-id',
+      iss: 'attio.com',
+      iat: 1700000000,
+      exp: null,
+      scopes: ['record_permission:read-write', 'user_management:read'],
+    };
+  }
+
+  return apiGetIdentity();
 }

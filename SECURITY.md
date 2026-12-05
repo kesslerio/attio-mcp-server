@@ -45,19 +45,24 @@ Used for delegated authentication via Smithery or Cloudflare Worker deployments.
 3. `ATTIO_API_KEY` (from environment)
 4. `ATTIO_ACCESS_TOKEN` (from environment)
 
+### Verifying Active Workspace Identity
+
+Before executing CRM writes in local or remote OAuth sessions, callers can invoke the read-only, idempotent `workspace_identity_get` tool (`GET /v2/self`). It returns an allowlisted projection of active workspace metadata (`active`, `workspace_id`, `workspace_name`, `workspace_slug`, `authorized_by_workspace_member_id`, `token_level`, `client_id`, `iss`, `iat`, `exp`, and `scopes`) and strips any raw credentials or unallowlisted fields. Attio REST API v2 does not expose a dedicated teams endpoint (teams are only exposed through workspace-token SCIM `/scim/v2/Groups`), so team lookup is intentionally omitted from the REST v2 tool surface.
+
 ## Token Scope Requirements
 
 When creating an Attio API key or OAuth application, ensure it has the appropriate scopes:
 
-| Attio API Scope  | Required For                                                                                          |
-| ---------------- | ----------------------------------------------------------------------------------------------------- |
-| `record:read`    | search-records, records_search, get-record-details, records_get_details, list-notes, get-list-entries |
-| `record:write`   | create-record, update-record, create-note, create-task                                                |
-| `record:delete`  | delete-record                                                                                         |
-| `object:read`    | get-attributes, discover-attributes, records_discover_attributes, get-lists                           |
-| `list:read`      | get-list-details, filter-list-entries, advanced-filter-list-entries                                   |
-| `list:write`     | add-record-to-list, update-list-entry, remove-record-from-list                                        |
-| `workspace:read` | list-workspace-members, search-workspace-members, get-workspace-member                                |
+| Attio API Scope       | Required For                                                                                          |
+| --------------------- | ----------------------------------------------------------------------------------------------------- |
+| *(any valid token)*   | workspace_identity_get (`GET /v2/self`)                                                               |
+| `record:read`         | search-records, records_search, get-record-details, records_get_details, list-notes, get-list-entries |
+| `record:write`        | create-record, update-record, create-note, create-task                                                |
+| `record:delete`       | delete-record                                                                                         |
+| `object:read`         | get-attributes, discover-attributes, records_discover_attributes, get-lists                           |
+| `list:read`           | get-list-details, filter-list-entries, advanced-filter-list-entries                                   |
+| `list:write`          | add-record-to-list, update-list-entry, remove-record-from-list                                        |
+| `user_management:read` | workspace_members_list, workspace_members_search, workspace_members_get                              |
 
 **Principle of Least Privilege:** Only grant the scopes your use case requires.
 

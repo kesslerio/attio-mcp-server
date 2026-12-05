@@ -95,8 +95,9 @@ describe('v2 tool name migration', () => {
   it('keeps canonical names unique and resolves each previous name once', () => {
     const canonical = canonicalToolNames();
     expect(new Set(canonical).size).toBe(canonical.length);
-    // The v2 migration surface, static discovery, five conversation reads, and three thread/comment reads.
-    expect(canonical).toHaveLength(54);
+    // The v2 migration surface, static discovery, five conversation reads,
+    // three thread/comment reads, and workspace identity lookup.
+    expect(canonical).toHaveLength(55);
 
     const aliases = migrationAliasMap();
     expect(aliases.size).toBe(42);

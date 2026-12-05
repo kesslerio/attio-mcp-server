@@ -287,7 +287,8 @@ export async function executeToolRequest(request: CallToolRequest) {
     } else if (
       toolType === 'listWorkspaceMembers' ||
       toolType === 'searchWorkspaceMembers' ||
-      toolType === 'getWorkspaceMember'
+      toolType === 'getWorkspaceMember' ||
+      toolType === 'getWorkspaceIdentity'
     ) {
       // Workspace member tools publish the same envelope as every other family.
       const args = (request.params.arguments ?? {}) as Record<string, unknown>;

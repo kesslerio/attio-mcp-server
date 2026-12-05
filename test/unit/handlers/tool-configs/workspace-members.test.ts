@@ -1,5 +1,9 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { workspaceMembersToolConfigs } from '@/handlers/tool-configs/workspace-members.js';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import {
+  workspaceMembersToolConfigs,
+  workspaceMembersToolDefinitions,
+} from '@/handlers/tool-configs/workspace-members.js';
+import { executeToolRequest } from '@/handlers/tools/dispatcher/core.js';
 import { buildStructuredToolResult } from '@/handlers/tools/result-contract.js';
 import { AjvJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/ajv';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
@@ -7,13 +11,19 @@ import {
   listWorkspaceMembers,
   searchWorkspaceMembers,
   getWorkspaceMember,
+  getWorkspaceIdentity,
 } from '@/objects/workspace-members.js';
-import type { AttioWorkspaceMember } from '@/types/attio.js';
+import { EnhancedApiError } from '@/errors/enhanced-api-errors.js';
+import type {
+  AttioWorkspaceIdentity,
+  AttioWorkspaceMember,
+} from '@/types/attio.js';
 
 vi.mock('@/objects/workspace-members.js', () => ({
   listWorkspaceMembers: vi.fn(),
   searchWorkspaceMembers: vi.fn(),
   getWorkspaceMember: vi.fn(),
+  getWorkspaceIdentity: vi.fn(),
 }));
 
 const mockMember: AttioWorkspaceMember = {
@@ -203,6 +213,166 @@ describe('workspaceMembersToolConfigs', () => {
       } catch (error) {
         expect((error as { status?: number }).status).toBe(404);
       }
+    });
+  });
+
+  describe('workspace_identity_get', () => {
+    const mockIdentity: AttioWorkspaceIdentity = {
+      active: true,
+      workspace_id: '14beef7a-99f7-4534-a87e-70b564330a4c',
+      workspace_name: 'Salarya',
+      workspace_slug: 'salarya',
+      workspace_logo_url: null,
+      authorized_by_workspace_member_id: '50cf242c-7fa3-4cad-87d0-75b1af71c57b',
+      token_level: 'user',
+      token_type: 'Bearer',
+      client_id: '1e4a3f7c-8d29-4b51-9e0f-6c3a5d8b21e7',
+      iss: 'attio.com',
+      iat: 1672585200,
+      exp: null,
+      scopes: ['note:read-write', 'record_permission:read-write'],
+    };
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it('declares read-only, idempotent, non-destructive annotations and documents teams limitation', () => {
+      const def = workspaceMembersToolDefinitions.find(
+        (tool) => tool.name === 'workspace_identity_get'
+      );
+      expect(def).toBeDefined();
+      expect(def!.annotations).toMatchObject({
+        readOnlyHint: true,
+        idempotentHint: true,
+        destructiveHint: false,
+      });
+      expect(def!.facts.operation).toMatchObject({
+        authRequired: true,
+        action: 'read',
+        readOnly: true,
+        idempotent: true,
+        destructive: false,
+      });
+      expect(def!.description).toContain('teams');
+      expect(def!.inputSchema).toEqual({
+        type: 'object',
+        properties: {},
+        additionalProperties: false,
+      });
+    });
+
+    it('returns AJV-valid structuredContent and concise prose via dispatcher on success', async () => {
+      vi.stubEnv('ATTIO_API_KEY', 'attio_fixture_key_never_expose');
+      vi.stubEnv('ATTIO_ACCESS_TOKEN', 'attio_fixture_oauth_never_expose');
+      vi.mocked(getWorkspaceIdentity).mockResolvedValue(mockIdentity);
+
+      const result = (await executeToolRequest({
+        method: 'tools/call',
+        params: {
+          name: 'workspace_identity_get',
+          arguments: {},
+        },
+      })) as CallToolResult & {
+        structuredContent: Record<string, unknown>;
+      };
+
+      expect(result.isError).toBe(false);
+      expect(result.structuredContent).toEqual({ data: mockIdentity });
+      expect(
+        new AjvJsonSchemaValidator().getValidator(
+          workspaceMembersToolConfigs.getWorkspaceIdentity.outputSchema!
+        )(result.structuredContent).valid
+      ).toBe(true);
+      expect(JSON.parse(result.content[0].text as string)).toEqual(
+        result.structuredContent
+      );
+      expect(result.content[1]?.text).toContain(
+        'Active Attio Workspace Identity:'
+      );
+      expect(result.content[1]?.text).toContain('Salarya (salarya)');
+      expect(result.content[1]?.text).toContain(
+        '50cf242c-7fa3-4cad-87d0-75b1af71c57b'
+      );
+      expect(result.content[1]?.text).toContain('note:read-write');
+
+      const serialized = JSON.stringify(result);
+      expect(serialized).not.toContain('attio_fixture_key_never_expose');
+      expect(serialized).not.toContain('attio_fixture_oauth_never_expose');
+      expect(serialized).not.toContain('Bearer ');
+    });
+
+    it('formats inactive token responses cleanly', () => {
+      const formatted =
+        workspaceMembersToolConfigs.getWorkspaceIdentity.formatResult?.({
+          active: false,
+          scopes: [],
+        });
+
+      expect(formatted).toContain('inactive');
+    });
+
+    it('catches formatResult errors and returns a fallback string', () => {
+      const formatted =
+        workspaceMembersToolConfigs.getWorkspaceIdentity.formatResult?.(
+          null as unknown as AttioWorkspaceIdentity
+        );
+
+      expect(typeof formatted).toBe('string');
+      expect(formatted!.length).toBeGreaterThan(0);
+    });
+
+    it('rejects unallowlisted secret keys in structuredOutput via strict schema', () => {
+      expect(() =>
+        workspaceMembersToolConfigs.getWorkspaceIdentity.structuredOutput?.({
+          ...mockIdentity,
+          access_token: 'raw-secret',
+        })
+      ).toThrow();
+    });
+
+    it('returns structured UNAUTHENTICATED error on 401 without leaking credentials', async () => {
+      vi.stubEnv('ATTIO_ACCESS_TOKEN', 'attio_fixture_secret_401');
+      vi.mocked(getWorkspaceIdentity).mockRejectedValue(
+        new EnhancedApiError('Unauthorized', 401, '/v2/self', 'GET')
+      );
+
+      const result = (await executeToolRequest({
+        method: 'tools/call',
+        params: {
+          name: 'workspace_identity_get',
+          arguments: {},
+        },
+      })) as CallToolResult & {
+        structuredContent?: { error?: Record<string, unknown> };
+      };
+
+      expect(result.isError).toBe(true);
+      expect(result.structuredContent?.error).toMatchObject({
+        code: 'UNAUTHENTICATED',
+        retryable: false,
+      });
+      expect(JSON.stringify(result)).not.toContain('attio_fixture_secret_401');
+    });
+
+    it('returns structured error when credentials are missing', async () => {
+      vi.mocked(getWorkspaceIdentity).mockRejectedValue(
+        new Error('Could not initialize Attio client: ATTIO_API_KEY missing')
+      );
+
+      const result = (await executeToolRequest({
+        method: 'tools/call',
+        params: {
+          name: 'workspace_identity_get',
+          arguments: {},
+        },
+      })) as CallToolResult & {
+        structuredContent?: { error?: Record<string, unknown> };
+      };
+
+      expect(result.isError).toBe(true);
+      expect(result.structuredContent?.error).toBeDefined();
+      expect(result.structuredContent?.error?.retryable).toBe(false);
     });
   });
 });

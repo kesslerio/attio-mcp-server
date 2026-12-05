@@ -70,6 +70,7 @@ const MEMBER_SURFACE = [
   'workspace_members_list',
   'workspace_members_search',
   'workspace_members_get',
+  'workspace_identity_get',
 ];
 
 const INVENTORY = [...UNIVERSAL_SURFACE, ...LIST_SURFACE, ...MEMBER_SURFACE];
@@ -249,6 +250,7 @@ describe('registered tool surface output-contract coverage', () => {
       'workspace_members_list',
       'workspace_members_search',
       'workspace_members_get',
+      'workspace_identity_get',
     ]) {
       expect(
         (byName.get(name)!.annotations as { readOnlyHint?: boolean })
