@@ -3,7 +3,7 @@
 [![npm version](https://img.shields.io/npm/v/attio-mcp)](https://www.npmjs.com/package/attio-mcp)
 [![npm downloads](https://img.shields.io/npm/dm/attio-mcp)](https://www.npmjs.com/package/attio-mcp)
 [![GitHub Release](https://img.shields.io/github/v/release/kesslerio/attio-mcp-server)](https://github.com/kesslerio/attio-mcp-server/releases)
-[![CI](https://img.shields.io/github/actions/workflow/status/kesslerio/attio-mcp-server/ci.yml?branch=main&label=CI)](https://github.com/kesslerio/attio-mcp-server/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/kesslerio/attio-mcp-server/smart-ci.yml?branch=main&label=CI)](https://github.com/kesslerio/attio-mcp-server/actions/workflows/smart-ci.yml)
 [![MCP Protocol](https://img.shields.io/badge/MCP-2026--07--28%20%2B%20legacy-blue)](./docs/mcp-protocol-communication.md)
 [![Glama MCP Server](https://glama.ai/mcp/servers/kesslerio/attio-mcp-server/badges/score.svg)](https://glama.ai/mcp/servers/kesslerio/attio-mcp-server)
 [![Node.js Version](https://img.shields.io/badge/node-%3E%3D20.0.0-brightgreen.svg)](https://nodejs.org/)
@@ -31,6 +31,8 @@ See [VISION.md](./VISION.md) for the full scope and acceptance policy.
 
 Attio's hosted MCP (`mcp.attio.com`) targets interactive browser chat over 1:1 endpoints. This server adds the guardrails automated workflows need:
 
+![Official Attio MCP vs attio-mcp comparison](./docs/assets/comparison-card.png)
+
 - Confirmation-checked writes: `records_merge` defaults to `dry_run: true` with `plan_fingerprint` confirmation and per-object safety rules; `records_upsert` stops on ambiguous matches; `records_batch` and `records_delete` run directly; uncertain writes never auto-retry.
 - Structured output and offline discovery: every tool returns Zod-validated `structuredContent` alongside a short readable summary, JSON output schemas, MCP safety annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`), and an optional text opt-out (`MCP_TEXT_RESULTS=false`). Clients can inspect available tools without calling Attio.
 - Tenant and mode isolation: each request uses its own credentials with no host fallback, `ATTIO_MCP_TOOL_MODE=search` limits the server to 3 read-only tools (`search`, `fetch`, `aaa-health-check`), notes/comments/transcripts are marked as untrusted data, and HTTP requests enforce exact `Origin` checks.
@@ -40,8 +42,14 @@ Attio's hosted MCP (`mcp.attio.com`) targets interactive browser chat over 1:1 e
 
 1. Dedupe duplicate people or companies without losing synced activity.
    A RevOps agent finds two duplicate person records (one from a form, one from email enrichment). Calling `records_merge` with `resource_type: "people"` returns a dry-run field plan flagging `email_addresses` uniqueness and `company` mismatches, plus a `plan_fingerprint`. After review, passing `dry_run: false`, `confirm: true`, and `plan_fingerprint` runs Attio's native merge atomically so synced emails and calendar meetings survive.
+
+   ![Safe duplicate contact merge preview](./docs/assets/safe-merge.png)
+
 2. Idempotent lead enrichment from a webhook or coding agent.
    An enrichment script calls `records_upsert` matched on `email_addresses` or `domains`. If nothing matches, it creates a record. If one record matches, it updates only changed fields (returning `noop` when nothing changed). If two match, it stops and returns both candidate IDs.
+
+   ![Idempotent webhook lead enrichment log](./docs/assets/webhook-enrichment.png)
+
 3. Deal prep and note updates in one session.
    Before a renewal call, an agent calls `workspace_identity_get` to confirm the active workspace, reads record discussions with `threads_list` and `threads_get`, opens a copied Attio call link with `call_transcripts_get`, fetches the full discovery note with `notes_get`, and updates it in markdown with `notes_update`.
 4. Paginating large lists on Cloudflare Workers.
