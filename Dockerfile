@@ -10,9 +10,10 @@ WORKDIR /app
 
 # Copy package files first for better layer caching
 COPY package.json bun.lock ./
+COPY packages/core/package.json ./packages/core/
 
 # Install all dependencies (including devDependencies for build)
-RUN bun install --frozen-lockfile
+RUN bun install --frozen-lockfile --ignore-scripts
 
 # Copy source code
 COPY . .
@@ -21,7 +22,7 @@ COPY . .
 RUN bun run build
 
 # Prune devDependencies for production
-RUN bun install --frozen-lockfile --production
+RUN bun install --frozen-lockfile --production --ignore-scripts
 
 # =============================================================================
 # Production Stage
@@ -52,6 +53,7 @@ WORKDIR /app
 # Copy only production artifacts from builder
 COPY --from=builder --chown=mcp:mcp /app/dist ./dist
 COPY --from=builder --chown=mcp:mcp /app/node_modules ./node_modules
+COPY --from=builder --chown=mcp:mcp /app/packages/core ./packages/core
 COPY --from=builder --chown=mcp:mcp /app/package.json ./
 
 # Switch to non-root user
