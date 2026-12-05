@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@attio-mcp/core": "file:../../packages/core",
+    "@cloudflare/workers-oauth-provider": "1.4.0",
     "@modelcontextprotocol/server": "2.3.1",
     "hono": "^4.13.23"
   },

@@ -1,6 +1,6 @@
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import assert from 'node:assert/strict';
-import { createTokenStorage } from '../src/token-storage.ts';
+import { webcrypto } from 'node:crypto';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { fileURLToPath, URL } from 'node:url';
@@ -58,7 +58,7 @@ try {
       compatibilityDate: '2024-12-01',
       compatibilityFlags: ['nodejs_compat'],
       bindings: {
-        WORKER_URL: 'http://worker.test',
+        WORKER_URL: 'https://worker.test',
         TOKEN_ENCRYPTION_KEY: '11'.repeat(32),
       },
       outboundService: async (request) => {
@@ -71,23 +71,44 @@ try {
     })
   );
   await mf.ready;
-  const health = await mf.dispatchFetch('http://worker.test/health');
+  const health = await mf.dispatchFetch('https://worker.test/health');
   assert.equal(health.status, 200);
-  const unauth = await mf.dispatchFetch('http://worker.test/mcp', {
+  const unauth = await mf.dispatchFetch('https://worker.test/mcp', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
   });
   assert.equal(unauth.status, 401);
   const kv = await mf.getKVNamespace('TOKEN_STORE');
-  const storage = createTokenStorage({ kv, encryptionKey: '11'.repeat(32) });
-  await storage.storeToken('session:offline-session', {
-    accessToken: 'offline-credential',
-    expiresAt: Math.floor(Date.now() / 1000) + 600,
-    tokenType: 'Bearer',
-  });
+  const key = await webcrypto.subtle.importKey(
+    'raw',
+    Buffer.from('11'.repeat(32), 'hex'),
+    'AES-GCM',
+    false,
+    ['encrypt']
+  );
+  const iv = webcrypto.getRandomValues(new Uint8Array(12));
+  const ciphertext = await webcrypto.subtle.encrypt(
+    { name: 'AES-GCM', iv },
+    key,
+    new TextEncoder().encode(
+      JSON.stringify({
+        accessToken: 'offline-credential',
+        expiresAt: Math.floor(Date.now() / 1000) + 600,
+        tokenType: 'Bearer',
+      })
+    )
+  );
+  await kv.put(
+    'token:session:offline-session',
+    JSON.stringify({
+      version: 1,
+      iv: Buffer.from(iv).toString('base64'),
+      ciphertext: Buffer.from(ciphertext).toString('base64'),
+    })
+  );
   async function rpc(method, params = {}, token = 'offline-session') {
-    const response = await mf.dispatchFetch('http://worker.test/mcp', {
+    const response = await mf.dispatchFetch('https://worker.test/mcp', {
       method: 'POST',
       headers: {
         'content-type': 'application/json',

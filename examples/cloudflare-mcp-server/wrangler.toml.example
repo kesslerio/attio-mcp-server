@@ -15,7 +15,8 @@ port = 8787
 # wrangler secret put ATTIO_CLIENT_ID
 # wrangler secret put ATTIO_CLIENT_SECRET
 # wrangler secret put WORKER_URL
-# wrangler secret put TOKEN_ENCRYPTION_KEY  # 32-byte hex key for AES-256
+# Optional (only needed while reading pre-consolidation TOKEN_STORE sessions):
+# wrangler secret put TOKEN_ENCRYPTION_KEY  # 32-byte hex key for legacy AES-256-GCM sessions
 # wrangler secret put CURSOR_KEYRING        # JSON keyring for shared HTTP cursor continuation:
 #                                           # {"activeKeyId":"k1","keys":{"k1":"<64-char hex or base64url 32+ byte secret>"}}
 #                                           # Retain previous keys for >= 31 minutes (30m cursor TTL + 60s clock skew) during rotation.
@@ -27,10 +28,21 @@ port = 8787
 # When omitted, known MCP web clients (Claude.ai, ChatGPT) are pre-approved.
 # Originless non-browser clients (CLI, curl, server-to-server) are always allowed.
 # ALLOWED_ORIGINS = "https://claude.ai,https://chatgpt.com"
+# Optional: Explicit cutoff (ISO-8601 or Unix epoch seconds) for read-only
+# compatibility with pre-consolidation TOKEN_STORE sessions. Set to "0" to
+# disable legacy session reads immediately.
+# LEGACY_SESSION_COMPAT_UNTIL = "2027-06-30T00:00:00Z"
 
-# KV namespace for encrypted token storage
-# Create with: wrangler kv:namespace create "TOKEN_STORE"
-# Then replace the id below with your own KV namespace ID
+# KV namespace for @cloudflare/workers-oauth-provider (grants, encrypted props,
+# tokens, DCR clients). If OAUTH_KV is not separately bound, the Worker falls
+# back to TOKEN_STORE.
+# Create with: wrangler kv:namespace create "OAUTH_KV"
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+id = "YOUR_KV_NAMESPACE_ID_HERE"
+
+# Optional legacy KV namespace binding for pre-consolidation encrypted sessions
+# (also used as fallback for OAUTH_KV during migration)
 [[kv_namespaces]]
 binding = "TOKEN_STORE"
 id = "YOUR_KV_NAMESPACE_ID_HERE"

@@ -744,7 +744,10 @@ describe('Cloudflare Worker 2026-07-28 HTTP wire contract', () => {
       }),
     });
     expect(missingAuth.status).toBe(401);
-    expect(missingAuth.headers.get('www-authenticate')).toBe('Bearer');
+    expect(missingAuth.headers.get('www-authenticate')).toMatch(/^Bearer\b/);
+    expect(missingAuth.headers.get('www-authenticate')).toContain(
+      'resource_metadata='
+    );
 
     // Unknown bearer
     const unknownAuth = await postRpc(
@@ -753,12 +756,12 @@ describe('Cloudflare Worker 2026-07-28 HTTP wire contract', () => {
       'server/discover'
     );
     expect(unknownAuth.status).toBe(401);
-    expect(unknownAuth.headers.get('www-authenticate')).toBe('Bearer');
+    expect(unknownAuth.headers.get('www-authenticate')).toMatch(/^Bearer\b/);
 
     // Expired KV session bearer
     const expiredAuth = await postRpc(worker, expiredBearer, 'server/discover');
     expect(expiredAuth.status).toBe(401);
-    expect(expiredAuth.headers.get('www-authenticate')).toBe('Bearer');
+    expect(expiredAuth.headers.get('www-authenticate')).toMatch(/^Bearer\b/);
   });
 
   it('preserves uncertain writes without replay and denied tool modes over the real HTTP codec', async () => {
