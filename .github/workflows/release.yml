@@ -43,7 +43,9 @@ jobs:
           node-version: '20.x'
 
       - name: Install dependencies
-        run: bun install --frozen-lockfile
+        run: |
+          bun install --frozen-lockfile
+          npm --prefix examples/cloudflare-mcp-server ci --ignore-scripts
 
       - name: Extract version
         id: version
@@ -78,7 +80,9 @@ jobs:
         run: bun run build
 
       - name: Run full test suite
-        run: bun run test:offline
+        run: |
+          bun run test:offline -- --exclude 'test/cloudflare/**'
+          bun run test:single --no-file-parallelism test/cloudflare/
 
       - name: Run linting and type checking
         run: |
