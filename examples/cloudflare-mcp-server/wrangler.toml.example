@@ -16,6 +16,9 @@ port = 8787
 # wrangler secret put ATTIO_CLIENT_SECRET
 # wrangler secret put WORKER_URL
 # wrangler secret put TOKEN_ENCRYPTION_KEY  # 32-byte hex key for AES-256
+# wrangler secret put CURSOR_KEYRING        # JSON keyring for shared HTTP cursor continuation:
+#                                           # {"activeKeyId":"k1","keys":{"k1":"<64-char hex or base64url 32+ byte secret>"}}
+#                                           # Retain previous keys for >= 31 minutes (30m cursor TTL + 60s clock skew) during rotation.
 
 # Vars that can be in config (non-sensitive)
 [vars]

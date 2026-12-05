@@ -580,3 +580,30 @@ additional `pagination` field and a non-null `next_cursor` on supported paths.
 curl -s "$MCP_ENDPOINT" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' \
   | jq '.result.tools[] | select(.name == "records_search") | {inputSchema: .inputSchema.properties.cursor, outputSchema: .outputSchema}'
 ```
+
+---
+
+## Migration 6: Shared HTTP Cursor Keyring (U12, #1321)
+
+**Applies to**: Multi-replica HTTP / Cloudflare Worker deployments (stdio keeps ephemeral process-local cursor keys by default).
+
+### What changed
+
+Previously, continuation cursors were sealed with ephemeral per-process random keys, so a cursor minted by HTTP replica A could not be continued by replica B or after a restart. HTTP serving now requires a deployment-owned `CURSOR_KEYRING` secret:
+
+- Separate 256-bit AEAD sealing and HMAC scope-fingerprinting keys are derived per key ID via HKDF-SHA256 bound to the deployment identifier (`WORKER_URL` by default).
+- Missing or invalid `CURSOR_KEYRING` fails HTTP `/mcp` requests explicitly with HTTP `503` instead of silently minting replica-local cursors.
+- All cursor scope checks (tenant/credential, operation, resource, filters, sort, page size, 30-minute TTL, and tamper detection) and fresh upstream authorization checks remain enforced.
+
+### Upgrading an HTTP / Worker deployment
+
+1. Generate and provision `CURSOR_KEYRING`:
+
+   ```bash
+   node -e "console.log(JSON.stringify({ activeKeyId: 'k1', keys: { k1: require('crypto').randomBytes(32).toString('hex') } }))"
+   wrangler secret put CURSOR_KEYRING
+   ```
+
+2. Verify `/health` reports `"has_cursor_keyring": true`.
+3. For zero-downtime key rotation, add the new key ID, switch `activeKeyId`, retain the previous key (optionally with `retiredAt`) for at least **31 minutes** (30-minute cursor TTL + 60-second clock skew; max 4 previous keys), then remove the retired key.
+

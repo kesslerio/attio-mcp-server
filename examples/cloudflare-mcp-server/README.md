@@ -38,7 +38,7 @@ for required connector content. Protocol errors remain JSON-RPC errors.
 From the repository root, with dependencies installed:
 
 ```bash
-bun run test:single --no-file-parallelism test/cloudflare/credential-concurrency.test.ts test/cloudflare/structured-results.test.ts test/cloudflare/protocol-2026.test.ts
+bun run test:single --no-file-parallelism test/cloudflare/cursor-replicas.test.ts test/cloudflare/credential-concurrency.test.ts test/cloudflare/structured-results.test.ts test/cloudflare/protocol-2026.test.ts
 ```
 
 These suites rebuild `dist`, bundle the actual example Worker, and send serialized
@@ -136,29 +136,49 @@ binding = "TOKEN_STORE"
 id = "YOUR_ACTUAL_ID_HERE"  # Same ID
 ```
 
-### 5. Generate Encryption Key (REQUIRED)
+### 5. Generate Encryption Key & Shared Cursor Keyring (REQUIRED)
 
-> ⚠️ **CRITICAL**: The worker requires a 32-byte hex encryption key for secure token storage. Without this, the worker will crash.
+> ⚠️ **CRITICAL**: The worker requires both a 32-byte hex `TOKEN_ENCRYPTION_KEY` (for KV token storage) and a deployment-owned `CURSOR_KEYRING` JSON secret (so separate HTTP replicas and restarts can continue each other's valid pagination cursors). Missing or invalid `CURSOR_KEYRING` fails `/mcp` explicitly with HTTP `503` instead of minting unusable replica-local cursors.
 
 ```bash
 # Generate a 32-byte hex key for token encryption
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+
+# Generate an initial shared cursor keyring JSON secret
+node -e "console.log(JSON.stringify({ activeKeyId: 'k1', keys: { k1: require('crypto').randomBytes(32).toString('hex') } }))"
 ```
 
-Save this value securely - you'll need it in the next step.
+Save both values securely — you'll need them in the next step.
 
 ### 6. Set Secrets (REQUIRED)
 
-> ⚠️ **All four secrets are required** before the worker will start properly.
+> ⚠️ **All five secrets are required** before the worker will start properly.
 
 ```bash
 # Set your Attio OAuth credentials
 wrangler secret put ATTIO_CLIENT_ID
 wrangler secret put ATTIO_CLIENT_SECRET
 
-# Set the encryption key from step 5
+# Set the encryption key and shared cursor keyring from step 5
 wrangler secret put TOKEN_ENCRYPTION_KEY
+wrangler secret put CURSOR_KEYRING
 ```
+
+#### Rotating `CURSOR_KEYRING` without dropping active pagination
+
+1. Add a new key ID (e.g. `k2`, 32+ bytes hex or base64url) alongside the previous key (`k1`) and switch `activeKeyId` to `k2`:
+   ```json
+   {
+     "activeKeyId": "k2",
+     "keys": {
+       "k2": "<new-64-char-hex-secret>",
+       "k1": { "secret": "<previous-64-char-hex-secret>", "retiredAt": 1764890000000 }
+     }
+   }
+   ```
+2. Retain `k1` for at least **31 minutes** (`30m` cursor TTL + `60s` bounded clock skew). Up to 4 previous keys may be retained simultaneously.
+3. After the overlap window passes, remove `k1` from `CURSOR_KEYRING` and update the secret. Any remaining `k1` tokens fail with `INVALID_CURSOR` before upstream Attio calls.
+4. Each deployment (`WORKER_URL`, or explicit `"deployment"` override) is cryptographically bound via HKDF-SHA256 and AEAD AAD, so staging and production cursors never cross environments.
 
 ### 7. First Deploy (to get your Worker URL)
 
@@ -196,7 +216,7 @@ curl https://attio-mcp-server.<subdomain>.workers.dev/health
 You should see:
 
 ```json
-{"status":"healthy","has_client_id":true,"has_client_secret":true,"has_token_storage":true,"has_encryption_key":true,...}
+{"status":"healthy","has_client_id":true,"has_client_secret":true,"has_token_storage":true,"has_encryption_key":true,"has_cursor_keyring":true,...}
 ```
 
 If you see "error code: 1042", check the [Troubleshooting](#troubleshooting) section.
@@ -359,7 +379,8 @@ Before deploying, verify:
 - [ ] KV namespace created: `wrangler kv:namespace create "TOKEN_STORE"`
 - [ ] `wrangler.toml` updated with actual KV namespace ID (not placeholder)
 - [ ] Encryption key generated: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
-- [ ] All secrets set: `ATTIO_CLIENT_ID`, `ATTIO_CLIENT_SECRET`, `TOKEN_ENCRYPTION_KEY`
+- [ ] Shared cursor keyring generated: `node -e "console.log(JSON.stringify({ activeKeyId: 'k1', keys: { k1: require('crypto').randomBytes(32).toString('hex') } }))"`
+- [ ] All secrets set: `ATTIO_CLIENT_ID`, `ATTIO_CLIENT_SECRET`, `TOKEN_ENCRYPTION_KEY`, `CURSOR_KEYRING`
 - [ ] After first deploy: `WORKER_URL` secret set and redeployed
 
 ## License

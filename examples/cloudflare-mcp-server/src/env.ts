@@ -9,6 +9,11 @@ export interface Env {
   // Token encryption key (32-byte hex string)
   TOKEN_ENCRYPTION_KEY: string;
 
+  // Shared HTTP cursor keyring JSON secret for cross-replica pagination continuation:
+  // {"activeKeyId":"k1","keys":{"k1":"<64-char hex or base64url 32+ byte secret>"}}
+  // Optional "deployment" overrides WORKER_URL as the cryptographic deployment binding.
+  CURSOR_KEYRING: string;
+
   // KV namespace for token storage
   TOKEN_STORE: KVNamespace;
 

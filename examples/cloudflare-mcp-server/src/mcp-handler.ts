@@ -13,7 +13,16 @@ import {
   type McpHttpHandler,
 } from '@modelcontextprotocol/server';
 import { createServer } from '../../../dist/server/createServer.js';
-import { runWithClientContext } from '../../../dist/api/client-context.js';
+import {
+  getClientContext,
+  runWithClientContext,
+} from '../../../dist/api/client-context.js';
+import {
+  ensureCompiledCursorKeyring,
+  parseCursorKeyringEnv,
+  type CompiledCursorKeyring,
+  type CursorKeyringInput,
+} from '../../../dist/handlers/tools/result-cursor.js';
 
 export const MCP_PROTOCOL_VERSION = LATEST_PROTOCOL_VERSION;
 
@@ -175,14 +184,55 @@ function withMcpResponseHeaders(
 }
 
 let sharedSdkHandler: McpHttpHandler | undefined;
+let cachedKeyringSource:
+  | {
+      rawJson: string;
+      deployment: string | undefined;
+      compiled: CompiledCursorKeyring;
+    }
+  | undefined;
+
+/**
+ * Parse and cache the deployment-owned shared cursor keyring for this Worker.
+ * Throws CursorKeyringConfigError when CURSOR_KEYRING is missing or invalid;
+ * never falls back to ephemeral replica-local keys.
+ */
+export function resolveWorkerCursorKeyring(
+  rawJson: string | undefined,
+  defaultDeployment: string | undefined
+): CompiledCursorKeyring {
+  if (
+    cachedKeyringSource &&
+    rawJson !== undefined &&
+    cachedKeyringSource.rawJson === rawJson &&
+    cachedKeyringSource.deployment === defaultDeployment
+  ) {
+    return cachedKeyringSource.compiled;
+  }
+  const compiled = parseCursorKeyringEnv(rawJson, defaultDeployment);
+  if (rawJson !== undefined) {
+    cachedKeyringSource = {
+      rawJson,
+      deployment: defaultDeployment,
+      compiled,
+    };
+  }
+  return compiled;
+}
 
 function getSharedSdkHandler(): McpHttpHandler {
   if (!sharedSdkHandler) {
     sharedSdkHandler = createSdkMcpHandler(
-      ({ authInfo }) =>
-        createServer({
+      ({ authInfo }) => {
+        const requestCtx = getClientContext();
+        return createServer({
           getApiKey: () => authInfo?.token,
-        }),
+          cursorKeyMode: 'shared',
+          cursorKeyring: requestCtx?.cursorKeyring as
+            | CompiledCursorKeyring
+            | undefined,
+        });
+      },
       {
         legacy: 'stateless',
       }
@@ -194,6 +244,7 @@ function getSharedSdkHandler(): McpHttpHandler {
 export interface WorkerMcpHandlerConfig {
   attioToken: string;
   allowedOrigins?: string;
+  cursorKeyring: CompiledCursorKeyring | CursorKeyringInput;
 }
 
 /**
@@ -202,6 +253,7 @@ export interface WorkerMcpHandlerConfig {
  */
 export function createMcpHandler(config: WorkerMcpHandlerConfig) {
   const { attioToken, allowedOrigins } = config;
+  const compiledKeyring = ensureCompiledCursorKeyring(config.cursorKeyring);
 
   async function handleHttpRequest(request: Request): Promise<Response> {
     const originCheck = validateExactOrigin(request, allowedOrigins);
@@ -216,11 +268,15 @@ export function createMcpHandler(config: WorkerMcpHandlerConfig) {
       });
     }
 
-    // Bind the verified session credential to this request's AsyncLocalStorage
-    // context and pass it via SDK authInfo so concurrent tenant calls remain
-    // isolated and process.env is never mutated.
+    // Bind the verified session credential and deployment cursor keyring to
+    // this request's AsyncLocalStorage context so concurrent tenant calls
+    // remain isolated and replicas share continuation keys.
     const response = await runWithClientContext(
-      { getApiKey: () => attioToken },
+      {
+        getApiKey: () => attioToken,
+        cursorKeyMode: 'shared',
+        cursorKeyring: compiledKeyring,
+      },
       () =>
         getSharedSdkHandler().fetch(request, {
           authInfo: {

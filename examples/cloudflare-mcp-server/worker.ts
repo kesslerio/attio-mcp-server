@@ -25,8 +25,10 @@ import {
   createMcpHandler,
   MCP_PROTOCOL_VERSION,
   mcpCorsHeaders,
+  resolveWorkerCursorKeyring,
   validateExactOrigin,
 } from './src/mcp-handler.js';
+import { CursorKeyringConfigError } from '../../dist/handlers/tools/result-cursor.js';
 import { corsHeaders } from './src/oauth-utils.js';
 import {
   handleDiscovery,
@@ -225,13 +227,43 @@ async function handleMcp(
     );
   }
 
-  // Create MCP handler with the verified request-scoped credential
+  // Validate deployment-owned shared cursor keyring before dispatch.
+  // Missing or invalid CURSOR_KEYRING fails explicitly rather than silently
+  // minting unusable replica-local continuation tokens.
+  let cursorKeyring;
+  try {
+    cursorKeyring = resolveWorkerCursorKeyring(
+      env.CURSOR_KEYRING,
+      env.WORKER_URL
+    );
+  } catch (error) {
+    if (error instanceof CursorKeyringConfigError) {
+      return jsonRpcError(
+        `Server misconfigured: ${error.message}`,
+        503,
+        origin
+      );
+    }
+    throw error;
+  }
+
+  // Create MCP handler with the verified request-scoped credential and shared keyring
   const mcpHandler = createMcpHandler({
     attioToken,
     allowedOrigins: env.ALLOWED_ORIGINS,
+    cursorKeyring,
   });
 
   return mcpHandler.handleHttpRequest(request);
+}
+
+function hasValidCursorKeyring(env: Env): boolean {
+  try {
+    resolveWorkerCursorKeyring(env.CURSOR_KEYRING, env.WORKER_URL);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // Handler: Health check
@@ -245,6 +277,7 @@ function handleHealth(env: Env, origin?: string): Response {
       has_client_secret: Boolean(env.ATTIO_CLIENT_SECRET),
       has_token_storage: Boolean(env.TOKEN_STORE),
       has_encryption_key: Boolean(env.TOKEN_ENCRYPTION_KEY),
+      has_cursor_keyring: hasValidCursorKeyring(env),
       endpoints: {
         oauth_discovery: '/.well-known/oauth-authorization-server',
         protected_resource: '/.well-known/oauth-protected-resource',
