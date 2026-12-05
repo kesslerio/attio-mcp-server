@@ -118,9 +118,18 @@ describe.each([
         expect(writes).toBe(1);
         // Exercise the Cloudflare Worker handler through the shared SDK HTTP boundary.
         vi.stubEnv('ATTIO_BASE_URL', `http://127.0.0.1:${address.port}`);
-        const { createMcpHandler } =
+        const { createMcpHandler, resolveWorkerCursorKeyring } =
           await import('../../examples/cloudflare-mcp-server/src/mcp-handler.js');
-        const worker = createMcpHandler({ attioToken: 'sdk-offline-fixture' });
+        const worker = createMcpHandler({
+          attioToken: 'sdk-offline-fixture',
+          cursorKeyring: resolveWorkerCursorKeyring(
+            JSON.stringify({
+              activeKeyId: 'k1',
+              keys: { k1: 'a'.repeat(64) },
+            }),
+            'https://worker.test'
+          ),
+        });
         const reply = await worker.handleHttpRequest(
           new Request('https://worker.test/mcp', {
             method: 'POST',
@@ -176,9 +185,18 @@ it('loads public build exports and the Worker handler against the shared SDK bou
   const server = createServer({ getApiKey: () => 'sdk-offline-fixture' });
   expect(server).toBeInstanceOf(Server);
   await server.close();
-  const { createMcpHandler } =
+  const { createMcpHandler, resolveWorkerCursorKeyring } =
     await import('../../examples/cloudflare-mcp-server/src/mcp-handler.js');
-  const handler = createMcpHandler({ attioToken: 'sdk-offline-fixture' });
+  const handler = createMcpHandler({
+    attioToken: 'sdk-offline-fixture',
+    cursorKeyring: resolveWorkerCursorKeyring(
+      JSON.stringify({
+        activeKeyId: 'k1',
+        keys: { k1: 'a'.repeat(64) },
+      }),
+      'https://worker.test'
+    ),
+  });
   const response = await handler.handleHttpRequest(
     new Request('https://worker.test/mcp', {
       method: 'POST',
