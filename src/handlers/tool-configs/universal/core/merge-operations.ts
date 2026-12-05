@@ -13,21 +13,28 @@ import { ErrorService } from '@/services/ErrorService.js';
 import { createErrorResult } from '@/utils/error-handler.js';
 import { isValidUUID } from '@/utils/validation/uuid-validation.js';
 import {
-  executeDealMerge,
-  loadDealMergePlan,
-  type DealMergeExecutionResult,
-} from '@/services/merge/deal-merge-executor.js';
-import type { DealMergePlan } from '@/services/merge/deal-merge-planner.js';
+  assertSupportedMergeResourceType,
+  getMergePolicy,
+  SUPPORTED_MERGE_RESOURCE_TYPES,
+} from '@/services/merge/merge-policy.js';
+import {
+  executeRecordMerge,
+  loadRecordMergePlan,
+  type RecordMergeExecutionResult,
+} from '@/services/merge/record-merge-executor.js';
+import type { RecordMergePlan } from '@/services/merge/record-merge-planner.js';
 
-export interface DealMergeDryRunResult {
+export interface RecordMergeDryRunResult {
   mode: 'dry_run';
-  plan: DealMergePlan;
+  plan: RecordMergePlan;
   message: string;
 }
 
+export type DealMergeDryRunResult = RecordMergeDryRunResult;
+
 export type MergeRecordsResult =
-  | DealMergeDryRunResult
-  | DealMergeExecutionResult;
+  | RecordMergeDryRunResult
+  | RecordMergeExecutionResult;
 
 function isMergeRecordsResult(value: unknown): value is MergeRecordsResult {
   if (!value || typeof value !== 'object') return false;
@@ -65,8 +72,8 @@ function formatMergeRecordsResult(result: unknown): string {
 
   const headline =
     result.mode === 'wait'
-      ? 'Deal merge is in progress. Do not poll here; retry records_get_details later.'
-      : 'Deal merge complete.';
+      ? 'Record merge is in progress. Do not poll here; retry records_get_details later.'
+      : 'Record merge complete.';
 
   return [
     headline,
@@ -124,14 +131,6 @@ function normalizeParams(
   };
 }
 
-function assertDealsOnly(params: MergeRecordsParams): void {
-  if (params.resource_type !== 'deals') {
-    throw new Error(
-      'records_merge is currently available for deals only. People and companies remain on the Attio UI merge path until later coverage opens.'
-    );
-  }
-}
-
 function assertValidMergeIds(params: MergeRecordsParams): void {
   if (
     !isValidUUID(params.record_id) ||
@@ -142,7 +141,7 @@ function assertValidMergeIds(params: MergeRecordsParams): void {
     );
   }
   if (params.record_id === params.secondary_record_id) {
-    throw new Error('A deal cannot be merged with itself');
+    throw new Error('A record cannot be merged with itself');
   }
 }
 
@@ -155,6 +154,10 @@ export const mergeRecordsConfig: UniversalToolConfig<
   handler: async (
     rawParams: MergeRecordsParams
   ): Promise<MergeRecordsResult> => {
+    const rawResourceType =
+      rawParams && typeof rawParams.resource_type === 'string'
+        ? rawParams.resource_type
+        : 'records';
     try {
       const params = normalizeParams(
         validateUniversalToolParams(
@@ -162,7 +165,7 @@ export const mergeRecordsConfig: UniversalToolConfig<
           rawParams
         ) as MergeRecordsParams
       );
-      assertDealsOnly(params);
+      assertSupportedMergeResourceType(params.resource_type);
       assertValidMergeIds(params);
 
       if (!params.dry_run && params.confirm !== true) {
@@ -172,15 +175,16 @@ export const mergeRecordsConfig: UniversalToolConfig<
       }
 
       if (params.dry_run) {
-        const plan = await loadDealMergePlan(
+        const policy = getMergePolicy(params.resource_type);
+        const plan = await loadRecordMergePlan(
+          params.resource_type,
           params.record_id,
           params.secondary_record_id
         );
         return {
           mode: 'dry_run',
           plan,
-          message:
-            'Dry-run only: no deal was patched, cleared, or merged. Review dangerous fills and linked mismatches, then execute with this plan fingerprint.',
+          message: policy.dryRunMessage,
         };
       }
 
@@ -190,7 +194,8 @@ export const mergeRecordsConfig: UniversalToolConfig<
         );
       }
 
-      return executeDealMerge({
+      return executeRecordMerge({
+        resource_type: params.resource_type,
         primary_record_id: params.record_id,
         leftover_record_id: params.secondary_record_id,
         keep_from_leftover: params.keep_from_leftover,
@@ -201,7 +206,7 @@ export const mergeRecordsConfig: UniversalToolConfig<
     } catch (error: unknown) {
       throw ErrorService.createUniversalError(
         TOOL_NAMES.MERGE_RECORDS,
-        'deals',
+        rawResourceType,
         error
       );
     }
@@ -228,7 +233,7 @@ export const mergeRecordsDefinition = defineOperationTool({
     operation: {
       customObjectSlugs: false,
       action: 'merge',
-      resourceTypes: ['deals'],
+      resourceTypes: [...SUPPORTED_MERGE_RESOURCE_TYPES],
       authRequired: true,
       readOnly: false,
       destructive: true,
@@ -237,13 +242,13 @@ export const mergeRecordsDefinition = defineOperationTool({
     },
     guidance: {
       capability:
-        'Dry-run, then merge two deal records through the native merge endpoint.',
+        'Dry-run, then merge two deals, people, or companies via native merge (ports synced person interactions).',
       boundaries:
-        'merge people or companies, merge more than one pair, or retry an indeterminate native merge.',
+        'merge tasks, lists, notes, custom objects, multiple pairs, or retry an indeterminate merge.',
       constraints:
-        'May require explicit user approval from the host. Execute requires dry_run=false, confirm=true, and the plan_fingerprint from that dry-run; both source ids are unreadable afterwards.',
+        'Execute requires dry_run=false, confirm=true, and plan_fingerprint; old ids become unreadable. Dangerous fills: deals(stage,owner,value,consent), people(email_addresses,company,consent), companies(domains,name).',
       recovery:
-        'On HTTP 202 ambiguity, read the surviving record later instead of reissuing the merge.',
+        'On HTTP 202, read new_record_id later with records_get_details.',
       alternatives: ['records_update', 'records_delete'],
     },
   },

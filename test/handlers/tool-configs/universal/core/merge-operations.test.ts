@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { DealMergePlan } from '@/services/merge/deal-merge-planner.js';
+import type { RecordMergePlan } from '@/services/merge/record-merge-planner.js';
 
-const { executeDealMerge, loadDealMergePlan } = vi.hoisted(() => ({
-  executeDealMerge: vi.fn(),
-  loadDealMergePlan: vi.fn(),
+const { executeRecordMerge, loadRecordMergePlan } = vi.hoisted(() => ({
+  executeRecordMerge: vi.fn(),
+  loadRecordMergePlan: vi.fn(),
 }));
 
-vi.mock('@/services/merge/deal-merge-executor.js', () => ({
-  executeDealMerge,
-  loadDealMergePlan,
+vi.mock('@/services/merge/record-merge-executor.js', () => ({
+  executeRecordMerge,
+  loadRecordMergePlan,
 }));
 
 import {
@@ -29,39 +29,65 @@ const plan = {
   requires_linked_mismatch_override: false,
   flagged_attribute_slugs: [],
   fingerprint: 'fingerprint',
-} as DealMergePlan;
+} as RecordMergePlan;
 
 describe('records_merge tool surface', () => {
   afterEach(() => {
     vi.resetAllMocks();
   });
 
-  it('defaults to dry-run and does not invoke execute', async () => {
-    loadDealMergePlan.mockResolvedValueOnce(plan);
+  it.each(['deals', 'people', 'companies'] as const)(
+    'defaults to dry-run for %s and does not invoke execute',
+    async (resourceType) => {
+      loadRecordMergePlan.mockResolvedValueOnce(plan);
+
+      const result = await mergeRecordsConfig.handler({
+        resource_type: resourceType,
+        record_id: PRIMARY_ID,
+        secondary_record_id: LEFTOVER_ID,
+      });
+
+      expect(result).toMatchObject({ mode: 'dry_run', plan });
+      expect(loadRecordMergePlan).toHaveBeenCalledWith(
+        resourceType,
+        PRIMARY_ID,
+        LEFTOVER_ID
+      );
+      expect(executeRecordMerge).not.toHaveBeenCalled();
+      expect(mergeRecordsConfig.formatResult(result)).toEqual(
+        expect.any(String)
+      );
+    }
+  );
+
+  it('documents synced interaction portability in people dry-run message', async () => {
+    loadRecordMergePlan.mockResolvedValueOnce(plan);
 
     const result = await mergeRecordsConfig.handler({
-      resource_type: 'deals',
+      resource_type: 'people',
       record_id: PRIMARY_ID,
       secondary_record_id: LEFTOVER_ID,
     });
 
-    expect(result).toMatchObject({ mode: 'dry_run', plan });
-    expect(loadDealMergePlan).toHaveBeenCalledWith(PRIMARY_ID, LEFTOVER_ID);
-    expect(executeDealMerge).not.toHaveBeenCalled();
-    expect(mergeRecordsConfig.formatResult(result)).toEqual(expect.any(String));
+    expect(result.mode).toBe('dry_run');
+    if (result.mode === 'dry_run') {
+      expect(result.message).toContain(
+        'synced email and calendar interactions'
+      );
+    }
   });
 
   it('requires confirm true when dry_run is false', async () => {
     await expect(
       mergeRecordsConfig.handler({
-        resource_type: 'deals',
+        resource_type: 'people',
         record_id: PRIMARY_ID,
         secondary_record_id: LEFTOVER_ID,
         dry_run: false,
       })
     ).rejects.toThrow('confirm');
-    expect(loadDealMergePlan).not.toHaveBeenCalled();
-    expect(executeDealMerge).not.toHaveBeenCalled();
+    expect(loadRecordMergePlan).not.toHaveBeenCalled();
+    expect(executeRecordMerge).not.toHaveBeenCalled();
   });
 
   it('rejects self-merge and malformed ids before loading records', async () => {
@@ -75,12 +101,12 @@ describe('records_merge tool surface', () => {
 
     await expect(
       mergeRecordsConfig.handler({
-        resource_type: 'deals',
+        resource_type: 'companies',
         record_id: PRIMARY_ID,
         secondary_record_id: PRIMARY_ID,
       })
     ).rejects.toThrow('itself');
-    expect(loadDealMergePlan).not.toHaveBeenCalled();
+    expect(loadRecordMergePlan).not.toHaveBeenCalled();
   });
 
   it('rejects type-mismatched flat arguments before loading records', async () => {
@@ -93,71 +119,100 @@ describe('records_merge tool surface', () => {
         confirm: true,
       })
     ).rejects.toThrow('dry_run must be a boolean');
-    expect(loadDealMergePlan).not.toHaveBeenCalled();
+    expect(loadRecordMergePlan).not.toHaveBeenCalled();
   });
 
-  it('refuses people and companies without calling the merge service', async () => {
+  it.each(['tasks', 'lists', 'notes', 'records'] as const)(
+    'refuses unsupported resource_type %s without calling the merge service',
+    async (resourceType) => {
+      await expect(
+        mergeRecordsConfig.handler({
+          resource_type: resourceType,
+          record_id: PRIMARY_ID,
+          secondary_record_id: LEFTOVER_ID,
+        })
+      ).rejects.toThrow('not available on this object');
+      expect(loadRecordMergePlan).not.toHaveBeenCalled();
+      expect(executeRecordMerge).not.toHaveBeenCalled();
+    }
+  );
+
+  it('refuses unknown custom object slugs without calling the merge service', async () => {
     await expect(
       mergeRecordsConfig.handler({
-        resource_type: 'companies',
+        resource_type: 'custom_widget',
         record_id: PRIMARY_ID,
         secondary_record_id: LEFTOVER_ID,
       })
-    ).rejects.toThrow('deals only');
-    expect(loadDealMergePlan).not.toHaveBeenCalled();
-    expect(executeDealMerge).not.toHaveBeenCalled();
+    ).rejects.toThrow();
+    expect(loadRecordMergePlan).not.toHaveBeenCalled();
+    expect(executeRecordMerge).not.toHaveBeenCalled();
   });
 
   it('requires plan_fingerprint to execute so freshness cannot be skipped', async () => {
     await expect(
       mergeRecordsConfig.handler({
-        resource_type: 'deals',
+        resource_type: 'companies',
         record_id: PRIMARY_ID,
         secondary_record_id: LEFTOVER_ID,
         dry_run: false,
         confirm: true,
       })
     ).rejects.toThrow('plan_fingerprint');
-    expect(executeDealMerge).not.toHaveBeenCalled();
+    expect(executeRecordMerge).not.toHaveBeenCalled();
   });
 
-  it('passes explicit execute choices through the dual gate', async () => {
-    executeDealMerge.mockResolvedValueOnce({
-      mode: 'complete',
-      status: 200,
-      new_record_id: '33333333-3333-4333-8333-333333333333',
-      original_record_ids: [PRIMARY_ID, LEFTOVER_ID],
-      warning: 'old ids are unreadable',
-      plan,
-    });
+  it.each(['deals', 'people', 'companies'] as const)(
+    'passes explicit execute choices for %s through the dual gate',
+    async (resourceType) => {
+      executeRecordMerge.mockResolvedValueOnce({
+        mode: 'complete',
+        status: 200,
+        new_record_id: '33333333-3333-4333-8333-333333333333',
+        original_record_ids: [PRIMARY_ID, LEFTOVER_ID],
+        warning: 'old ids are unreadable',
+        plan,
+      });
 
-    const result = await mergeRecordsConfig.handler({
-      resource_type: 'deals',
-      record_id: PRIMARY_ID,
-      secondary_record_id: LEFTOVER_ID,
-      dry_run: false,
-      confirm: true,
-      keep_from_leftover: ['website'],
-      skip_leftover_attributes: ['consent_to_contact'],
-      override_linked_mismatch: true,
-      plan_fingerprint: plan.fingerprint,
-    });
+      const result = await mergeRecordsConfig.handler({
+        resource_type: resourceType,
+        record_id: PRIMARY_ID,
+        secondary_record_id: LEFTOVER_ID,
+        dry_run: false,
+        confirm: true,
+        keep_from_leftover: ['website'],
+        skip_leftover_attributes: ['consent_to_contact'],
+        override_linked_mismatch: true,
+        plan_fingerprint: plan.fingerprint,
+      });
 
-    expect(result).toMatchObject({ mode: 'complete', status: 200 });
-    expect(executeDealMerge).toHaveBeenCalledWith({
-      primary_record_id: PRIMARY_ID,
-      leftover_record_id: LEFTOVER_ID,
-      keep_from_leftover: ['website'],
-      skip_leftover_attributes: ['consent_to_contact'],
-      override_linked_mismatch: true,
-      plan_fingerprint: plan.fingerprint,
-    });
-  });
+      expect(result).toMatchObject({ mode: 'complete', status: 200 });
+      expect(executeRecordMerge).toHaveBeenCalledWith({
+        resource_type: resourceType,
+        primary_record_id: PRIMARY_ID,
+        leftover_record_id: LEFTOVER_ID,
+        keep_from_leftover: ['website'],
+        skip_leftover_attributes: ['consent_to_contact'],
+        override_linked_mismatch: true,
+        plan_fingerprint: plan.fingerprint,
+      });
+    }
+  );
 
-  it('marks the definition as statically destructive and avoids forbidden schema combinators', () => {
+  it('marks the definition as statically destructive, advertises deals/people/companies, and avoids forbidden schema combinators', () => {
     expect(mergeRecordsDefinition.annotations).toMatchObject({
       destructiveHint: true,
     });
+    expect(mergeRecordsDefinition.facts.operation.resourceTypes).toEqual([
+      'deals',
+      'people',
+      'companies',
+    ]);
+    expect(mergeRecordsDefinition.facts.operation.customObjectSlugs).toBe(
+      false
+    );
+    expect(mergeRecordsDefinition.description).toContain('email_addresses');
+    expect(mergeRecordsDefinition.description).toContain('domains');
     expect(mergeRecordsDefinition.inputSchema).not.toHaveProperty('oneOf');
     expect(mergeRecordsDefinition.inputSchema).not.toHaveProperty('allOf');
     expect(mergeRecordsDefinition.inputSchema).not.toHaveProperty('anyOf');

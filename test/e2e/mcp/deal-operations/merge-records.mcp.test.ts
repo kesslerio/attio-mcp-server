@@ -133,7 +133,10 @@ function extractFingerprint(result: unknown): string | null {
 describe('records_merge MCP e2e', () => {
   let client: LiveMcpTestClient | null = null;
   let stageUuid: string | null = null;
-  const createdDealIds: string[] = [];
+  const createdRecords: Array<{
+    resource_type: 'deals' | 'people' | 'companies';
+    record_id: string;
+  }> = [];
 
   beforeAll(async () => {
     if (!HAS_API_KEY) return;
@@ -144,11 +147,11 @@ describe('records_merge MCP e2e', () => {
 
   afterAll(async () => {
     if (!client) return;
-    for (const recordId of createdDealIds) {
+    for (const item of createdRecords) {
       try {
         await client.callTool('records_delete', {
-          resource_type: 'deals',
-          record_id: recordId,
+          resource_type: item.resource_type,
+          record_id: item.record_id,
         });
       } catch {
         // Native merge makes the original ids unreadable; cleanup is best effort.
@@ -175,7 +178,54 @@ describe('records_merge MCP e2e', () => {
     expect((result as McpResult).isError).toBeFalsy();
     const recordId = extractUuid(result);
     if (!recordId) throw new Error('records_create did not return a deal id');
-    createdDealIds.push(recordId);
+    createdRecords.push({ resource_type: 'deals', record_id: recordId });
+    return recordId;
+  }
+
+  async function createPerson(label: string): Promise<string> {
+    if (!client) throw new Error('MCP e2e client is not ready');
+    const suffix = `${Date.now()}_${Math.floor(Math.random() * 10000)}`;
+    const result = await client.callTool('records_create', {
+      resource_type: 'people',
+      record_data: {
+        values: {
+          name: [
+            {
+              first_name: 'SafeMerge',
+              last_name: `${label}_${suffix}`,
+              full_name: `SafeMerge ${label}_${suffix}`,
+            },
+          ],
+          email_addresses: [
+            `safemerge_${label.toLowerCase()}_${suffix}@example.com`,
+          ],
+        },
+      },
+    });
+    expect((result as McpResult).isError).toBeFalsy();
+    const recordId = extractUuid(result);
+    if (!recordId) throw new Error('records_create did not return a person id');
+    createdRecords.push({ resource_type: 'people', record_id: recordId });
+    return recordId;
+  }
+
+  async function createCompany(label: string): Promise<string> {
+    if (!client) throw new Error('MCP e2e client is not ready');
+    const suffix = `${Date.now()}_${Math.floor(Math.random() * 10000)}`;
+    const result = await client.callTool('records_create', {
+      resource_type: 'companies',
+      record_data: {
+        values: {
+          name: `SAFE_MERGE_E2E_${label}_${suffix}`,
+          domains: [`safemerge-${label.toLowerCase()}-${suffix}.example.com`],
+        },
+      },
+    });
+    expect((result as McpResult).isError).toBeFalsy();
+    const recordId = extractUuid(result);
+    if (!recordId)
+      throw new Error('records_create did not return a company id');
+    createdRecords.push({ resource_type: 'companies', record_id: recordId });
     return recordId;
   }
 
@@ -243,7 +293,90 @@ describe('records_merge MCP e2e', () => {
       const text = resultText(result);
       expect(text).toMatch(/New record ID:/i);
       const newRecordId = extractUuid(result);
-      if (newRecordId) createdDealIds.push(newRecordId);
+      if (newRecordId) {
+        createdRecords.push({
+          resource_type: 'deals',
+          record_id: newRecordId,
+        });
+      }
+    }
+  );
+
+  keyedTest(
+    'dry-runs and merges two throwaway people through native merge',
+    { timeout: 120000 },
+    async () => {
+      if (!client) throw new Error('MCP e2e client is not ready');
+      const primaryId = await createPerson('PRIMARY');
+      const leftoverId = await createPerson('LEFTOVER');
+      expect(leftoverId).not.toBe(primaryId);
+
+      const preview = await client.callTool('records_merge', {
+        resource_type: 'people',
+        record_id: primaryId,
+        secondary_record_id: leftoverId,
+      });
+      expect((preview as McpResult).isError).toBeFalsy();
+      const planFingerprint = extractFingerprint(preview);
+      expect(planFingerprint).toBeTruthy();
+
+      const result = await client.callTool('records_merge', {
+        resource_type: 'people',
+        record_id: primaryId,
+        secondary_record_id: leftoverId,
+        dry_run: false,
+        confirm: true,
+        plan_fingerprint: planFingerprint,
+      });
+
+      expect((result as McpResult).isError).toBeFalsy();
+      expect(resultText(result)).toMatch(/New record ID:/i);
+      const newRecordId = extractUuid(result);
+      if (newRecordId) {
+        createdRecords.push({
+          resource_type: 'people',
+          record_id: newRecordId,
+        });
+      }
+    }
+  );
+
+  keyedTest(
+    'dry-runs and merges two throwaway companies through native merge',
+    { timeout: 120000 },
+    async () => {
+      if (!client) throw new Error('MCP e2e client is not ready');
+      const primaryId = await createCompany('PRIMARY');
+      const leftoverId = await createCompany('LEFTOVER');
+      expect(leftoverId).not.toBe(primaryId);
+
+      const preview = await client.callTool('records_merge', {
+        resource_type: 'companies',
+        record_id: primaryId,
+        secondary_record_id: leftoverId,
+      });
+      expect((preview as McpResult).isError).toBeFalsy();
+      const planFingerprint = extractFingerprint(preview);
+      expect(planFingerprint).toBeTruthy();
+
+      const result = await client.callTool('records_merge', {
+        resource_type: 'companies',
+        record_id: primaryId,
+        secondary_record_id: leftoverId,
+        dry_run: false,
+        confirm: true,
+        plan_fingerprint: planFingerprint,
+      });
+
+      expect((result as McpResult).isError).toBeFalsy();
+      expect(resultText(result)).toMatch(/New record ID:/i);
+      const newRecordId = extractUuid(result);
+      if (newRecordId) {
+        createdRecords.push({
+          resource_type: 'companies',
+          record_id: newRecordId,
+        });
+      }
     }
   );
 });
