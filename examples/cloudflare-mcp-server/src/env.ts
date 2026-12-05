@@ -17,6 +17,11 @@ export interface Env {
   // binding for OAUTH_KV during migration).
   TOKEN_STORE?: KVNamespace;
 
+  // Shared HTTP cursor keyring JSON secret for cross-replica pagination continuation:
+  // {"activeKeyId":"k1","keys":{"k1":"<64-char hex or base64url 32+ byte secret>"}}
+  // Optional "deployment" overrides WORKER_URL as the cryptographic deployment binding.
+  CURSOR_KEYRING: string;
+
   // Legacy AES-256-GCM encryption key (32-byte hex string). Used strictly for
   // read-only compatibility with pre-consolidation TOKEN_STORE sessions during
   // their explicit compatibility lifetime.

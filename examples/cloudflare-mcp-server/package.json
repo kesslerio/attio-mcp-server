@@ -14,7 +14,7 @@
     "tail": "wrangler tail",
     "kv:create": "wrangler kv:namespace create TOKEN_STORE",
     "kv:create:preview": "wrangler kv:namespace create TOKEN_STORE --preview",
-    "secret:set": "echo 'Run: wrangler secret put ATTIO_CLIENT_ID && wrangler secret put ATTIO_CLIENT_SECRET && wrangler secret put WORKER_URL && wrangler secret put TOKEN_ENCRYPTION_KEY'"
+    "secret:set": "echo 'Run: wrangler secret put ATTIO_CLIENT_ID && wrangler secret put ATTIO_CLIENT_SECRET && wrangler secret put WORKER_URL && wrangler secret put TOKEN_ENCRYPTION_KEY && wrangler secret put CURSOR_KEYRING'"
   },
   "dependencies": {
     "@attio-mcp/core": "file:../../packages/core",

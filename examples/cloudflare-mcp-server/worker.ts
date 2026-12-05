@@ -22,8 +22,10 @@ import {
   createMcpHandler,
   MCP_PROTOCOL_VERSION,
   mcpCorsHeaders,
+  resolveWorkerCursorKeyring,
   validateExactOrigin,
 } from './src/mcp-handler.js';
+import { CursorKeyringConfigError } from '../../dist/handlers/tools/result-cursor.js';
 import {
   ATTIO_OAUTH_SCOPES,
   handleAuthorizeGet,
@@ -70,6 +72,15 @@ function resolveCanonicalBaseUrl(request: Request, env: Env): string {
   return normalizeUrl(requestUrl.origin);
 }
 
+function hasValidCursorKeyring(env: Env): boolean {
+  try {
+    resolveWorkerCursorKeyring(env.CURSOR_KEYRING, env.WORKER_URL);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function handleHealth(
   env: Env,
   canonicalBaseUrl: string,
@@ -85,6 +96,7 @@ function handleHealth(
       has_oauth_kv: Boolean(env.OAUTH_KV || env.TOKEN_STORE),
       has_token_storage: Boolean(env.TOKEN_STORE),
       has_encryption_key: Boolean(env.TOKEN_ENCRYPTION_KEY),
+      has_cursor_keyring: hasValidCursorKeyring(env),
       legacy_session_compat_active: isLegacySessionCompatActive(env),
       legacy_session_compat_until:
         env.LEGACY_SESSION_COMPAT_UNTIL || DEFAULT_LEGACY_SESSION_COMPAT_UNTIL,
@@ -142,9 +154,44 @@ function getOAuthProvider(
           );
         }
 
+        let cursorKeyring;
+        try {
+          cursorKeyring = resolveWorkerCursorKeyring(
+            env.CURSOR_KEYRING,
+            env.WORKER_URL
+          );
+        } catch (error) {
+          if (error instanceof CursorKeyringConfigError) {
+            const originCheck = validateExactOrigin(
+              request,
+              env.ALLOWED_ORIGINS
+            );
+            const origin = originCheck.ok ? originCheck.origin : undefined;
+            return new Response(
+              JSON.stringify({
+                jsonrpc: '2.0',
+                id: null,
+                error: {
+                  code: -32600,
+                  message: `Server misconfigured: ${error.message}`,
+                },
+              }),
+              {
+                status: 503,
+                headers: {
+                  'Content-Type': 'application/json',
+                  ...mcpCorsHeaders(origin),
+                },
+              }
+            );
+          }
+          throw error;
+        }
+
         const mcpHandler = createMcpHandler({
           attioToken,
           allowedOrigins: env.ALLOWED_ORIGINS,
+          cursorKeyring,
         });
         return mcpHandler.handleHttpRequest(request);
       },

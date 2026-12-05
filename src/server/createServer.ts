@@ -10,6 +10,12 @@ import { registerResourceHandlers } from '@/handlers/resources.js';
 import { registerToolHandlers } from '@/handlers/tools/index.js';
 import { registerPromptHandlers } from '@/prompts/handlers.js';
 import { setGlobalContext } from '@/api/lazy-client.js';
+import {
+  ensureCompiledCursorKeyring,
+  type CompiledCursorKeyring,
+  type CursorKeyMode,
+  type CursorKeyringInput,
+} from '@/handlers/tools/result-cursor.js';
 
 /**
  * Context interface for passing configuration to the server
@@ -17,6 +23,14 @@ import { setGlobalContext } from '@/api/lazy-client.js';
 export interface ServerContext {
   getApiKey?: () => string | undefined;
   getWorkspaceId?: () => string | undefined;
+  /**
+   * Cursor key policy:
+   * - `'ephemeral'` (default for stdio): process-local keys; restart invalidates cursors.
+   * - `'shared'` (HTTP replicas): requires a valid `cursorKeyring` and fails explicitly if missing/invalid.
+   */
+  cursorKeyMode?: CursorKeyMode;
+  /** Deployment-owned shared cursor keyring for HTTP replicas. */
+  cursorKeyring?: CompiledCursorKeyring | CursorKeyringInput;
   [key: string]: unknown;
 }
 
@@ -78,11 +92,24 @@ export function createServer(context?: ServerContext) {
   // For backward compatibility: if no context provided (STDIO mode),
   // create one that reads from environment variables
   // Issue #928: Support both ATTIO_API_KEY and ATTIO_ACCESS_TOKEN (OAuth alternative)
-  const ctx: ServerContext = context || {
-    getApiKey: () =>
-      process.env.ATTIO_API_KEY || process.env.ATTIO_ACCESS_TOKEN,
-    getWorkspaceId: () => process.env.ATTIO_WORKSPACE_ID,
-  };
+  const baseCtx: ServerContext = context
+    ? { ...context }
+    : {
+        getApiKey: () =>
+          process.env.ATTIO_API_KEY || process.env.ATTIO_ACCESS_TOKEN,
+        getWorkspaceId: () => process.env.ATTIO_WORKSPACE_ID,
+      };
+
+  // Issue #1321 (U12): Enforce explicit shared cursor keyring configuration for
+  // HTTP serving; stdio retains ephemeral process-local keys by default.
+  const ctx: ServerContext =
+    baseCtx.cursorKeyMode === 'shared' || baseCtx.cursorKeyring !== undefined
+      ? {
+          ...baseCtx,
+          cursorKeyMode: 'shared',
+          cursorKeyring: ensureCompiledCursorKeyring(baseCtx.cursorKeyring),
+        }
+      : baseCtx;
 
   // Debug logging for Issue #891: Track context setup
   if (process.env.MCP_LOG_LEVEL === 'DEBUG') {
@@ -95,6 +122,8 @@ export function createServer(context?: ServerContext) {
       contextKeys: context ? Object.keys(context) : [],
       hasGetApiKey: typeof typedContext.getApiKey === 'function',
       hasGetWorkspaceId: typeof typedContext.getWorkspaceId === 'function',
+      cursorKeyMode: ctx.cursorKeyMode ?? 'ephemeral',
+      hasCursorKeyring: Boolean(ctx.cursorKeyring),
       mode: context ? 'smithery' : 'stdio',
       timestamp: new Date().toISOString(),
     });
