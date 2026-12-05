@@ -41,14 +41,6 @@ npm install -g attio-mcp-server
 curl -fsSL https://raw.githubusercontent.com/kesslerio/attio-mcp-server/main/install.sh | bash
 ```
 
-**Option C: Smithery Auto-Install**
-
-```bash
-npx -y @smithery/cli install @kesslerio/attio-mcp-server --client claude
-```
-
-_With Smithery, skip to Step 5 - it handles Claude configuration automatically!_
-
 ---
 
 ### 🔧 Step 4: Configure Claude Desktop (90 seconds)
