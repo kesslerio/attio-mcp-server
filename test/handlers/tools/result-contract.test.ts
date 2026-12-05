@@ -476,7 +476,10 @@ describe('execution error contracts', () => {
             'companies',
             'name',
             'equals',
-            'Company'
+            'Company',
+            20,
+            0,
+            { maxRetries: 0 }
           ),
       ]) {
         const error = await operation().catch((failure: unknown) => failure);
