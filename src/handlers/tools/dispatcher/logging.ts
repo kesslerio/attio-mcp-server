@@ -57,7 +57,8 @@ export function createToolLogger(toolName: string, toolType?: string) {
 export function logToolRequest(
   toolType: string,
   toolName: string,
-  request: CallToolRequest
+  request: CallToolRequest,
+  includeArgumentValues = true
 ): PerformanceTimer {
   const logger = createToolLogger(toolName, toolType);
 
@@ -72,26 +73,28 @@ export function logToolRequest(
       : 0,
     hasArguments: !!request.params.arguments,
     // Log full request structure in debug mode
-    ...(debugMode && {
-      rawRequest: {
-        // Type assertion needed: MCP request objects may have additional method/jsonrpc/id properties not in base type
-        method: (request as RawCallToolRequest).method,
-        params: request.params,
-        jsonrpc: (request as RawCallToolRequest).jsonrpc,
-        id: (request as RawCallToolRequest).id,
-      },
-      paramsKeys: Object.keys(request.params || {}),
-      argumentsStructure: request.params.arguments
-        ? Object.keys(request.params.arguments)
-        : 'missing',
-    }),
-    ...(process.env.NODE_ENV === 'development' && {
-      arguments: request.params.arguments,
-    }),
+    ...(includeArgumentValues &&
+      debugMode && {
+        rawRequest: {
+          // Type assertion needed: MCP request objects may have additional method/jsonrpc/id properties not in base type
+          method: (request as RawCallToolRequest).method,
+          params: request.params,
+          jsonrpc: (request as RawCallToolRequest).jsonrpc,
+          id: (request as RawCallToolRequest).id,
+        },
+        paramsKeys: Object.keys(request.params || {}),
+        argumentsStructure: request.params.arguments
+          ? Object.keys(request.params.arguments)
+          : 'missing',
+      }),
+    ...(includeArgumentValues &&
+      process.env.NODE_ENV === 'development' && {
+        arguments: request.params.arguments,
+      }),
   };
 
   // Log warning if arguments are missing (helps diagnose protocol issues)
-  if (!request.params.arguments && debugMode) {
+  if (!request.params.arguments && includeArgumentValues && debugMode) {
     warn(
       `tool:${toolName}`,
       `Tool called without arguments wrapper - params keys: ${Object.keys(

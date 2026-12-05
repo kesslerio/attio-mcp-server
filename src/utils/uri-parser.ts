@@ -1,5 +1,39 @@
 import { ResourceType } from '@/types/attio.js';
 
+/** Static MCP resource URI publishing the mode-filtered capability and schema catalog. */
+export const STATIC_CAPABILITIES_RESOURCE_URI =
+  'attio://catalog/capabilities' as const;
+
+export type StaticCatalogResourceUri = typeof STATIC_CAPABILITIES_RESOURCE_URI;
+
+export type ParsedResourceTarget =
+  | { kind: 'static'; uri: StaticCatalogResourceUri }
+  | { kind: 'crm'; resourceType: ResourceType; id: string };
+
+/**
+ * Returns true when the URI addresses a static, CRM-independent catalog resource.
+ */
+export function isStaticCatalogUri(
+  uri: string
+): uri is StaticCatalogResourceUri {
+  return uri === STATIC_CAPABILITIES_RESOURCE_URI;
+}
+
+/**
+ * Parse an Attio resource URI into either a static catalog target or a CRM record/list target.
+ *
+ * @param uri - The URI to parse
+ * @returns Parsed resource target
+ * @throws Error if URI format or resource type is invalid
+ */
+export function parseResourceTarget(uri: string): ParsedResourceTarget {
+  if (isStaticCatalogUri(uri)) {
+    return { kind: 'static', uri };
+  }
+  const [resourceType, id] = parseResourceUri(uri);
+  return { kind: 'crm', resourceType, id };
+}
+
 /**
  * Parse an Attio resource URI into resource type and ID
  *

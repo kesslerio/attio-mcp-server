@@ -13,7 +13,10 @@ function fakeApi() {
     records,
     get: vi.fn(async (path: string): Promise<{ data: unknown }> => {
       if (!records.has(path)) throw { response: { status: 404 } };
-      return { data: { data: records.get(path) } };
+      return {
+        data:
+          path === '/self' ? records.get(path) : { data: records.get(path) },
+      };
     }),
     delete: vi.fn(async (path: string) => {
       records.delete(path);
@@ -78,24 +81,49 @@ describe('IntegrationFixtures ownership contract', () => {
     }
   );
 
-  it.each(['creator', 'actor type', 'name', 'id'])(
-    'refuses list deletion on changed %s',
+  it.each(['creator', 'actor type', 'name', 'id', 'parent', 'access', 'none'])(
+    'validates reusable lists even when their slug matches (%s)',
     async (mismatch) => {
       const api = fakeApi();
       const fixtures = new IntegrationFixtures(api);
-      const list = await fixtures.create('list', async (name) => ({
+      const apiSlug = `it_${token.replaceAll('-', '')}_reuse`;
+      const name = `IT-${token}-reuse`;
+      const list = {
         ...ListMockFactory.create({ name }),
         id: { list_id: listId },
         name,
+        api_slug: apiSlug,
+        parent_object: ['companies'],
+        workspace_access: 'full-access',
         created_by_actor: { type: 'api-token', id: token },
-      }));
+      };
       if (mismatch === 'creator') list.created_by_actor.id = recordId;
       if (mismatch === 'actor type')
         list.created_by_actor.type = 'workspace-member';
       if (mismatch === 'name') list.name += '-changed';
-      if (mismatch === 'id') list.id.list_id = recordId;
-      api.records.set(`/lists/${listId}`, list);
-      await expect(fixtures.cleanup()).rejects.toThrow(/ownership/);
+      if (mismatch === 'id') list.id.list_id = 'not-a-list-id';
+      if (mismatch === 'parent') list.parent_object = ['people'];
+      if (mismatch === 'access') list.workspace_access = 'read-only';
+      api.records.set('/self', {
+        active: true,
+        token_level: 'workspace',
+        client_id: token,
+        aud: token,
+      });
+      api.records.set(`/lists/${apiSlug}`, list);
+
+      const resolved = fixtures.reusableList('reuse', {
+        parent_object: 'companies',
+        workspace_access: 'full-access',
+      });
+      if (mismatch === 'none') {
+        await expect(resolved).resolves.toEqual(list);
+      } else {
+        await expect(resolved).rejects.toThrow(
+          /ownership|identity|configuration/
+        );
+      }
+      await fixtures.cleanup();
       expect(api.delete).not.toHaveBeenCalled();
     }
   );
@@ -135,15 +163,11 @@ describe('IntegrationFixtures ownership contract', () => {
     );
     record.values.name[0].value = 'changed';
     api.records.set(path, record);
-    await fixtures.create('list', async (name) => {
-      const list = {
-        ...ListMockFactory.create({ name }),
-        id: { list_id: listId },
-        name,
-        created_by_actor: { type: 'api-token', id: token },
-      };
-      api.records.set(`/lists/${listId}`, list);
-      return list;
+    const secondPath = `/objects/companies/records/${listId}`;
+    await fixtures.create('company', async (name) => {
+      const second = company(name, listId);
+      api.records.set(secondPath, second);
+      return second;
     });
     await expect(
       fixtures.create('company', async () => {
@@ -151,7 +175,7 @@ describe('IntegrationFixtures ownership contract', () => {
       })
     ).rejects.toThrow('setup failed');
     await expect(fixtures.cleanup()).rejects.toThrow(/ownership/);
-    expect(api.delete.mock.calls).toEqual([[`/lists/${listId}`]]);
+    expect(api.delete.mock.calls).toEqual([[secondPath]]);
   });
 
   it('treats an already absent tracked fixture as cleaned', async () => {
@@ -180,7 +204,7 @@ describe('IntegrationFixtures ownership contract', () => {
     expect(api.records.size).toBe(0);
   });
 
-  it.each(['company', 'list'] as const)(
+  it.each(['company', 'person'] as const)(
     'waits for pending %s creation and denies later writes during cleanup',
     async (kind) => {
       const api = fakeApi();
@@ -195,12 +219,16 @@ describe('IntegrationFixtures ownership contract', () => {
           kind === 'company'
             ? company(name)
             : {
-                ...ListMockFactory.create({ name }),
-                id: { list_id: listId },
-                name,
-                created_by_actor: { type: 'api-token', id: token },
+                ...company(name),
+                values: {
+                  ...company(name).values,
+                  name: [{ full_name: name }],
+                },
               };
-        api.records.set(kind === 'company' ? path : `/lists/${listId}`, record);
+        api.records.set(
+          kind === 'company' ? path : `/objects/people/records/${recordId}`,
+          record
+        );
         return record;
       });
       const cleanup = fixtures.cleanup();

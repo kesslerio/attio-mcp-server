@@ -7,6 +7,8 @@ import {
   ProtocolErrorCode,
 } from '@modelcontextprotocol/server';
 
+import { ConversationReadError } from '@/api/operations/conversations.js';
+
 // Import utilities
 import {
   initializeToolContext,
@@ -115,13 +117,16 @@ export async function executeToolRequest(request: CallToolRequest) {
     toolType = toolInfo.toolType; // Assign to outer scope variable
 
     // Start tool execution logging with performance tracking
-    timer = logToolRequest(toolType, toolName, request);
+    timer = logToolRequest(
+      toolType,
+      toolName,
+      request,
+      resourceType !== 'CONVERSATIONS'
+    );
 
     let result;
 
-    // Handle universal tools before resource-scoped operation adapters.
-    if (resourceType === 'UNIVERSAL') {
-      // For universal tools, use the tool's own handler directly
+    if (resourceType === 'UNIVERSAL' || resourceType === 'CONVERSATIONS') {
       // Shallow-clone to avoid mutating the caller's object (e.g. shared params in Promise.all)
       const rawArgs = (request.params.arguments ?? {}) as Record<
         string,
@@ -130,7 +135,7 @@ export async function executeToolRequest(request: CallToolRequest) {
       const args = { ...rawArgs };
 
       // Canonicalize and freeze resource_type to prevent mutation
-      if ('resource_type' in args) {
+      if (resourceType === 'UNIVERSAL' && 'resource_type' in args) {
         args.resource_type = canonicalizeResourceType(args.resource_type);
         Object.defineProperty(args, 'resource_type', {
           value: args.resource_type,
@@ -138,7 +143,6 @@ export async function executeToolRequest(request: CallToolRequest) {
         });
       }
 
-      // Universal tools have their own parameter validation and handling
       const rawResult = await (toolConfig as ToolConfig).handler(
         args as Record<string, unknown>
       );
@@ -355,6 +359,8 @@ export async function executeToolRequest(request: CallToolRequest) {
     const { correlationId, requestId, userId } = getLogContext();
     return createSecureToolErrorResult(error, {
       module: 'handlers.tools.dispatcher',
+      suggestion:
+        error instanceof ConversationReadError ? error.message : undefined,
       uncertainMutation: !readOnly,
       operation: `execute:${toolName}`,
       resourceType: toolType,

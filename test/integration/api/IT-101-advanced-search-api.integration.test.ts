@@ -71,9 +71,9 @@ describe.skipIf(!runIntegrationTests)(
         const filters = {
           filters: [
             {
-              attribute: { slug: 'website' },
+              attribute: { slug: 'description' },
               condition: FilterConditionType.CONTAINS,
-              value: '.com',
+              value: 'technology',
             },
           ],
         };

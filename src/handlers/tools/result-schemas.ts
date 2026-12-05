@@ -35,7 +35,7 @@ export const paginationMetadataSchema = z.strictObject({
   truncated: z.boolean(),
 });
 
-function resultContract(success: z.ZodType) {
+export function resultContract(success: z.ZodType) {
   const successJson = z.toJSONSchema(success, {
     target: 'draft-7',
     override: ({ zodSchema, jsonSchema }) => {
@@ -298,7 +298,7 @@ export const batchResultContract = resultContract(
  * supported families or null, and `pagination` discloses whether continuation
  * is supported at all plus whether this response omitted bounded results.
  */
-function collection(data: z.ZodType) {
+export function collection(data: z.ZodType) {
   return z.strictObject({
     data: z.array(data),
     count: z.number().int().nonnegative(),
@@ -307,7 +307,7 @@ function collection(data: z.ZodType) {
   });
 }
 
-function singular(data: z.ZodType) {
+export function singular(data: z.ZodType) {
   return z.strictObject({ data });
 }
 

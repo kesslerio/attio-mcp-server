@@ -1,421 +1,296 @@
 /**
  * MCP Protocol Handler for Cloudflare Workers
  *
- * Implements the MCP protocol over HTTP using Streamable HTTP transport
- * Compatible with Claude.ai and ChatGPT MCP connectors
+ * Routes authenticated HTTP requests through the maintained
+ * `@modelcontextprotocol/server` web-standard `createMcpHandler` entry and the
+ * shared `createServer` factory, preserving per-request credential isolation
+ * and exact Origin validation at the outer request boundary.
  */
 
-import type { CallToolRequest } from '@modelcontextprotocol/sdk/types.js';
-import { getToolsListPayload } from '../../../dist/utils/mcp-discovery.js';
-import { executeToolRequest } from '../../../dist/handlers/tools/dispatcher.js';
-import { runWithClientContext } from '../../../dist/api/client-context.js';
+import {
+  createMcpHandler as createSdkMcpHandler,
+  LATEST_PROTOCOL_VERSION,
+  type McpHttpHandler,
+} from '@modelcontextprotocol/server';
+import { createServer } from '../../../dist/server/createServer.js';
+import {
+  getClientContext,
+  runWithClientContext,
+} from '../../../dist/api/client-context.js';
+import {
+  ensureCompiledCursorKeyring,
+  parseCursorKeyringEnv,
+  type CompiledCursorKeyring,
+  type CursorKeyringInput,
+} from '../../../dist/handlers/tools/result-cursor.js';
+
+export const MCP_PROTOCOL_VERSION = LATEST_PROTOCOL_VERSION;
 
 /**
- * MCP JSON-RPC request structure
+ * Default exact browser origins allowed when `ALLOWED_ORIGINS` is not set.
+ * Originless non-browser clients (CLI, curl, server-to-server) are allowed
+ * separately because they omit the `Origin` header.
  */
-interface McpRequest {
-  jsonrpc: '2.0';
-  id?: string | number; // Optional for notifications
-  method: string;
-  params?: Record<string, unknown>;
+export const DEFAULT_ALLOWED_ORIGINS: readonly string[] = [
+  'https://claude.ai',
+  'https://www.claude.ai',
+  'https://chatgpt.com',
+  'https://chat.openai.com',
+];
+
+const MCP_ALLOW_METHODS = 'GET, POST, HEAD, DELETE, OPTIONS';
+const MCP_ALLOW_HEADERS =
+  'Content-Type, Authorization, Accept, MCP-Protocol-Version, Mcp-Method, Mcp-Name, Mcp-Session-Id';
+const MCP_EXPOSE_HEADERS = 'MCP-Protocol-Version, Mcp-Session-Id';
+
+function normalizeExactOrigin(candidate: string): string | null {
+  const trimmed = candidate.trim();
+  if (!trimmed || trimmed === '*' || trimmed === 'null') {
+    return null;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return null;
+    }
+    // Require exact origin syntax: no trailing slash, path, query, fragment, or userinfo.
+    if (parsed.origin !== trimmed) {
+      return null;
+    }
+    return parsed.origin;
+  } catch {
+    return null;
+  }
 }
 
 /**
- * Check if a message is a notification (no id field)
+ * Resolve the configured exact Origin allowlist.
+ * When `allowedOriginsEnv` is set and non-blank, only valid exact origins
+ * listed there are allowed (fail-closed on invalid entries).
  */
-function isNotification(request: McpRequest): boolean {
-  return request.id === undefined || request.id === null;
+export function parseAllowedOrigins(
+  allowedOriginsEnv?: string
+): ReadonlySet<string> {
+  if (allowedOriginsEnv !== undefined && allowedOriginsEnv.trim().length > 0) {
+    const configured = new Set<string>();
+    for (const rawEntry of allowedOriginsEnv.split(',')) {
+      const normalized = normalizeExactOrigin(rawEntry);
+      if (normalized) {
+        configured.add(normalized);
+      }
+    }
+    return configured;
+  }
+  return new Set(DEFAULT_ALLOWED_ORIGINS);
 }
 
-/**
- * MCP JSON-RPC response structure
- */
-interface McpResponse {
-  jsonrpc: '2.0';
-  id: string | number | null; // Can be null for parse errors before id is known
-  result?: unknown;
-  error?: {
-    code: number;
-    message: string;
-    data?: unknown;
-  };
-}
+export type OriginValidationResult =
+  | { ok: true; origin?: string }
+  | { ok: false; response: Response };
 
 /**
- * Server info for MCP initialize
+ * Validate the `Origin` header at the outer request boundary (including
+ * `OPTIONS` preflight). Missing `Origin` passes for documented originless
+ * clients; any present `Origin` must exactly match the configured allowlist or
+ * fail with HTTP 403 before dispatch.
  */
-const SERVER_INFO = {
-  name: 'attio-mcp-server',
-  version: '1.0.0',
-};
+export function validateExactOrigin(
+  request: Request,
+  allowedOriginsEnv?: string
+): OriginValidationResult {
+  if (!request.headers.has('Origin')) {
+    return { ok: true };
+  }
 
-/**
- * Generate a secure session ID
- */
-function generateSessionId(): string {
-  const array = new Uint8Array(16);
-  crypto.getRandomValues(array);
-  return Array.from(array, (byte) => byte.toString(16).padStart(2, '0')).join(
-    ''
-  );
-}
+  const rawOrigin = request.headers.get('Origin') ?? '';
+  const normalized = normalizeExactOrigin(rawOrigin);
+  const allowed = parseAllowedOrigins(allowedOriginsEnv);
 
-/**
- * Server capabilities
- */
-const CAPABILITIES = {
-  tools: {},
-  resources: {},
-  prompts: { listChanged: true },
-};
-
-/**
- * MCP error codes
- */
-const ErrorCodes = {
-  ParseError: -32700,
-  InvalidRequest: -32600,
-  MethodNotFound: -32601,
-  InvalidParams: -32602,
-  InternalError: -32603,
-};
-
-/**
- * Create an MCP protocol handler
- */
-export function createMcpHandler(config: { attioToken: string }) {
-  const { attioToken } = config;
-
-  // Session ID for this handler instance
-  let sessionId: string | null = null;
-
-  /**
-   * Handle MCP initialize request
-   * Returns the result and a new session ID
-   */
-  function handleInitialize(_params: Record<string, unknown>): {
-    result: unknown;
-    newSessionId: string;
-  } {
-    sessionId = generateSessionId();
+  if (!normalized || !allowed.has(normalized)) {
     return {
-      result: {
-        protocolVersion: '2024-11-05',
-        capabilities: CAPABILITIES,
-        serverInfo: SERVER_INFO,
-      },
-      newSessionId: sessionId,
-    };
-  }
-
-  /**
-   * Handle MCP tools/list request
-   * Includes annotations for ChatGPT to distinguish read vs write tools
-   */
-  function handleToolsList(): unknown {
-    const { tools } = getToolsListPayload();
-    return { tools };
-  }
-
-  /**
-   * Handle MCP tools/call request
-   * Includes input validation to prevent injection attacks
-   */
-  async function handleToolsCall(
-    params: Record<string, unknown>
-  ): Promise<unknown> {
-    const { name, arguments: args } = params as {
-      name: string;
-      arguments?: Record<string, unknown>;
-    };
-
-    // Validate tool name is present
-    if (!name) {
-      throw { code: ErrorCodes.InvalidParams, message: 'Missing tool name' };
-    }
-
-    // Validate tool name format (alphanumeric, hyphens, underscores only)
-    if (typeof name !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(name)) {
-      throw {
-        code: ErrorCodes.InvalidParams,
-        message: 'Invalid tool name format',
-      };
-    }
-
-    // Validate tool name length
-    if (name.length > 100) {
-      throw {
-        code: ErrorCodes.InvalidParams,
-        message: 'Tool name too long',
-      };
-    }
-
-    const request: CallToolRequest = {
-      method: 'tools/call',
-      params: {
-        name,
-        arguments: args || {},
-      },
-    };
-
-    // The verified session credential lives only in this call's request-local
-    // context, so concurrent calls neither wait on nor see each other's
-    // credential, and the process environment is never written.
-    // The shared dispatcher owns sanitization and result validation. Preserve
-    // its complete result, including structuredContent and protocol metadata.
-    return runWithClientContext({ ATTIO_API_KEY: attioToken }, () =>
-      executeToolRequest(request)
-    );
-  }
-
-  /**
-   * Handle MCP resources/list request
-   */
-  function handleResourcesList(): unknown {
-    // No resources exposed yet
-    return { resources: [] };
-  }
-
-  /**
-   * Handle MCP prompts/list request
-   */
-  function handlePromptsList(): unknown {
-    // No prompts exposed yet
-    return { prompts: [] };
-  }
-
-  /**
-   * Process an MCP request
-   * Returns null for notifications (which need 202 response)
-   * Returns { response, newSessionId? } for requests
-   */
-  async function processRequest(
-    request: McpRequest
-  ): Promise<{ response: McpResponse | null; newSessionId?: string }> {
-    const { jsonrpc, id, method, params } = request;
-
-    if (jsonrpc !== '2.0') {
-      return {
-        response: {
-          jsonrpc: '2.0',
-          id: id ?? null,
-          error: {
-            code: ErrorCodes.InvalidRequest,
-            message: 'Invalid JSON-RPC version',
-          },
-        },
-      };
-    }
-
-    // Handle notifications (no id) - return null to indicate 202 response needed
-    if (isNotification(request)) {
-      // Just acknowledge notifications without a response
-      // 'initialized', 'notifications/cancelled', etc.
-      return { response: null };
-    }
-
-    try {
-      let result: unknown;
-      let newSessionId: string | undefined;
-
-      switch (method) {
-        case 'initialize': {
-          const initResult = handleInitialize(params || {});
-          result = initResult.result;
-          newSessionId = initResult.newSessionId;
-          break;
-        }
-        case 'tools/list':
-          result = handleToolsList();
-          break;
-        case 'tools/call':
-          result = await handleToolsCall(params || {});
-          break;
-        case 'resources/list':
-          result = handleResourcesList();
-          break;
-        case 'prompts/list':
-          result = handlePromptsList();
-          break;
-        case 'ping':
-          result = {};
-          break;
-        default:
-          return {
-            response: {
-              jsonrpc: '2.0',
-              id: id!,
-              error: {
-                code: ErrorCodes.MethodNotFound,
-                message: `Unknown method: ${method}`,
-              },
-            },
-          };
-      }
-
-      return { response: { jsonrpc: '2.0', id: id!, result }, newSessionId };
-    } catch (error) {
-      return {
-        response: {
-          jsonrpc: '2.0',
-          id: id!,
-          error: {
-            code:
-              error && typeof error === 'object' && 'code' in error
-                ? (error as { code: number }).code
-                : ErrorCodes.InternalError,
-            message: error instanceof Error ? error.message : 'Internal error',
-          },
-        },
-      };
-    }
-  }
-
-  /**
-   * Handle an HTTP request to the MCP endpoint
-   */
-  async function handleHttpRequest(request: Request): Promise<Response> {
-    // Use origin-aware CORS instead of wildcard for better security
-    const origin = request.headers.get('Origin') || '*';
-    const corsHeaders = {
-      'Access-Control-Allow-Origin': origin,
-      'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
-      'Access-Control-Allow-Headers':
-        'Content-Type, Authorization, MCP-Protocol-Version, MCP-Session-Id',
-      'Access-Control-Expose-Headers': 'MCP-Session-Id',
-      'Access-Control-Max-Age': '86400',
-      Vary: 'Origin', // Important for caching with dynamic origin
-    };
-
-    // Handle CORS preflight
-    if (request.method === 'OPTIONS') {
-      return new Response(null, {
-        status: 204,
-        headers: corsHeaders,
-      });
-    }
-
-    // Handle GET for SSE stream (optional server-initiated messages)
-    if (request.method === 'GET') {
-      // For now, return 405 as we don't support server-initiated SSE streams
-      return new Response(null, {
-        status: 405,
-        headers: {
-          ...corsHeaders,
-          Allow: 'POST, OPTIONS',
-        },
-      });
-    }
-
-    // Handle DELETE for session termination
-    if (request.method === 'DELETE') {
-      // Accept session termination requests
-      sessionId = null;
-      return new Response(null, {
-        status: 202,
-        headers: corsHeaders,
-      });
-    }
-
-    // Only accept POST for MCP messages
-    if (request.method !== 'POST') {
-      return new Response(JSON.stringify({ error: 'Method not allowed' }), {
-        status: 405,
-        headers: {
-          'Content-Type': 'application/json',
-          ...corsHeaders,
-        },
-      });
-    }
-
-    try {
-      const body = await request.json();
-
-      // Handle batch requests
-      if (Array.isArray(body)) {
-        const results = await Promise.all(
-          body.map((req) => processRequest(req as McpRequest))
-        );
-        // Filter out null responses (notifications)
-        const responses = results
-          .map((r) => r.response)
-          .filter((r): r is McpResponse => r !== null);
-
-        // If all were notifications, return 202
-        if (responses.length === 0) {
-          return new Response(null, {
-            status: 202,
-            headers: corsHeaders,
-          });
-        }
-
-        return new Response(JSON.stringify(responses), {
-          status: 200,
-          headers: {
-            'Content-Type': 'application/json',
-            'MCP-Protocol-Version': '2024-11-05',
-            ...corsHeaders,
-          },
-        });
-      }
-
-      // Handle single request
-      const { response, newSessionId } = await processRequest(
-        body as McpRequest
-      );
-
-      // Notification - return 202 Accepted with no body
-      if (response === null) {
-        return new Response(null, {
-          status: 202,
-          headers: corsHeaders,
-        });
-      }
-
-      // Build response headers
-      const responseHeaders: Record<string, string> = {
-        'Content-Type': 'application/json',
-        'MCP-Protocol-Version': '2024-11-05',
-        ...corsHeaders,
-      };
-
-      // Include session ID header for initialize response
-      if (newSessionId) {
-        responseHeaders['MCP-Session-Id'] = newSessionId;
-      }
-
-      return new Response(JSON.stringify(response), {
-        status: 200,
-        headers: responseHeaders,
-      });
-    } catch (error) {
-      // Log parse errors with context for debugging
-      console.error(
-        'MCP request parse error:',
-        error instanceof Error ? error.message : error
-      );
-      return new Response(
+      ok: false,
+      response: new Response(
         JSON.stringify({
           jsonrpc: '2.0',
           id: null,
           error: {
-            code: ErrorCodes.ParseError,
-            message: 'Parse error: invalid JSON-RPC request body',
+            code: -32000,
+            message: 'Origin not allowed',
           },
         }),
         {
-          status: 400,
+          status: 403,
           headers: {
             'Content-Type': 'application/json',
-            ...corsHeaders,
+            Vary: 'Origin',
           },
         }
-      );
+      ),
+    };
+  }
+
+  return { ok: true, origin: normalized };
+}
+
+/**
+ * Build CORS response headers for MCP responses.
+ * Never emits wildcard `Access-Control-Allow-Origin` when `Origin` is absent.
+ */
+export function mcpCorsHeaders(
+  validatedOrigin?: string
+): Record<string, string> {
+  if (!validatedOrigin) {
+    return {
+      Vary: 'Origin',
+    };
+  }
+  return {
+    'Access-Control-Allow-Origin': validatedOrigin,
+    'Access-Control-Allow-Methods': MCP_ALLOW_METHODS,
+    'Access-Control-Allow-Headers': MCP_ALLOW_HEADERS,
+    'Access-Control-Expose-Headers': MCP_EXPOSE_HEADERS,
+    'Access-Control-Max-Age': '86400',
+    Vary: 'Origin',
+  };
+}
+
+function appendVaryOrigin(headers: Headers): void {
+  const existing = headers.get('Vary');
+  if (!existing) {
+    headers.set('Vary', 'Origin');
+    return;
+  }
+  const values = existing.split(',').map((value) => value.trim().toLowerCase());
+  if (!values.includes('origin')) {
+    headers.set('Vary', `${existing}, Origin`);
+  }
+}
+
+function withMcpResponseHeaders(
+  response: Response,
+  validatedOrigin?: string
+): Response {
+  const headers = new Headers(response.headers);
+  appendVaryOrigin(headers);
+  if (validatedOrigin) {
+    headers.set('Access-Control-Allow-Origin', validatedOrigin);
+    headers.set('Access-Control-Expose-Headers', MCP_EXPOSE_HEADERS);
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+let sharedSdkHandler: McpHttpHandler | undefined;
+let cachedKeyringSource:
+  | {
+      rawJson: string;
+      deployment: string | undefined;
+      compiled: CompiledCursorKeyring;
     }
+  | undefined;
+
+/**
+ * Parse and cache the deployment-owned shared cursor keyring for this Worker.
+ * Throws CursorKeyringConfigError when CURSOR_KEYRING is missing or invalid;
+ * never falls back to ephemeral replica-local keys.
+ */
+export function resolveWorkerCursorKeyring(
+  rawJson: string | undefined,
+  defaultDeployment: string | undefined
+): CompiledCursorKeyring {
+  if (
+    cachedKeyringSource &&
+    rawJson !== undefined &&
+    cachedKeyringSource.rawJson === rawJson &&
+    cachedKeyringSource.deployment === defaultDeployment
+  ) {
+    return cachedKeyringSource.compiled;
+  }
+  const compiled = parseCursorKeyringEnv(rawJson, defaultDeployment);
+  if (rawJson !== undefined) {
+    cachedKeyringSource = {
+      rawJson,
+      deployment: defaultDeployment,
+      compiled,
+    };
+  }
+  return compiled;
+}
+
+function getSharedSdkHandler(): McpHttpHandler {
+  if (!sharedSdkHandler) {
+    sharedSdkHandler = createSdkMcpHandler(
+      ({ authInfo }) => {
+        const requestCtx = getClientContext();
+        return createServer({
+          getApiKey: () => authInfo?.token,
+          cursorKeyMode: 'shared',
+          cursorKeyring: requestCtx?.cursorKeyring as
+            | CompiledCursorKeyring
+            | undefined,
+        });
+      },
+      {
+        legacy: 'stateless',
+      }
+    );
+  }
+  return sharedSdkHandler;
+}
+
+export interface WorkerMcpHandlerConfig {
+  attioToken: string;
+  allowedOrigins?: string;
+  cursorKeyring: CompiledCursorKeyring | CursorKeyringInput;
+}
+
+/**
+ * Create a request-scoped Cloudflare Worker MCP handler backed by the shared
+ * `@modelcontextprotocol/server` HTTP handler and `createServer` factory.
+ */
+export function createMcpHandler(config: WorkerMcpHandlerConfig) {
+  const { attioToken, allowedOrigins } = config;
+  const compiledKeyring = ensureCompiledCursorKeyring(config.cursorKeyring);
+
+  async function handleHttpRequest(request: Request): Promise<Response> {
+    const originCheck = validateExactOrigin(request, allowedOrigins);
+    if (!originCheck.ok) {
+      return originCheck.response;
+    }
+
+    if (request.method === 'OPTIONS') {
+      return new Response(null, {
+        status: 204,
+        headers: mcpCorsHeaders(originCheck.origin),
+      });
+    }
+
+    // Bind the verified session credential and deployment cursor keyring to
+    // this request's AsyncLocalStorage context so concurrent tenant calls
+    // remain isolated and replicas share continuation keys.
+    const response = await runWithClientContext(
+      {
+        getApiKey: () => attioToken,
+        cursorKeyMode: 'shared',
+        cursorKeyring: compiledKeyring,
+      },
+      () =>
+        getSharedSdkHandler().fetch(request, {
+          authInfo: {
+            token: attioToken,
+            clientId: 'cloudflare-worker',
+            scopes: [],
+          },
+        })
+    );
+
+    return withMcpResponseHeaders(response, originCheck.origin);
   }
 
   return {
-    processRequest,
     handleHttpRequest,
   };
 }

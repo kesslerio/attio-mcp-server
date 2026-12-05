@@ -80,13 +80,11 @@ describe('UniversalSearchService Query API Integration - Issue #523', () => {
         '/objects/companies/records/query',
         expect.objectContaining({
           filter: {
-            path: ['people', 'id'],
-            constraints: [
-              {
-                operator: 'equals',
-                value: 'person_123',
-              },
+            path: [
+              ['companies', 'team'],
+              ['people', 'record_id'],
             ],
+            constraints: { value: 'person_123' },
           },
           limit: 10,
           offset: 0,

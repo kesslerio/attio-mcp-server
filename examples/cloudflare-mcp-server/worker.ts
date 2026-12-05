@@ -1,47 +1,373 @@
 /**
  * Cloudflare Worker Remote MCP Server for Attio
  *
- * A full MCP server that works with Claude.ai and ChatGPT,
- * providing OAuth authentication and tool execution.
+ * Generic OAuth 2.1 endpoints (RFC 8414 discovery, RFC 9728 protected resource
+ * metadata, RFC 7591 dynamic client registration, token exchange/refresh/
+ * revocation, and bearer token validation) are owned by Cloudflare's maintained
+ * `@cloudflare/workers-oauth-provider`.
  *
- * Endpoints:
- * - GET  /.well-known/oauth-authorization-server - OAuth discovery
- * - GET  /.well-known/oauth-protected-resource - Protected resource metadata (ChatGPT)
- * - HEAD / - Protocol version check (Claude.ai)
- * - GET  /oauth/authorize - Redirect to Attio OAuth
- * - GET  /oauth/callback - Handle Attio callback
- * - POST /oauth/token - Token exchange/refresh
- * - POST /oauth/register - Dynamic client registration (disabled for security)
- * - POST /mcp - MCP JSON-RPC endpoint
- * - GET  /health, /ping - Health check
+ * Application adapters handle:
+ * - Outer-boundary exact `Origin` validation (403 before preflight/dispatch)
+ * - Attio upstream sign-in and per-client consent (`/oauth/authorize`, `/oauth/callback`)
+ * - Read-only legacy KV session compatibility during the explicit sunset window
+ * - Shared `@modelcontextprotocol/server` HTTP MCP handler (`/mcp`, `/`)
  *
  * @see https://docs.attio.com/rest-api/tutorials/connect-an-app-through-oauth
  * @see https://modelcontextprotocol.io/docs/develop/connect-remote-servers
  */
 
+import { OAuthProvider } from '@cloudflare/workers-oauth-provider';
 import type { Env } from './src/env.js';
-import { createTokenStorage } from './src/token-storage.js';
-import { createMcpHandler } from './src/mcp-handler.js';
-import { corsHeaders } from './src/oauth-utils.js';
 import {
-  handleDiscovery,
-  handleProtectedResource,
-  handleAuthorize,
-  handleCallback,
-  handleToken,
-  handleRegister,
-} from './src/oauth-handlers.js';
+  createMcpHandler,
+  MCP_PROTOCOL_VERSION,
+  mcpCorsHeaders,
+  resolveWorkerCursorKeyring,
+  validateExactOrigin,
+} from './src/mcp-handler.js';
+import { CursorKeyringConfigError } from '../../dist/handlers/tools/result-cursor.js';
+import {
+  ATTIO_OAUTH_SCOPES,
+  handleAuthorizeGet,
+  handleAuthorizePost,
+  handleUpstreamCallback,
+  isAllowedRedirectUri,
+  normalizeUrl,
+  refreshAttioToken,
+  type AttioAuthProps,
+} from './src/attio-oauth-adapter.js';
+import {
+  DEFAULT_LEGACY_SESSION_COMPAT_UNTIL,
+  isLegacySessionCompatActive,
+  resolveLegacySessionToken,
+} from './src/legacy-session-compat.js';
+
+type ProviderEnv = Env & { OAUTH_KV: KVNamespace };
+type AuthenticatedContext = ExecutionContext & { props?: AttioAuthProps };
+
+const ACCESS_TOKEN_TTL_SECONDS = 3600;
+const REFRESH_TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60; // 30 days
+
+const providerCache = new Map<string, OAuthProvider<ProviderEnv>>();
+
+function isLoopbackHost(hostname: string): boolean {
+  return (
+    hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]'
+  );
+}
+
+/**
+ * Resolve the canonical Worker origin for RFC 8414 / RFC 9728 / RFC 8707.
+ * Production requests always anchor on `env.WORKER_URL`; loopback hosts
+ * (`wrangler dev`, local Miniflare sockets) use the request's loopback origin.
+ */
+function resolveCanonicalBaseUrl(request: Request, env: Env): string {
+  const requestUrl = new URL(request.url);
+  if (isLoopbackHost(requestUrl.hostname)) {
+    return normalizeUrl(requestUrl.origin);
+  }
+  if (env.WORKER_URL && env.WORKER_URL.trim().length > 0) {
+    return normalizeUrl(env.WORKER_URL.trim());
+  }
+  return normalizeUrl(requestUrl.origin);
+}
+
+function hasValidCursorKeyring(env: Env): boolean {
+  try {
+    resolveWorkerCursorKeyring(env.CURSOR_KEYRING, env.WORKER_URL);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function handleHealth(
+  env: Env,
+  canonicalBaseUrl: string,
+  origin?: string
+): Response {
+  return new Response(
+    JSON.stringify({
+      status: 'healthy',
+      timestamp: new Date().toISOString(),
+      worker_url: canonicalBaseUrl,
+      has_client_id: Boolean(env.ATTIO_CLIENT_ID),
+      has_client_secret: Boolean(env.ATTIO_CLIENT_SECRET),
+      has_oauth_kv: Boolean(env.OAUTH_KV || env.TOKEN_STORE),
+      has_token_storage: Boolean(env.TOKEN_STORE),
+      has_encryption_key: Boolean(env.TOKEN_ENCRYPTION_KEY),
+      has_cursor_keyring: hasValidCursorKeyring(env),
+      legacy_session_compat_active: isLegacySessionCompatActive(env),
+      legacy_session_compat_until:
+        env.LEGACY_SESSION_COMPAT_UNTIL || DEFAULT_LEGACY_SESSION_COMPAT_UNTIL,
+      endpoints: {
+        oauth_discovery: '/.well-known/oauth-authorization-server',
+        protected_resource: '/.well-known/oauth-protected-resource',
+        authorize: '/oauth/authorize',
+        callback: '/oauth/callback',
+        token: '/oauth/token',
+        register: '/oauth/register',
+        mcp: '/mcp',
+      },
+    }),
+    {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json',
+        ...mcpCorsHeaders(origin),
+      },
+    }
+  );
+}
+
+function getOAuthProvider(
+  canonicalBaseUrl: string,
+  allowedRedirectUris?: string
+): OAuthProvider<ProviderEnv> {
+  const cacheKey = `${canonicalBaseUrl}\0${allowedRedirectUris ?? ''}`;
+  const cached = providerCache.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
+  const provider = new OAuthProvider<ProviderEnv>({
+    apiRoute: ['/mcp', '/'],
+    apiHandler: {
+      async fetch(request: Request, env: ProviderEnv, ctx: ExecutionContext) {
+        const props = (ctx as AuthenticatedContext).props;
+        const attioToken = props?.attioAccessToken;
+        if (!attioToken) {
+          return new Response(
+            JSON.stringify({
+              jsonrpc: '2.0',
+              id: null,
+              error: { code: -32600, message: 'Unauthorized' },
+            }),
+            {
+              status: 401,
+              headers: {
+                'Content-Type': 'application/json',
+                'WWW-Authenticate':
+                  'Bearer realm="OAuth", error="invalid_token"',
+              },
+            }
+          );
+        }
+
+        let cursorKeyring;
+        try {
+          cursorKeyring = resolveWorkerCursorKeyring(
+            env.CURSOR_KEYRING,
+            env.WORKER_URL
+          );
+        } catch (error) {
+          if (error instanceof CursorKeyringConfigError) {
+            const originCheck = validateExactOrigin(
+              request,
+              env.ALLOWED_ORIGINS
+            );
+            const origin = originCheck.ok ? originCheck.origin : undefined;
+            return new Response(
+              JSON.stringify({
+                jsonrpc: '2.0',
+                id: null,
+                error: {
+                  code: -32600,
+                  message: `Server misconfigured: ${error.message}`,
+                },
+              }),
+              {
+                status: 503,
+                headers: {
+                  'Content-Type': 'application/json',
+                  ...mcpCorsHeaders(origin),
+                },
+              }
+            );
+          }
+          throw error;
+        }
+
+        const mcpHandler = createMcpHandler({
+          attioToken,
+          allowedOrigins: env.ALLOWED_ORIGINS,
+          cursorKeyring,
+        });
+        return mcpHandler.handleHttpRequest(request);
+      },
+    },
+    defaultHandler: {
+      async fetch(request: Request, env: ProviderEnv) {
+        const url = new URL(request.url);
+        const originCheck = validateExactOrigin(request, env.ALLOWED_ORIGINS);
+        const origin = originCheck.ok ? originCheck.origin : undefined;
+
+        if (url.pathname === '/health' || url.pathname === '/ping') {
+          return handleHealth(env, canonicalBaseUrl, origin);
+        }
+
+        const oauth = env.OAUTH_PROVIDER;
+        if (url.pathname === '/oauth/authorize') {
+          if (!oauth) {
+            return new Response(
+              JSON.stringify({ error: 'OAuth provider unavailable' }),
+              {
+                status: 503,
+                headers: {
+                  'Content-Type': 'application/json',
+                  ...mcpCorsHeaders(origin),
+                },
+              }
+            );
+          }
+          if (request.method === 'GET') {
+            return handleAuthorizeGet(request, env, oauth, canonicalBaseUrl);
+          }
+          if (request.method === 'POST') {
+            return handleAuthorizePost(request, env, oauth, canonicalBaseUrl);
+          }
+          return new Response('Method not allowed', {
+            status: 405,
+            headers: { Allow: 'GET, POST', ...mcpCorsHeaders(origin) },
+          });
+        }
+
+        if (url.pathname === '/oauth/callback') {
+          if (!oauth) {
+            return new Response(
+              JSON.stringify({ error: 'OAuth provider unavailable' }),
+              {
+                status: 503,
+                headers: {
+                  'Content-Type': 'application/json',
+                  ...mcpCorsHeaders(origin),
+                },
+              }
+            );
+          }
+          if (request.method !== 'GET') {
+            return new Response('Method not allowed', {
+              status: 405,
+              headers: { Allow: 'GET', ...mcpCorsHeaders(origin) },
+            });
+          }
+          return handleUpstreamCallback(request, env, oauth, canonicalBaseUrl);
+        }
+
+        return new Response(JSON.stringify({ error: 'Not found' }), {
+          status: 404,
+          headers: {
+            'Content-Type': 'application/json',
+            ...mcpCorsHeaders(origin),
+          },
+        });
+      },
+    },
+    authorizeEndpoint: '/oauth/authorize',
+    tokenEndpoint: '/oauth/token',
+    clientRegistrationEndpoint: '/oauth/register',
+    scopesSupported: [...ATTIO_OAUTH_SCOPES],
+    resourceMetadata: {
+      resource: canonicalBaseUrl,
+      authorization_servers: [canonicalBaseUrl],
+      bearer_methods_supported: ['header'],
+      resource_name: 'Attio MCP Server',
+    },
+    accessTokenTTL: ACCESS_TOKEN_TTL_SECONDS,
+    refreshTokenTTL: REFRESH_TOKEN_TTL_SECONDS,
+    clientRegistrationCallback: async ({ clientMetadata }) => {
+      const redirectUris = Array.isArray(clientMetadata.redirect_uris)
+        ? clientMetadata.redirect_uris
+        : [];
+      for (const uri of redirectUris) {
+        if (
+          typeof uri !== 'string' ||
+          !isAllowedRedirectUri(uri, allowedRedirectUris, canonicalBaseUrl)
+        ) {
+          return {
+            code: 'invalid_redirect_uri',
+            description:
+              'redirect_uri is not in the allowlist. Only known MCP clients (Claude.ai, ChatGPT), localhost, and explicitly configured URIs are allowed.',
+            status: 400,
+          };
+        }
+      }
+      return undefined;
+    },
+    tokenExchangeCallback: async ({ grantType, props, env }) => {
+      if (grantType !== 'refresh_token') {
+        return undefined;
+      }
+      const attioProps = props as AttioAuthProps | undefined;
+      if (!attioProps?.attioRefreshToken) {
+        return undefined;
+      }
+      const refreshed = await refreshAttioToken(
+        attioProps.attioRefreshToken,
+        env
+      );
+      const nextProps: AttioAuthProps = {
+        attioAccessToken: refreshed.accessToken,
+        attioRefreshToken:
+          refreshed.refreshToken || attioProps.attioRefreshToken,
+        attioTokenType:
+          refreshed.tokenType || attioProps.attioTokenType || 'Bearer',
+      };
+      return {
+        newProps: nextProps,
+        accessTokenProps: nextProps,
+      };
+    },
+    resolveExternalToken: async ({ token, env }) => {
+      const legacy = await resolveLegacySessionToken(token, env);
+      if (!legacy) {
+        return null;
+      }
+      const props: AttioAuthProps = {
+        attioAccessToken: legacy.attioAccessToken,
+        legacySession: true,
+      };
+      return {
+        props,
+        audience: canonicalBaseUrl,
+      };
+    },
+    onError: ({ status, code, internal }) => {
+      // Structured redacted diagnostic only: never log tokens, codes, or secrets.
+      console.warn(
+        '[OAuth Provider] Error response:',
+        JSON.stringify({
+          status,
+          code,
+          category: internal?.category,
+          reason: internal?.reason,
+        })
+      );
+    },
+  });
+
+  providerCache.set(cacheKey, provider);
+  return provider;
+}
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(
+    request: Request,
+    env: Env,
+    ctx: ExecutionContext
+  ): Promise<Response> {
     const url = new URL(request.url);
-    const origin = request.headers.get('Origin') || undefined;
+    const originCheck = validateExactOrigin(request, env.ALLOWED_ORIGINS);
+    if (!originCheck.ok) {
+      return originCheck.response;
+    }
+    const origin = originCheck.origin;
 
-    // Handle CORS preflight
+    // Handle CORS preflight (only after exact Origin validation passes)
     if (request.method === 'OPTIONS') {
       return new Response(null, {
         status: 204,
-        headers: corsHeaders(origin),
+        headers: mcpCorsHeaders(origin),
       });
     }
 
@@ -50,203 +376,78 @@ export default {
       return new Response(null, {
         status: 200,
         headers: {
-          'MCP-Protocol-Version': '2024-11-05',
-          ...corsHeaders(origin),
+          'MCP-Protocol-Version': MCP_PROTOCOL_VERSION,
+          ...mcpCorsHeaders(origin),
         },
       });
     }
 
+    const canonicalBaseUrl = resolveCanonicalBaseUrl(request, env);
+
+    // Health endpoints stay available even when KV is not yet bound
+    if (url.pathname === '/health' || url.pathname === '/ping') {
+      return handleHealth(env, canonicalBaseUrl, origin);
+    }
+
+    const oauthKv = env.OAUTH_KV ?? env.TOKEN_STORE;
+    if (!oauthKv) {
+      return new Response(
+        JSON.stringify({
+          jsonrpc: '2.0',
+          id: null,
+          error: {
+            code: -32600,
+            message: 'Server misconfigured: OAuth KV storage unavailable',
+          },
+        }),
+        {
+          status: 503,
+          headers: {
+            'Content-Type': 'application/json',
+            ...mcpCorsHeaders(origin),
+          },
+        }
+      );
+    }
+
+    const providerEnv: ProviderEnv = {
+      ...env,
+      OAUTH_KV: oauthKv,
+    };
+
     try {
-      // Route handling
-      switch (url.pathname) {
-        case '/.well-known/oauth-authorization-server':
-          return handleDiscovery(env, origin);
-
-        case '/.well-known/oauth-protected-resource':
-          return handleProtectedResource(env, origin);
-
-        case '/oauth/authorize':
-          return handleAuthorize(request, env);
-
-        case '/oauth/callback':
-          return handleCallback(request, env);
-
-        case '/oauth/token':
-          return handleToken(request, env, origin);
-
-        case '/oauth/register':
-          return handleRegister(request, env, origin);
-
-        case '/mcp':
-        case '/':
-          // Claude Desktop hits root path for MCP, so we serve MCP at both / and /mcp
-          return handleMcp(request, env);
-
-        case '/health':
-        case '/ping':
-          return handleHealth(env, origin);
-
-        default:
-          return new Response(JSON.stringify({ error: 'Not found' }), {
-            status: 404,
-            headers: {
-              'Content-Type': 'application/json',
-              ...corsHeaders(origin),
-            },
-          });
+      const provider = getOAuthProvider(
+        canonicalBaseUrl,
+        env.ALLOWED_REDIRECT_URIS
+      );
+      const response = await provider.fetch(request, providerEnv, ctx);
+      if (!response.headers.has('Vary')) {
+        const headers = new Headers(response.headers);
+        headers.set('Vary', 'Origin');
+        return new Response(response.body, {
+          status: response.status,
+          statusText: response.statusText,
+          headers,
+        });
       }
+      return response;
     } catch (error) {
-      console.error('Worker error:', error);
+      console.error(
+        'Worker error:',
+        error instanceof Error ? error.message : 'Unknown error'
+      );
       return new Response(
         JSON.stringify({
           error: 'Internal server error',
-          message: error instanceof Error ? error.message : 'Unknown error',
         }),
         {
           status: 500,
           headers: {
             'Content-Type': 'application/json',
-            ...corsHeaders(origin),
+            ...mcpCorsHeaders(origin),
           },
         }
       );
     }
   },
 };
-
-// Handler: MCP endpoint
-// Build a JSON-RPC error Response (used by /mcp) with the standard headers + CORS.
-function jsonRpcError(
-  message: string,
-  status: number,
-  origin?: string,
-  wwwAuthenticate = false
-): Response {
-  return new Response(
-    JSON.stringify({
-      jsonrpc: '2.0',
-      id: null,
-      error: { code: -32600, message },
-    }),
-    {
-      status,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(wwwAuthenticate && { 'WWW-Authenticate': 'Bearer' }),
-        ...corsHeaders(origin),
-      },
-    }
-  );
-}
-
-async function handleMcp(request: Request, env: Env): Promise<Response> {
-  const origin = request.headers.get('Origin') || undefined;
-
-  // Extract authorization token
-  const authHeader = request.headers.get('Authorization');
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return jsonRpcError(
-      'Missing or invalid Authorization header',
-      401,
-      origin,
-      true
-    );
-  }
-
-  const token = authHeader.substring(7); // Remove "Bearer "
-
-  // SECURITY: Only accept session tokens (issued after token exchange).
-  // Auth codes (auth: prefix) are NOT valid here - must go through /oauth/token first.
-  // When token storage is configured, an unresolved token is rejected below rather
-  // than forwarded to Attio, so a valid worker-issued session is required for /mcp.
-  let attioToken = token;
-
-  if (env.TOKEN_STORE && env.TOKEN_ENCRYPTION_KEY) {
-    const tokenStorage = createTokenStorage({
-      kv: env.TOKEN_STORE,
-      encryptionKey: env.TOKEN_ENCRYPTION_KEY,
-    });
-
-    // Try session token first (new secure method)
-    let storedToken = await tokenStorage.getToken(`session:${token}`);
-
-    // Backward compatibility: try legacy token format (deprecated)
-    if (!storedToken) {
-      storedToken = await tokenStorage.getToken(`token:${token}`);
-      if (storedToken) {
-        console.warn(
-          '[MCP] DEPRECATED: Legacy token format used. Will be removed in future version.'
-        );
-      }
-    }
-
-    // Also check for direct token (for users with raw Attio tokens)
-    if (!storedToken) {
-      storedToken = await tokenStorage.getToken(token);
-      if (storedToken) {
-        console.warn(
-          '[MCP] DEPRECATED: Unprefixed token format used. Will be removed in future version.'
-        );
-      }
-    }
-
-    if (!storedToken) {
-      // No valid session in KV (expired, revoked, or never issued). Do NOT fall
-      // through to forwarding the caller's raw bearer to Attio -- that bypasses the
-      // per-caller auth gate and yields a confusing downstream 401. Require re-auth.
-      return jsonRpcError(
-        'Invalid or expired session token - re-authenticate via the OAuth flow',
-        401,
-        origin,
-        true
-      );
-    }
-
-    attioToken = storedToken.accessToken;
-  } else {
-    // Token storage is required to authenticate the caller's session. Without it
-    // we cannot validate the bearer, so refuse rather than forward the raw token
-    // to Attio (which would make a misconfigured worker an open proxy).
-    return jsonRpcError(
-      'Server misconfigured: token storage unavailable',
-      503,
-      origin
-    );
-  }
-
-  // Create MCP handler with the token
-  const mcpHandler = createMcpHandler({
-    attioToken,
-  });
-
-  return mcpHandler.handleHttpRequest(request);
-}
-
-// Handler: Health check
-function handleHealth(env: Env, origin?: string): Response {
-  return new Response(
-    JSON.stringify({
-      status: 'healthy',
-      timestamp: new Date().toISOString(),
-      worker_url: env.WORKER_URL,
-      has_client_id: Boolean(env.ATTIO_CLIENT_ID),
-      has_client_secret: Boolean(env.ATTIO_CLIENT_SECRET),
-      has_token_storage: Boolean(env.TOKEN_STORE),
-      has_encryption_key: Boolean(env.TOKEN_ENCRYPTION_KEY),
-      endpoints: {
-        oauth_discovery: '/.well-known/oauth-authorization-server',
-        protected_resource: '/.well-known/oauth-protected-resource',
-        authorize: '/oauth/authorize',
-        token: '/oauth/token',
-        mcp: '/mcp',
-      },
-    }),
-    {
-      status: 200,
-      headers: {
-        'Content-Type': 'application/json',
-        ...corsHeaders(origin),
-      },
-    }
-  );
-}

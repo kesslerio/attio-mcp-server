@@ -10,6 +10,12 @@ import { registerResourceHandlers } from '@/handlers/resources.js';
 import { registerToolHandlers } from '@/handlers/tools/index.js';
 import { registerPromptHandlers } from '@/prompts/handlers.js';
 import { setGlobalContext } from '@/api/lazy-client.js';
+import {
+  ensureCompiledCursorKeyring,
+  type CompiledCursorKeyring,
+  type CursorKeyMode,
+  type CursorKeyringInput,
+} from '@/handlers/tools/result-cursor.js';
 
 /**
  * Context interface for passing configuration to the server
@@ -17,6 +23,14 @@ import { setGlobalContext } from '@/api/lazy-client.js';
 export interface ServerContext {
   getApiKey?: () => string | undefined;
   getWorkspaceId?: () => string | undefined;
+  /**
+   * Cursor key policy:
+   * - `'ephemeral'` (default for stdio): process-local keys; restart invalidates cursors.
+   * - `'shared'` (HTTP replicas): requires a valid `cursorKeyring` and fails explicitly if missing/invalid.
+   */
+  cursorKeyMode?: CursorKeyMode;
+  /** Deployment-owned shared cursor keyring for HTTP replicas. */
+  cursorKeyring?: CompiledCursorKeyring | CursorKeyringInput;
   [key: string]: unknown;
 }
 
@@ -38,6 +52,32 @@ export const configSchema = z.object({
   debug: z.boolean().default(false).describe('Enable verbose logging'),
 });
 
+const SERVER_INFO = {
+  name: 'attio-mcp-server',
+  version: '2.0.1',
+} as const;
+
+/**
+ * Per-operation cache hints for protocol revision 2026-07-28.
+ * Static discovery surfaces (including static `resources/list` and
+ * `resources/templates/list`) are publicly cacheable; `resources/read`
+ * defaults to private with a zero TTL so CRM record/list reads never become
+ * shared-cache public data (the static catalog URI opts into public caching
+ * explicitly on normal modern requests). Legacy 2025-era responses never emit
+ * cache fields.
+ */
+export const SERVER_CACHE_HINTS = {
+  'server/discover': { ttlMs: 60_000, cacheScope: 'public' as const },
+  'tools/list': { ttlMs: 60_000, cacheScope: 'public' as const },
+  'prompts/list': { ttlMs: 60_000, cacheScope: 'public' as const },
+  'resources/templates/list': {
+    ttlMs: 60_000,
+    cacheScope: 'public' as const,
+  },
+  'resources/list': { ttlMs: 60_000, cacheScope: 'public' as const },
+  'resources/read': { ttlMs: 0, cacheScope: 'private' as const },
+} as const;
+
 /**
  * Creates an MCP server instance
  *
@@ -52,11 +92,24 @@ export function createServer(context?: ServerContext) {
   // For backward compatibility: if no context provided (STDIO mode),
   // create one that reads from environment variables
   // Issue #928: Support both ATTIO_API_KEY and ATTIO_ACCESS_TOKEN (OAuth alternative)
-  const ctx: ServerContext = context || {
-    getApiKey: () =>
-      process.env.ATTIO_API_KEY || process.env.ATTIO_ACCESS_TOKEN,
-    getWorkspaceId: () => process.env.ATTIO_WORKSPACE_ID,
-  };
+  const baseCtx: ServerContext = context
+    ? { ...context }
+    : {
+        getApiKey: () =>
+          process.env.ATTIO_API_KEY || process.env.ATTIO_ACCESS_TOKEN,
+        getWorkspaceId: () => process.env.ATTIO_WORKSPACE_ID,
+      };
+
+  // Issue #1321 (U12): Enforce explicit shared cursor keyring configuration for
+  // HTTP serving; stdio retains ephemeral process-local keys by default.
+  const ctx: ServerContext =
+    baseCtx.cursorKeyMode === 'shared' || baseCtx.cursorKeyring !== undefined
+      ? {
+          ...baseCtx,
+          cursorKeyMode: 'shared',
+          cursorKeyring: ensureCompiledCursorKeyring(baseCtx.cursorKeyring),
+        }
+      : baseCtx;
 
   // Debug logging for Issue #891: Track context setup
   if (process.env.MCP_LOG_LEVEL === 'DEBUG') {
@@ -69,6 +122,8 @@ export function createServer(context?: ServerContext) {
       contextKeys: context ? Object.keys(context) : [],
       hasGetApiKey: typeof typedContext.getApiKey === 'function',
       hasGetWorkspaceId: typeof typedContext.getWorkspaceId === 'function',
+      cursorKeyMode: ctx.cursorKeyMode ?? 'ephemeral',
+      hasCursorKeyring: Boolean(ctx.cursorKeyring),
       mode: context ? 'smithery' : 'stdio',
       timestamp: new Date().toISOString(),
     });
@@ -78,23 +133,18 @@ export function createServer(context?: ServerContext) {
   setGlobalContext(ctx);
   logger.info('Global context set');
 
-  // Create MCP server with proper capabilities declaration
-  // Note: No API key validation here - it's checked when tools are invoked
-  const mcpServer = new Server(
-    {
-      name: 'attio-mcp-server',
-      version: '1.1.1',
+  // Create MCP server with truthful capabilities declaration.
+  // Only implemented capabilities are advertised (no listChanged, resource
+  // subscriptions, logging/setLevel, or sampling/elicitation).
+  // Note: No API key validation here - it's checked when tools are invoked.
+  const mcpServer = new Server(SERVER_INFO, {
+    capabilities: {
+      resources: {},
+      tools: {},
+      prompts: {},
     },
-    {
-      capabilities: {
-        resources: {},
-        tools: {},
-        prompts: {
-          listChanged: true,
-        },
-      },
-    }
-  );
+    cacheHints: SERVER_CACHE_HINTS,
+  });
 
   // Register all handlers with the context
   // The handlers will use the context to get API key when needed
@@ -112,7 +162,7 @@ export function createServer(context?: ServerContext) {
   if (process.env.MCP_LOG_LEVEL === 'DEBUG') {
     logger.debug('Server initialization complete', {
       duration: `${duration}ms`,
-      serverVersion: '1.1.2',
+      serverVersion: SERVER_INFO.version,
       capabilities: ['resources', 'tools', 'prompts'],
       hasContext: Boolean(context),
       timestamp: new Date().toISOString(),

@@ -95,8 +95,22 @@ To verify your MCP server doesn't contaminate stdout:
 
 ```bash
 # Capture stdout separately and verify it's pure JSON
-node src/index.js > stdout.log 2> stderr.log
+node dist/cli.js > stdout.log 2> stderr.log
 cat stdout.log | jq . # Should parse cleanly as JSON
 ```
+
+## Protocol Support (2026-07-28 & Legacy Compatibility)
+
+Native stdio serving (`dist/cli.js`) uses `@modelcontextprotocol/server/stdio`'s `serveStdio` entry with the shared `createServer` factory and `legacy: 'serve'` compatibility:
+
+- **Modern 2026-07-28 wire contract**:
+  - `server/discover` returns `supportedVersions: ["2026-07-28"]` and truthful `capabilities` (`resources`, `tools`, `prompts` — only implemented capabilities are advertised; no `prompts.listChanged`, `resources.subscribe`, `logging`, or `ping`). Server identity is emitted in `_meta["io.modelcontextprotocol/serverInfo"]`.
+  - Clients may send normal requests (`tools/list`, `tools/call`, etc.) directly without prior `server/discover`.
+  - Every modern request must carry `params._meta["io.modelcontextprotocol/protocolVersion"]` and `params._meta["io.modelcontextprotocol/clientCapabilities"]`. Unsupported versions fail with `-32022` (including `requested` and `supported` versions); missing or malformed metadata fails with `-32602` and never downgrades into legacy handling.
+  - Ordinary completed results include `resultType: "complete"`. Reserved protocol fields (`_meta` trace metadata, `inputResponses`, `requestState`) are preserved outside business/CRM tool arguments, including through legacy loose-argument normalization. Noninteractive tools never fabricate `input_required` or auto-retry uncertain mutations.
+  - Cacheable completed results (`server/discover`, `tools/list`, `prompts/list`, `resources/templates/list`, `resources/list`, `resources/read`) include `ttlMs` and `cacheScope`. Static discovery surfaces (`server/discover`, `tools/list`, `prompts/list`, `resources/list`, `resources/templates/list`) and static catalog reads (`resources/read` for `attio://catalog/capabilities`) use `cacheScope: "public"` with a 60s TTL; credential-sensitive CRM resource reads (`attio://companies/{id}`, `attio://people/{id}`, `attio://lists/{id}`) remain `cacheScope: "private"` with `ttlMs: 0`; requests carrying `inputResponses` or `requestState` are always emitted non-cacheable (`ttlMs: 0`, `cacheScope: "private"`).
+  - Missing resources on `resources/read` map to `-32602` without leaking upstream details.
+- **Legacy 2025-era compatibility**:
+  - Clients opening with `initialize` (including after a `server/discover` probe) remain fully supported through the same server factory, see the same deterministic tool catalog and typed `structuredContent` results, and do not receive 2026-only wire fields (`resultType`, `ttlMs`, `cacheScope`).
 
 Always follow these guidelines to ensure reliable communication between your MCP server and clients.
