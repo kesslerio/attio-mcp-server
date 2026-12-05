@@ -712,7 +712,7 @@ describe('Consolidated list_entries_filter Tool', () => {
       });
     });
 
-    it('should return the shared envelope and JSON companion', async () => {
+    it('should return the shared envelope and human-readable summary companion', async () => {
       const request: CallToolRequest = {
         method: 'tools/call',
         params: {
@@ -737,7 +737,9 @@ describe('Consolidated list_entries_filter Tool', () => {
       expect(JSON.parse(result.content[0].text as string)).toEqual(
         result.structuredContent
       );
-      expect(result.content[1].text).toBe(JSON.stringify(mockListEntries));
+      expect(result.content[1].text).toContain('Matched 1 list entry');
+      expect(result.content[1].text).toContain('status equals "active"');
+      expect(result.content[1].text).toContain('entry-1');
     });
   });
 
