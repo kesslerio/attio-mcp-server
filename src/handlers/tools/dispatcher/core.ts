@@ -8,6 +8,7 @@ import {
 } from '@modelcontextprotocol/server';
 
 import { ConversationReadError } from '@/api/operations/conversations.js';
+import { ThreadReadError } from '@/api/operations/threads.js';
 
 // Import utilities
 import {
@@ -121,12 +122,16 @@ export async function executeToolRequest(request: CallToolRequest) {
       toolType,
       toolName,
       request,
-      resourceType !== 'CONVERSATIONS'
+      resourceType !== 'CONVERSATIONS' && resourceType !== 'THREADS'
     );
 
     let result;
 
-    if (resourceType === 'UNIVERSAL' || resourceType === 'CONVERSATIONS') {
+    if (
+      resourceType === 'UNIVERSAL' ||
+      resourceType === 'CONVERSATIONS' ||
+      resourceType === 'THREADS'
+    ) {
       // Shallow-clone to avoid mutating the caller's object (e.g. shared params in Promise.all)
       const rawArgs = (request.params.arguments ?? {}) as Record<
         string,
@@ -361,7 +366,10 @@ export async function executeToolRequest(request: CallToolRequest) {
     return createSecureToolErrorResult(error, {
       module: 'handlers.tools.dispatcher',
       suggestion:
-        error instanceof ConversationReadError ? error.message : undefined,
+        error instanceof ConversationReadError ||
+        error instanceof ThreadReadError
+          ? error.message
+          : undefined,
       uncertainMutation: !readOnly,
       operation: `execute:${toolName}`,
       resourceType: toolType,

@@ -344,6 +344,25 @@ The transcript payload defaults to 8 KiB per page and supports `max_bytes` from 
 
 For live MCP tests, provide a designated nonproduction recording with a completed transcript using `ATTIO_TEST_API_KEY`, `ATTIO_TEST_MEETING_ID`, and `ATTIO_TEST_CALL_RECORDING_ID`. After building, run `bun run test:mcp test/e2e/mcp/core-operations/conversations.mcp.test.ts`.
 
+## Threads and comments
+
+These read-only, idempotent tools are available in the full MCP tool catalog for record and list-entry discussion context.
+
+| Tool           | What it reads                                                                   | Required input                                                                                 |
+| -------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `threads_list` | Threads on a record or list entry with normalized comments and parent references | Optional `record_id` + `object` or `entry_id` + `list`, `limit` (1–50), `offset`, or `cursor` |
+| `threads_get`  | One thread and a paginated page of its comments, oldest first                   | `thread_id`, optional `limit` (1–250), `cursor`, and `created_after`                           |
+| `comments_get` | One comment by ID with normalized author, timestamps, status, and parent refs   | `comment_id`                                                                                   |
+
+Supply `record_id` and `object` together, or `entry_id` and `list` together, when filtering `threads_list`. Each thread returned by `threads_list` includes at most 80 comments; when `has_more_comments` is `true`, call `threads_get` and follow `next_cursor` to page through all replies. Repeat the original filters and `limit` with `next_cursor` to continue; a `null` cursor ends paging. Comment text returned from Attio is CRM user data and should be treated as untrusted content.
+
+### Attio credential requirements (threads and comments)
+
+- Required scope: `comment:read`.
+- For threads/comments on records: `object_configuration:read` and `record_permission:read`.
+- For threads/comments on list entries: `list_configuration:read` and `list_entry:read`.
+- Supported token levels: `workspace` and `user`.
+
 ## 🎯 Resource Types
 
 ### Companies (`resource_type: "companies"`)

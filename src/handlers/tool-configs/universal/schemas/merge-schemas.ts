@@ -4,15 +4,15 @@ export const mergeRecordsSchema = {
     resource_type: {
       type: 'string' as const,
       description:
-        'Object type to merge. This beta operation executes for deals only; people and companies are reserved for later coverage.',
+        'Object type to merge. Supported: deals, people, companies. Tasks, lists, notes, and custom objects are refused.',
     },
     record_id: {
       type: 'string' as const,
-      description: 'Primary/live deal record UUID that should win conflicts',
+      description: 'Primary/live record UUID that should win conflicts',
     },
     secondary_record_id: {
       type: 'string' as const,
-      description: 'Leftover deal record UUID to merge into the primary',
+      description: 'Leftover record UUID to merge into the primary',
     },
     dry_run: {
       type: 'boolean' as const,
@@ -30,7 +30,7 @@ export const mergeRecordsSchema = {
       items: { type: 'string' as const },
       default: [],
       description:
-        'Attribute slugs whose leftover values should patch the primary',
+        'Attribute slugs whose leftover values should patch the primary (kept empty-primary unique fields like email_addresses/domains are carried over atomically by native merge)',
     },
     skip_leftover_attributes: {
       type: 'array' as const,
@@ -42,7 +42,7 @@ export const mergeRecordsSchema = {
       type: 'boolean' as const,
       default: false,
       description:
-        'Explicitly allow differing associated person/company records',
+        'Explicitly allow differing linked records (e.g., associated company, person, team, or deals)',
     },
     plan_fingerprint: {
       type: 'string' as const,

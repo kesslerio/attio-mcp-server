@@ -14,7 +14,16 @@ import {
   AttioListResponse,
   AttioSingleResponse,
 } from '@/types/attio.js';
-import { callWithRetry, RetryConfig } from '@/api/operations/retry.js';
+import {
+  callWithRetry,
+  LIST_READ_RETRY_CONFIG,
+  RetryConfig,
+} from '@/api/operations/retry.js';
+import {
+  computeFallbackPageLimit,
+  executeScoreAwarePaginatedListRead,
+  SCORE_AWARE_MIN_CHUNK_LIMIT,
+} from '@/api/operations/list-backoff.js';
 import { ListEntryFilters } from '@/api/operations/types.js';
 import {
   processListEntries,
@@ -41,15 +50,22 @@ export async function getAllLists(
   retryConfig?: Partial<RetryConfig>
 ): Promise<AttioList[]> {
   const api = getLazyAttioClient();
-  let path = `/lists?limit=${limit}`;
-
-  if (objectSlug) {
-    path += `&objectSlug=${objectSlug}`;
-  }
+  let effectiveLimit = limit;
 
   const response = await callWithRetry(
-    () => api.get<AttioListResponse<AttioList>>(path),
-    retryConfig,
+    ({ rateLimitHits }) => {
+      if (rateLimitHits > 0 && effectiveLimit > SCORE_AWARE_MIN_CHUNK_LIMIT) {
+        effectiveLimit = computeFallbackPageLimit(effectiveLimit);
+      }
+
+      let path = `/lists?limit=${effectiveLimit}`;
+      if (objectSlug) {
+        path += `&objectSlug=${objectSlug}`;
+      }
+
+      return api.get<AttioListResponse<AttioList>>(path);
+    },
+    { ...LIST_READ_RETRY_CONFIG, ...retryConfig },
     { uncertainMutation: false }
   );
   const items = Array.isArray(response?.data?.data)
@@ -62,8 +78,10 @@ export async function getAllLists(
           ? response.data
           : undefined;
   if (!Array.isArray(items)) throw new ResultEncodingError();
+  const reducedByBackoff = effectiveLimit < limit;
+  const truncated = reducedByBackoff && items.length >= effectiveLimit;
   return Object.defineProperty([...items], 'truncated', {
-    value: false,
+    value: truncated,
   });
 }
 
@@ -86,7 +104,7 @@ export async function getListDetails(
       const response = await api.get<AttioSingleResponse<AttioList>>(path);
       return (response?.data?.data || response?.data) as AttioList;
     },
-    retryConfig,
+    { ...LIST_READ_RETRY_CONFIG, ...retryConfig },
     { uncertainMutation: false }
   );
 }
@@ -116,69 +134,54 @@ export async function getListEntries(
   const api = getLazyAttioClient();
 
   // Coerce input parameters to ensure proper types
-  const safeLimit = typeof limit === 'number' ? limit : undefined;
-  const safeOffset = typeof offset === 'number' ? offset : undefined;
+  const safeLimit = typeof limit === 'number' ? limit : 20;
+  const safeOffset = typeof offset === 'number' ? offset : 0;
 
-  // Create request body with parameters and filters
-  const createRequestBody = async () => {
-    // Start with base parameters
-    const body: SearchRequestBody = {
-      expand: ['record'],
-      limit: safeLimit !== undefined ? safeLimit : 20, // Default to 20 if not specified
-      offset: safeOffset !== undefined ? safeOffset : 0, // Default to 0 if not specified
-    };
+  let transformedFilter: Record<string, unknown> | undefined;
+  try {
+    // Use our shared utility to transform filters to API format
+    // Pass isListEntryContext=true since we're filtering list entries
+    // Note: resourceType is undefined for list entries as they can contain mixed record types
+    const filterObject = await transformFiltersToApiFormat(
+      filters,
+      true,
+      true,
+      undefined
+    );
 
-    try {
-      // Use our shared utility to transform filters to API format
-      // Pass isListEntryContext=true since we're filtering list entries
-      // Note: resourceType is undefined for list entries as they can contain mixed record types
-      const filterObject = await transformFiltersToApiFormat(
-        filters,
-        true,
-        true,
-        undefined
-      );
+    if (filterObject.filter) {
+      transformedFilter = filterObject.filter;
 
-      // Add filter to body if it exists
-      if (filterObject.filter) {
-        body.filter = filterObject.filter;
-
-        // Log filter transformation for debugging in development
-        if (process.env.NODE_ENV === 'development') {
-          const log = createScopedLogger('lists.operations', 'getListEntries');
-          log.debug('Transformed filters', {
-            originalFilters: JSON.stringify(filters),
-            transformedFilters: JSON.stringify(filterObject.filter),
-            useOrLogic: filters?.matchAny === true,
-            filterCount: filters?.filters?.length || 0,
-          });
-        }
+      if (process.env.NODE_ENV === 'development') {
+        const log = createScopedLogger('lists.operations', 'getListEntries');
+        log.debug('Transformed filters', {
+          originalFilters: JSON.stringify(filters),
+          transformedFilters: JSON.stringify(filterObject.filter),
+          useOrLogic: filters?.matchAny === true,
+          filterCount: filters?.filters?.length || 0,
+        });
       }
-    } catch (err: unknown) {
-      const error = err as Error;
-
-      if (error instanceof FilterValidationError) {
-        // Log the problematic filters for debugging
-        if (process.env.NODE_ENV === 'development') {
-          const log = createScopedLogger('lists.operations', 'getListEntries');
-          log.warn('Filter validation error', {
-            error: error.message,
-            providedFilters: JSON.stringify(filters),
-          });
-        }
-
-        // Rethrow with more context
-        throw new UniversalValidationError(
-          `Filter validation failed: ${error.message}`,
-          undefined,
-          { cause: error }
-        );
-      }
-      throw error; // Rethrow other errors
     }
+  } catch (err: unknown) {
+    const error = err as Error;
 
-    return body;
-  };
+    if (error instanceof FilterValidationError) {
+      if (process.env.NODE_ENV === 'development') {
+        const log = createScopedLogger('lists.operations', 'getListEntries');
+        log.warn('Filter validation error', {
+          error: error.message,
+          providedFilters: JSON.stringify(filters),
+        });
+      }
+
+      throw new UniversalValidationError(
+        `Filter validation failed: ${error.message}`,
+        undefined,
+        { cause: error }
+      );
+    }
+    throw error;
+  }
 
   // Enhanced logging function
   const logger = createScopedLogger('lists.operations', 'getListEntries');
@@ -205,11 +208,16 @@ export async function getListEntries(
     }
   };
 
-  // Call primary endpoint directly (Option A simplification)
-  return callWithRetry(
-    async () => {
-      const path = `/lists/${listId}/entries/query`;
-      const requestBody = await createRequestBody();
+  const path = `/lists/${listId}/entries/query`;
+
+  return executeScoreAwarePaginatedListRead(
+    async (pageLimit, pageOffset) => {
+      const requestBody: SearchRequestBody = {
+        expand: ['record'],
+        limit: pageLimit,
+        offset: pageOffset,
+        ...(transformedFilter ? { filter: transformedFilter } : {}),
+      };
 
       logOperation('Primary endpoint attempt', {
         path,
@@ -227,8 +235,12 @@ export async function getListEntries(
 
       return processListEntries(response.data?.data || []);
     },
-    retryConfig,
-    { uncertainMutation: false }
+    {
+      limit: safeLimit,
+      offset: safeOffset,
+      retryConfig,
+      operationName: 'getListEntries',
+    }
   );
 }
 
