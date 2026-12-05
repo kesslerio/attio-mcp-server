@@ -17,7 +17,6 @@ import {
   getRecordListMemberships,
   filterListEntriesByParent,
   filterListEntriesByParentId,
-  ListMembership,
 } from '@/objects/lists.js';
 import {
   GetListsToolConfig,
@@ -54,6 +53,19 @@ import {
   resolveCollectionCursor,
   splitLookaheadPage,
 } from '@/handlers/tools/result-cursor.js';
+import {
+  formatFilteredListEntries,
+  formatListCreate,
+  formatListDetails,
+  formatListEntriesPage,
+  formatListEntryAdd,
+  formatListEntryManage,
+  formatListEntryRemove,
+  formatListEntryUpdate,
+  formatListMemberships,
+  formatListsCollection,
+  formatListUpdateConfiguration,
+} from '@/handlers/tool-configs/list-formatters.js';
 
 /**
  * lists_list reports a finite, bounded directory. A cursor argument is a
@@ -125,18 +137,14 @@ export const listsToolConfigs = {
     ...listCollectionResultContract,
     structuredOutput: normalizeListCollection,
     handler: handleGetListsCursorAware,
-    formatResult: (results: AttioList[]) => {
-      return JSON.stringify(Array.isArray(results) ? results : []);
-    },
+    formatResult: formatListsCollection,
   } as GetListsToolConfig,
   getRecordListMemberships: {
     name: 'records_get_list_memberships',
     ...listMembershipCollectionResultContract,
     structuredOutput: normalizeListMemberships,
     handler: getRecordListMemberships,
-    formatResult: (results: ListMembership[] | null | undefined) => {
-      return JSON.stringify(Array.isArray(results) ? results : []);
-    },
+    formatResult: formatListMemberships,
   } as ToolConfig,
   getListDetails: {
     name: 'lists_get',
@@ -146,10 +154,7 @@ export const listsToolConfigs = {
       // Let Attio API decide if list ID is valid (supports UUIDs and slugs)
       return await getListDetails(listId);
     },
-    formatResult: (result: AttioList) => {
-      // Return JSON string
-      return JSON.stringify(result);
-    },
+    formatResult: formatListDetails,
   } as ToolConfig,
   getListEntries: {
     name: 'list_entries_list',
@@ -178,18 +183,14 @@ export const listsToolConfigs = {
         cursor: typeof cursor === 'string' ? cursor : undefined,
       });
     },
-    formatResult: (results: AttioListEntry[] | { data: AttioListEntry[] }) =>
-      JSON.stringify(Array.isArray(results) ? results : results.data),
+    formatResult: formatListEntriesPage,
   } as GetListEntriesToolConfig,
   filterListEntries: {
     name: 'list_entries_filter',
     ...listEntryCollectionResultContract,
     structuredOutput: normalizeListEntryCollection,
     handler: filterListEntries,
-    formatResult: (results: AttioListEntry[]) => {
-      // Return JSON string
-      return JSON.stringify(Array.isArray(results) ? results : []);
-    },
+    formatResult: formatFilteredListEntries,
   } as ToolConfig,
 
   advancedFilterListEntries: {
@@ -197,10 +198,7 @@ export const listsToolConfigs = {
     ...listEntryCollectionResultContract,
     structuredOutput: normalizeListEntryCollection,
     handler: advancedFilterListEntries,
-    formatResult: (results: AttioListEntry[]) => {
-      // Return JSON string
-      return JSON.stringify(Array.isArray(results) ? results : []);
-    },
+    formatResult: formatFilteredListEntries,
   } as ToolConfig,
   addRecordToList: {
     name: 'list_entries_add',
@@ -224,7 +222,7 @@ export const listsToolConfigs = {
       return await addRecordToList(listId, recordId, objectType, values);
     },
     idParams: ['listId', 'recordId'],
-    formatResult: (result: AttioListEntry) => JSON.stringify(result),
+    formatResult: formatListEntryAdd,
   } as ToolConfig,
   removeRecordFromList: {
     name: 'list_entries_remove',
@@ -243,16 +241,14 @@ export const listsToolConfigs = {
       return await removeRecordFromList(listId, entryId);
     },
     idParams: ['listId', 'entryId'],
+    formatResult: formatListEntryRemove,
   } as ListActionToolConfig<boolean>,
   updateListEntry: {
     name: 'list_entries_update',
     ...listEntryResultContract,
     structuredOutput: normalizeListEntry,
     handler: updateListEntry,
-    formatResult: (result: AttioListEntry) => {
-      // Return JSON string
-      return JSON.stringify(result);
-    },
+    formatResult: formatListEntryUpdate,
   } as ToolConfig,
 
   manageListEntry: {
@@ -265,11 +261,7 @@ export const listsToolConfigs = {
       throw new Error('Direct handler call not supported - use dispatcher');
     },
     idParams: ['listId'],
-    formatResult: (result: AttioListEntry | boolean) => {
-      // Return JSON string
-      // Boolean result (from remove) is handled in dispatcher
-      return JSON.stringify(result);
-    },
+    formatResult: formatListEntryManage,
   } as ListActionToolConfig,
 
   filterListEntriesByParent: {
@@ -277,10 +269,7 @@ export const listsToolConfigs = {
     ...listEntryCollectionResultContract,
     structuredOutput: normalizeListEntryCollection,
     handler: filterListEntriesByParent,
-    formatResult: (results: AttioListEntry[]) => {
-      // Return JSON string
-      return JSON.stringify(Array.isArray(results) ? results : []);
-    },
+    formatResult: formatFilteredListEntries,
   } as ToolConfig,
 
   filterListEntriesByParentId: {
@@ -288,10 +277,7 @@ export const listsToolConfigs = {
     ...listEntryCollectionResultContract,
     structuredOutput: normalizeListEntryCollection,
     handler: filterListEntriesByParentId,
-    formatResult: (results: AttioListEntry[]) => {
-      // Return JSON string
-      return JSON.stringify(Array.isArray(results) ? results : []);
-    },
+    formatResult: formatFilteredListEntries,
   } as ToolConfig,
 
   // Dedicated list configuration tools (Issue #1195)
@@ -304,9 +290,7 @@ export const listsToolConfigs = {
       // Placeholder - actual routing happens in dispatcher
       throw new Error('Direct handler call not supported - use dispatcher');
     },
-    formatResult: (result: unknown) => {
-      return JSON.stringify(result);
-    },
+    formatResult: formatListCreate,
   } as CreateListToolConfig,
 
   updateListConfiguration: {
@@ -318,9 +302,7 @@ export const listsToolConfigs = {
       // Placeholder - actual routing happens in dispatcher
       throw new Error('Direct handler call not supported - use dispatcher');
     },
-    formatResult: (result: unknown) => {
-      return JSON.stringify(result);
-    },
+    formatResult: formatListUpdateConfiguration,
   } as UpdateListConfigurationToolConfig,
 };
 
