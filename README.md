@@ -9,7 +9,9 @@
 [![Node.js Version](https://img.shields.io/badge/node-%3E%3D20.0.0-brightgreen.svg)](https://nodejs.org/)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
-Model Context Protocol (MCP) server for [Attio](https://attio.com/). It gives autonomous GTM agents a headless control plane to read, configure, and update Attio CRM without a human clicking through the web UI.
+![attio-mcp hero banner](./docs/assets/hero-banner.png)
+
+Model Context Protocol (MCP) server for [Attio](https://attio.com/). It lets AI agents and scripts read, update, and manage Attio CRM directly without anyone clicking through the web UI.
 
 [![Install in VS Code](https://img.shields.io/badge/VS%20Code-Install%20attio--mcp-007ACC?logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=attio-mcp&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22attio-mcp%22%5D%2C%22env%22%3A%7B%22ATTIO_API_KEY%22%3A%22%24%7Binput%3Aattio-api-key%7D%22%7D%7D)
 
@@ -21,39 +23,33 @@ claude mcp add attio -e ATTIO_API_KEY=your_api_key_here -- npx -y attio-mcp
 codex mcp add attio --env ATTIO_API_KEY=your_api_key_here -- npx -y attio-mcp
 ```
 
-## Who this is for (Vision TL;DR)
+## Who this is for
 
-Read the full acceptance policy in [VISION.md](./VISION.md).
+See [VISION.md](./VISION.md) for the full scope and acceptance policy.
 
-`attio-mcp-server` is for GTM engineers, RevOps builders, and technical founders running autonomous or high-volume agents (Claude Code, Codex, cron or webhook workers, and internal bots) against Attio.
+`attio-mcp-server` is built for GTM engineers, RevOps builders, and technical founders running autonomous or high-volume agents (Claude Code, Codex, cron or webhook workers, and internal bots) against Attio.
 
-Attio's official hosted MCP (`mcp.attio.com`) targets interactive browser chat over 1:1 endpoints. `attio-mcp-server` adds the controls headless agent workflows need:
+Attio's hosted MCP (`mcp.attio.com`) targets interactive browser chat over 1:1 endpoints. This server adds the guardrails automated workflows need:
 
-- Confirmation-checked writes: `records_merge` defaults to `dry_run: true` with `plan_fingerprint` confirmation and per-object dangerous-fill rules; `records_upsert` aborts on ambiguous matches; `records_batch` and `records_delete` are supported directly; uncertain writes never auto-retry.
-- Structured responses and zero-call discovery: every tool returns Zod-validated `structuredContent` alongside concise readable summaries, and clients can inspect capabilities without calling Attio via `capabilities_get` and `attio://catalog/capabilities`.
-- Tenant and mode boundaries: request-local credentials fail closed without host fallback, search-only mode (`ATTIO_MCP_TOOL_MODE=search`) limits the tool surface, notes/comments/transcripts carry untrusted-data framing, and HTTP requests enforce exact `Origin` checks.
-- Identical local and remote runtimes: the same server runs over local stdio, API-key automation, and self-hosted or hosted Cloudflare Workers with OAuth 2.1 and shared cross-replica cursor keys.
+- Confirmation-checked writes: `records_merge` defaults to `dry_run: true` with `plan_fingerprint` confirmation and per-object safety rules; `records_upsert` stops on ambiguous matches; `records_batch` and `records_delete` run directly; uncertain writes never auto-retry.
+- Structured output and offline discovery: every tool returns Zod-validated `structuredContent` alongside a short readable summary, JSON output schemas, MCP safety annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`), and an optional text opt-out (`MCP_TEXT_RESULTS=false`). Clients can inspect available tools without calling Attio.
+- Tenant and mode isolation: each request uses its own credentials with no host fallback, `ATTIO_MCP_TOOL_MODE=search` limits the server to 3 read-only tools (`search`, `fetch`, `aaa-health-check`), notes/comments/transcripts are marked as untrusted data, and HTTP requests enforce exact `Origin` checks.
+- Same server locally and remotely: runs over local stdio (`dist/cli.js`), API-key scripts, or self-hosted Cloudflare Workers (`/mcp`) with OAuth 2.1 and shared pagination cursors across replicas.
 
-### Concrete examples
+### Example workflows
 
-1. Dedupe duplicate person and company records without losing synced activity.
-   A RevOps agent finds two duplicate person records (one from form ingest, one from email enrichment). Calling `records_merge` with `resource_type: "people"` returns a dry-run field plan flagging `email_addresses` uniqueness and `company` mismatches plus a `plan_fingerprint`. After review, passing `dry_run: false`, `confirm: true`, and `plan_fingerprint` runs Attio's native merge atomically so synced emails and calendar meetings survive instead of being lost in a manual copy-and-delete.
+1. Dedupe duplicate people or companies without losing synced activity.
+   A RevOps agent finds two duplicate person records (one from a form, one from email enrichment). Calling `records_merge` with `resource_type: "people"` returns a dry-run field plan flagging `email_addresses` uniqueness and `company` mismatches, plus a `plan_fingerprint`. After review, passing `dry_run: false`, `confirm: true`, and `plan_fingerprint` runs Attio's native merge atomically so synced emails and calendar meetings survive.
 2. Idempotent lead enrichment from a webhook or coding agent.
-   An enrichment script calls `records_upsert` matched on `email_addresses` or `domains`. If zero records match, it creates one; if one matches, it updates only changed fields (returning `noop` when nothing changed); if two match, it aborts with both candidate IDs instead of silently polluting the CRM.
-3. Full deal context and note updates in one agent session.
-   Before a renewal call, an agent calls `workspace_identity_get` to confirm the active workspace, reads record discussions with `threads_list` and `threads_get`, opens a copied Attio call link with `call_transcripts_get`, fetches the full discovery note via `notes_get`, and updates it in markdown via `notes_update`.
-4. Pagination across multi-replica Workers.
-   A GTM bot queries a large prospecting list through a Cloudflare Worker. `list_entries_list` returns concise summaries with `structuredContent`, steps down page size on Attio `429` / `Retry-After` limits, and continues `next_cursor` across different Worker isolates using the shared `CURSOR_KEYRING`.
+   An enrichment script calls `records_upsert` matched on `email_addresses` or `domains`. If nothing matches, it creates a record. If one record matches, it updates only changed fields (returning `noop` when nothing changed). If two match, it stops and returns both candidate IDs.
+3. Deal prep and note updates in one session.
+   Before a renewal call, an agent calls `workspace_identity_get` to confirm the active workspace, reads record discussions with `threads_list` and `threads_get`, opens a copied Attio call link with `call_transcripts_get`, fetches the full discovery note with `notes_get`, and updates it in markdown with `notes_update`.
+4. Paginating large lists on Cloudflare Workers.
+   A GTM bot queries a large prospecting list through a Worker. `list_entries_list` returns concise summaries with `structuredContent`, steps down page size on Attio `429` / `Retry-After` limits, and continues `next_cursor` across Worker isolates using the shared `CURSOR_KEYRING`.
 
-## Overview
+## Architecture
 
-- 57 canonical v2 tools in full mode (`ATTIO_MCP_TOOL_MODE=full`, the default) organized by resource, plus a 3-tool read-only search mode (`ATTIO_MCP_TOOL_MODE=search`: `search`, `fetch`, `aaa-health-check`).
-- Validated structured results across the catalog with advertised JSON output schemas, MCP safety annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`), and optional prose opt-out (`MCP_TEXT_RESULTS=false`).
-- MCP `2026-07-28` and legacy compatibility on both native stdio (`dist/cli.js`) and Cloudflare Worker HTTP (`/mcp`), backed by one shared `createServer` factory.
-- Static, zero-CRM-call discovery via `capabilities_get`, `resources/list` (`attio://catalog/capabilities`), and `resources/templates/list`.
-- Self-hosted remote deployment on Cloudflare Workers with OAuth 2.1 (`@cloudflare/workers-oauth-provider`), exact `Origin` validation, request-local tenant isolation, and shared `CURSOR_KEYRING` pagination across replicas.
-
-### Architecture and deployment flow
+Local stdio (`dist/cli.js`) and Cloudflare Worker HTTP (`/mcp`) share one `createServer` factory backed by the Attio REST API v2.
 
 ```mermaid
 flowchart TD
@@ -72,7 +68,7 @@ flowchart TD
 
 ## Tool catalog (v2.1)
 
-The server advertises 57 canonical tools in full mode. Run `tools/list` or call `capabilities_get` for authoritative input and output schemas.
+Full mode (`ATTIO_MCP_TOOL_MODE=full`, default) exposes 57 tools grouped by resource. Search mode (`ATTIO_MCP_TOOL_MODE=search`) exposes 3 read-only tools (`search`, `fetch`, `aaa-health-check`). Run `tools/list` or call `capabilities_get` for exact input and output schemas.
 
 | Group                   | Count | Tools                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | ----------------------- | ----: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -87,13 +83,13 @@ The server advertises 57 canonical tools in full mode. Run `tools/list` or call 
 
 ### Capabilities
 
-- Records and custom objects: universal CRUD, idempotent `records_upsert`, batch operations, relationship and timeframe queries, attribute discovery, and option lookup across standard objects (`companies`, `people`, `deals`, `tasks`, `records`) and configured custom object slugs.
-- Safe record merge (`records_merge`): dry-runs and merges duplicate `deals`, `people`, and `companies` through Attio's native `POST /v2/objects/{object}/records/merge` endpoint. It defaults to `dry_run: true`; execution requires `dry_run: false`, `confirm: true`, and the `plan_fingerprint` from the dry-run, with per-object dangerous-fill and linked-mismatch checks. Unsupported object types fail closed.
-- Notes (`notes_create`, `notes_list`, `notes_get`, `notes_update`): create notes on records, list notes with pagination, fetch full note bodies via `GET /v2/notes/{note_id}` (`notes_get`, alias `get_note_body`), and update note titles or content in `plaintext` or `markdown` via `PATCH /v2/notes/{note_id}` (`notes_update`, alias `update_note`).
-- Threads and comments (`threads_list`, `threads_get`, `comments_get`): read-only, idempotent lookup of discussion threads on records and list entries, with normalized author, timestamps, resolution status, parent references, and cursor pagination.
-- Meetings, call recordings, and transcripts: list and inspect Attio meetings (`meetings_list`, `meetings_get`), open call recordings by ID or copied Attio URL (`call_recordings_list`, `call_recordings_get`), and read paginated speaker turns or raw segments (`call_transcripts_get`).
-- Lists and pipeline management: create and configure lists with workspace and per-member access controls (`lists_create`, `lists_update_configuration`), filter and manage entries (`list_entries_list`, `list_entries_filter`, `list_entries_manage`), and inspect record memberships (`records_get_list_memberships`). List and list-entry tools return concise agent-readable summaries alongside validated `structuredContent`, and list-heavy reads apply score-aware `429` / `Retry-After` backoff with adaptive page-size step-down.
-- Workspace identity (`workspace_identity_get`): calls `GET /v2/self` and returns an allowlisted projection of the active workspace (`workspace_id`, `workspace_name`, `workspace_slug`), authorizing member ID (`authorized_by_workspace_member_id`), `token_level`, and granted `scopes` without exposing raw tokens. Attio REST API v2 has no teams endpoint (teams are only available via workspace-token SCIM `/scim/v2/Groups`), so team listing is omitted.
+- Records and custom objects: CRUD, idempotent `records_upsert`, batch operations, relationship and timeframe queries, attribute discovery, and option lookup across standard objects (`companies`, `people`, `deals`, `tasks`, `records`) and configured custom object slugs.
+- Safe record merge (`records_merge`): merges duplicate `deals`, `people`, and `companies` through Attio's native `POST /v2/objects/{object}/records/merge` endpoint. Defaults to `dry_run: true`; applying the merge requires `dry_run: false`, `confirm: true`, and the `plan_fingerprint` from the dry run, after checking per-object dangerous-fill and linked-mismatch rules. Unsupported object types fail closed.
+- Notes (`notes_create`, `notes_list`, `notes_get`, `notes_update`): create notes on records, list them with pagination, read full bodies via `GET /v2/notes/{note_id}` (`notes_get`, alias `get_note_body`), and update titles or content in `plaintext` or `markdown` via `PATCH /v2/notes/{note_id}` (`notes_update`, alias `update_note`).
+- Threads and comments (`threads_list`, `threads_get`, `comments_get`): read-only lookup of discussion threads on records and list entries, with normalized authors, timestamps, resolution status, parent links, and cursor pagination.
+- Meetings, call recordings, and transcripts: list and inspect Attio meetings (`meetings_list`, `meetings_get`), open recordings by ID or copied Attio URL (`call_recordings_list`, `call_recordings_get`), and read paginated speaker turns or raw segments (`call_transcripts_get`).
+- Lists and pipeline entries: create and configure lists with workspace and per-member access controls (`lists_create`, `lists_update_configuration`), filter and manage entries (`list_entries_list`, `list_entries_filter`, `list_entries_manage`), and inspect record memberships (`records_get_list_memberships`). List-heavy reads back off on Attio `429` / `Retry-After` responses and step down page sizes automatically.
+- Workspace identity (`workspace_identity_get`): calls `GET /v2/self` and returns safe metadata for the active workspace (`workspace_id`, `workspace_name`, `workspace_slug`), authorizing member ID (`authorized_by_workspace_member_id`), `token_level`, and granted `scopes` without exposing raw tokens. Team listing is omitted because Attio REST API v2 has no teams endpoint (teams are only exposed through workspace-token SCIM `/scim/v2/Groups`).
 
 ### Safe write guardrail flow (`records_merge`)
 
@@ -110,27 +106,27 @@ flowchart TD
 
 ### Tool naming and migration aliases
 
-The server advertises one resource-first catalog. `search`, `fetch`, and `aaa-health-check` are unchanged.
+The catalog uses resource-first names; `search`, `fetch`, and `aaa-health-check` are unchanged.
 
-Prior default-catalog names (`search_records`, `create_record`, `merge_records`, `get_note_body`, `update_note`, `get-lists`, `manage-list-entry`, `get-workspace-member`, `smithery_debug_config`) remain accepted as call-only aliases through v2.x. They are omitted from `tools/list`, do not change arguments, and can be disabled with `MCP_DISABLE_TOOL_ALIASES=true`. Pre-v2 historical names (`search-records`, `create-record`, `records_search_batch`, etc.) fail immediately. See [docs/MIGRATION-GUIDE.md](./docs/MIGRATION-GUIDE.md) and `src/constants/tool-names.ts` for the full map.
+Prior v1 names (`search_records`, `create_record`, `merge_records`, `get_note_body`, `update_note`, `get-lists`, `manage-list-entry`, `get-workspace-member`, `smithery_debug_config`) still work as call-only aliases through v2.x. They are omitted from `tools/list`, take the same arguments, and can be disabled with `MCP_DISABLE_TOOL_ALIASES=true`. Pre-v2 historical names (`search-records`, `create-record`, `records_search_batch`, etc.) fail immediately. See [docs/MIGRATION-GUIDE.md](./docs/MIGRATION-GUIDE.md) and `src/constants/tool-names.ts` for the full map.
 
-## Protocol support and static resource discovery
+## Protocol support and discovery
 
-The server builds on `@modelcontextprotocol/server@2.4.0` and `@modelcontextprotocol/core@2.3.1` and supports both MCP protocol revision `2026-07-28` and legacy 2025-era clients through one shared `createServer` factory:
+The server uses `@modelcontextprotocol/server@2.4.0` and `@modelcontextprotocol/core@2.3.1` to support MCP `2026-07-28` and legacy 2025-era clients from one `createServer` factory:
 
-- Native stdio (`dist/cli.js`): runs via `@modelcontextprotocol/server/stdio` (`serveStdio`) with `legacy: 'serve'`. It supports `server/discover`, direct `2026-07-28` requests with `io.modelcontextprotocol/` `_meta` envelopes, `resultType: "complete"`, and cache hints (`ttlMs`, `cacheScope`), while keeping legacy `initialize` clients working without 2026-only wire fields.
-- Cloudflare Worker HTTP (`/mcp`, `/`): routes through `@modelcontextprotocol/server`'s `createMcpHandler` with stateless `2026-07-28` POST handling (validating `MCP-Protocol-Version`, `Mcp-Method`, and `Mcp-Name` headers) alongside stateless legacy compatibility.
-- Static resource discovery (zero CRM calls):
-  - `resources/list` publishes `attio://catalog/capabilities`, a static JSON catalog of the active mode's permitted tools, schemas, and URI templates. No Attio credentials or API calls are needed.
-  - `resources/templates/list` advertises addressable URI templates: `attio://companies/{id}`, `attio://people/{id}`, and `attio://lists/{id}`.
-  - Static discovery and `attio://catalog/capabilities` reads emit `cacheScope: "public"` with a 60s TTL on `2026-07-28` connections. Credential-sensitive CRM resource reads (`attio://companies/{id}`, `attio://people/{id}`, `attio://lists/{id}`) verify authorization on every read and emit `cacheScope: "private"` with `ttlMs: 0`.
-- Capability inspection without trial calls: `capabilities_get` (full mode) and `aaa-health-check` (full and search-only modes) publish static operation facts (action, resource types, safety annotations, credential requirement, pagination style/cap, and recovery guidance) from the same registry `tools/list` reads.
+- Native stdio (`dist/cli.js`): runs via `@modelcontextprotocol/server/stdio` (`serveStdio`) with `legacy: 'serve'`. Supports `server/discover`, direct `2026-07-28` requests with `io.modelcontextprotocol/` `_meta` envelopes, `resultType: "complete"`, and cache hints (`ttlMs`, `cacheScope`), while keeping legacy `initialize` clients working without 2026-only fields.
+- Cloudflare Worker HTTP (`/mcp`, `/`): routes through `@modelcontextprotocol/server`'s `createMcpHandler` for stateless `2026-07-28` POST requests (validating `MCP-Protocol-Version`, `Mcp-Method`, and `Mcp-Name` headers) and stateless legacy requests.
+- Static resource discovery (no Attio API calls):
+  - `resources/list` publishes `attio://catalog/capabilities`, a static JSON catalog of permitted tools, schemas, and URI templates for the active mode. No Attio credentials are needed.
+  - `resources/templates/list` advertises `attio://companies/{id}`, `attio://people/{id}`, and `attio://lists/{id}`.
+  - Static discovery and `attio://catalog/capabilities` return `cacheScope: "public"` with a 60s TTL on `2026-07-28` connections. Live CRM resource reads (`attio://companies/{id}`, `attio://people/{id}`, `attio://lists/{id}`) check authorization on every read and return `cacheScope: "private"` with `ttlMs: 0`.
+- Tool metadata without trial calls: `capabilities_get` (full mode) and `aaa-health-check` (full and search modes) return each tool's action, resource types, safety annotations, credential requirement, pagination style and cap, and recovery hints from the same registry `tools/list` reads.
 
-See [docs/mcp-protocol-communication.md](./docs/mcp-protocol-communication.md) and [docs/universal-tools/api-reference.md](./docs/universal-tools/api-reference.md#capability-discovery-capabilities_get-u7) for protocol and contract details.
+See [docs/mcp-protocol-communication.md](./docs/mcp-protocol-communication.md) and [docs/universal-tools/api-reference.md](./docs/universal-tools/api-reference.md#capability-discovery-capabilities_get-u7) for protocol details.
 
 ## Installation
 
-> Package name: install `attio-mcp` from npm, not `attio-mcp-server`. The GitHub repository is `attio-mcp-server`, while the npm package is `attio-mcp`.
+> Package name: install `attio-mcp` from npm. The GitHub repository is `attio-mcp-server`, and the npm package is `attio-mcp`.
 
 ### Prerequisites
 
@@ -149,7 +145,7 @@ See [docs/mcp-protocol-communication.md](./docs/mcp-protocol-communication.md) a
 
 ### Tier 1: shell installers
 
-One-command installers configure `attio-mcp` for your local client, back up existing config files, and prompt for `ATTIO_API_KEY`.
+These scripts configure `attio-mcp` for your local client, back up existing config files, and prompt for `ATTIO_API_KEY`.
 
 Claude Desktop:
 
@@ -251,15 +247,13 @@ ATTIO_API_KEY=your_key node dist/cli.js
 
 ### Tier 3: Cloudflare Worker (remote deployment)
 
-Deploy a self-hosted remote MCP server on Cloudflare Workers for ChatGPT Developer Mode, Claude.ai web/mobile, and multi-user OAuth access.
+Deploy a self-hosted remote MCP server on Cloudflare Workers for ChatGPT Developer Mode, Claude.ai web/mobile, and multi-user OAuth access:
 
-How the Worker is wired:
-
-- Shared MCP HTTP handler: routes `/mcp` and `/` through `@modelcontextprotocol/server`'s `createMcpHandler` and the shared `createServer` factory, keeping full tool, resource, and prompt parity.
+- Shared MCP HTTP handler: routes `/mcp` and `/` through `@modelcontextprotocol/server`'s `createMcpHandler` and `createServer`, matching local tool, resource, and prompt behavior.
 - OAuth 2.1 (`@cloudflare/workers-oauth-provider`): handles RFC 8414 discovery, RFC 9728 protected resource metadata, RFC 7591 dynamic client registration (with redirect URI allowlisting), PKCE S256 token exchange, refresh, revocation, and bearer validation, paired with an Attio upstream OAuth adapter.
-- Exact `Origin` validation: enforces exact `Origin` checks at the outer request boundary (including `OPTIONS` preflight) against `ALLOWED_ORIGINS` (defaulting to `https://claude.ai`, `https://www.claude.ai`, `https://chatgpt.com`, and `https://chat.openai.com`) and returns HTTP `403` for disallowed origins.
-- Shared `CURSOR_KEYRING` across replicas: uses a deployment-owned JSON keyring secret (HKDF-SHA256 + AEAD) so separate HTTP replicas and Worker restarts can continue each other's valid pagination cursors. A missing or invalid `CURSOR_KEYRING` fails `/mcp` with HTTP `503`.
-- Per-request credential isolation: each request runs with its session's Attio credential in request-local context with no global environment mutation or cross-tenant serialization.
+- Exact `Origin` checks: validates `Origin` on every request (including `OPTIONS` preflight) against `ALLOWED_ORIGINS` (defaulting to `https://claude.ai`, `https://www.claude.ai`, `https://chatgpt.com`, and `https://chat.openai.com`) and returns HTTP `403` for disallowed origins.
+- Shared `CURSOR_KEYRING` across replicas: uses a deployment-owned JSON keyring secret (HKDF-SHA256 + AEAD) so separate Worker isolates and restarts can continue each other's pagination cursors. A missing or invalid `CURSOR_KEYRING` returns HTTP `503` on `/mcp`.
+- Per-request credentials: each request runs with its session's Attio credential in request-local context, with no shared global state between tenants.
 
 Quick deploy:
 
@@ -314,7 +308,7 @@ attio-discover attributes
 
 ## Security and supply chain verification
 
-- No local CRM data storage: the server proxies Attio directly, and Cloudflare Worker OAuth tokens are encrypted at rest in Workers KV.
+- No local CRM storage: the server proxies Attio directly, and Cloudflare Worker OAuth tokens are encrypted at rest in Workers KV.
 - npm provenance: releases are published with [Sigstore provenance](https://docs.npmjs.com/generating-provenance-statements) linking each package to its GitHub Actions workflow and source commit:
 
 ```bash
