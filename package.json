@@ -206,9 +206,9 @@
     "@dqbd/tiktoken": "^1.0.15",
     "@leeoniya/ufuzzy": "^1.0.14",
     "axios": "^1.12.0",
-    "chalk": "^5.3.0",
+    "chalk": "^6.0.1",
     "cors": "^2.8.5",
-    "dotenv": "^17.2.1",
+    "dotenv": "^18.0.9",
     "express": "^5.1.0",
     "fast-safe-stringify": "^2.1.1",
     "handlebars": "^4.7.8",
@@ -220,7 +220,7 @@
     "user": "^0.0.0",
     "yargs": "^18.0.0",
     "zod": "^4.3.6",
-    "@modelcontextprotocol/server": "2.3.1",
+    "@modelcontextprotocol/server": "2.4.0",
     "@modelcontextprotocol/core": "2.3.1"
   },
   "engines": {
