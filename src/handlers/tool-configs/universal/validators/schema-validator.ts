@@ -582,6 +582,73 @@ const toolValidators: Record<string, ToolValidator> = {
     }
     return p;
   },
+  notes_get: (p) => {
+    if (!p.note_id || typeof p.note_id !== 'string' || !p.note_id.trim()) {
+      throw new UniversalValidationError(
+        'Missing required parameter: note_id',
+        ErrorType.USER_ERROR,
+        {
+          field: 'note_id',
+          suggestion:
+            'Provide the UUID of the note to retrieve (use notes_list to find note IDs)',
+          example: `note_id: 'ff3f3bd4-40f4-4f80-8187-cd02385af424'`,
+        }
+      );
+    }
+    return p;
+  },
+  notes_update: (p) => {
+    if (!p.note_id || typeof p.note_id !== 'string' || !p.note_id.trim()) {
+      throw new UniversalValidationError(
+        'Missing required parameter: note_id',
+        ErrorType.USER_ERROR,
+        {
+          field: 'note_id',
+          suggestion:
+            'Provide the UUID of the note to update (use notes_list to find note IDs)',
+          example: `note_id: 'ff3f3bd4-40f4-4f80-8187-cd02385af424'`,
+        }
+      );
+    }
+    const hasTitle = p.title !== undefined && p.title !== null;
+    const hasContent = p.content !== undefined && p.content !== null;
+    if (!hasTitle && !hasContent) {
+      throw new UniversalValidationError(
+        'Missing update fields: provide at least one of title or content',
+        ErrorType.USER_ERROR,
+        {
+          field: 'content',
+          suggestion:
+            'Provide title, content, or both. Omitted fields remain untouched.',
+          example: `title: 'Updated Summary', content: 'Updated note body'`,
+        }
+      );
+    }
+    if (p.format !== undefined && p.format !== null) {
+      if (!hasContent) {
+        throw new UniversalValidationError(
+          'format can only be specified when updating content',
+          ErrorType.USER_ERROR,
+          {
+            field: 'format',
+            suggestion:
+              'Provide content alongside format, or omit format to update only the title.',
+          }
+        );
+      }
+      if (p.format !== 'plaintext' && p.format !== 'markdown') {
+        throw new UniversalValidationError(
+          `Invalid format: must be "plaintext" or "markdown". Got: ${String(p.format)}`,
+          ErrorType.USER_ERROR,
+          {
+            field: 'format',
+            suggestion: 'Use "plaintext" or "markdown".',
+          }
+        );
+      }
+    }
+    return p;
+  },
   notes_list: (p) => {
     const candidateParams = p as Record<string, unknown>;
     if (!p.record_id && typeof candidateParams.parent_record_id === 'string') {

@@ -15,6 +15,7 @@ import {
   UniversalAttributesParams,
   UniversalDetailedInfoParams,
   UniversalCreateNoteParams,
+  UniversalGetNoteParams,
   UniversalGetNotesParams,
   UniversalUpdateNoteParams,
   UniversalSearchNotesParams,
@@ -58,14 +59,18 @@ import { getPersonDetails } from '@/objects/people/index.js';
 import { getObjectRecord } from '@/objects/records/index.js';
 
 import { getTask } from '@/objects/tasks.js';
-import { listNotes } from '@/objects/notes.js';
+import { getNote, listNotes, updateNote } from '@/objects/notes.js';
 import { getCreateService } from '@/services/create/index.js';
 import { debug, error as logError, OperationType } from '@/utils/logger.js';
 
 // Note: Using direct Attio API client calls instead of object-specific note functions
 
 // Import Attio API client for direct note operations
-import { normalizeNotes } from '@/utils/attio-response.js';
+import {
+  normalizeNote,
+  normalizeNotes,
+  unwrapAttio,
+} from '@/utils/attio-response.js';
 
 /**
  * Universal search handler - delegates to UniversalSearchService
@@ -272,21 +277,28 @@ export async function handleUniversalGetNotesPage(
 }
 
 /**
- * Universal update note handler - updates existing notes
+ * Universal get note handler - fetches a single note and its full body by ID
+ */
+export async function handleUniversalGetNote(
+  params: UniversalGetNoteParams
+): Promise<JsonObject> {
+  const rawResult = await getNote(params.note_id);
+  return normalizeNote(unwrapAttio<JsonObject>(rawResult));
+}
+
+/**
+ * Universal update note handler - updates an existing note via PATCH /v2/notes/{note_id}
  */
 export async function handleUniversalUpdateNote(
   params: UniversalUpdateNoteParams
 ): Promise<JsonObject> {
-  const { note_id, title, content, is_archived } = params;
-  const client = getLazyAttioClient();
-
-  const updateData: JsonObject = {};
-  if (title !== undefined) updateData.title = title;
-  if (content !== undefined) updateData.content = content;
-  if (is_archived !== undefined) updateData.is_archived = is_archived;
-
-  const response = await client.patch(`/notes/${note_id}`, updateData);
-  return response.data;
+  const { note_id, title, content, format } = params;
+  const rawResult = await updateNote(note_id, {
+    ...(title !== undefined ? { title } : {}),
+    ...(content !== undefined ? { content } : {}),
+    ...(format !== undefined ? { format } : {}),
+  });
+  return normalizeNote(unwrapAttio<JsonObject>(rawResult));
 }
 
 /**

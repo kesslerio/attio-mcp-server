@@ -53,6 +53,8 @@ The map below is the only migration map. It is defined in `src/constants/tool-na
 | `get_record_interactions`           | `records_get_interactions`                                                         |
 | `create_note`                       | `notes_create`                                                                     |
 | `list_notes`                        | `notes_list`                                                                       |
+| `get_note_body`                     | `notes_get`                                                                        |
+| `update_note`                       | `notes_update`                                                                     |
 | `search_records_advanced`           | `records_search_advanced`                                                          |
 | `search_records_by_relationship`    | `records_search_by_relationship`                                                   |
 | `search_records_by_content`         | [supported-input matrix](universal-tools/api-reference.md#supported-search-inputs) |

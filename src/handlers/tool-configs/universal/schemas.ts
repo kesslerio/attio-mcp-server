@@ -48,6 +48,7 @@ export {
 // Notes and utility schemas
 export {
   createNoteSchema,
+  getNoteSchema,
   getNotesSchema,
   updateNoteSchema,
   searchNotesSchema,

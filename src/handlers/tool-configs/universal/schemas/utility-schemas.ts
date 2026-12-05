@@ -61,17 +61,45 @@ export const getNotesSchema = {
   additionalProperties: false,
 };
 
+export const getNoteSchema = {
+  type: 'object' as const,
+  properties: {
+    note_id: {
+      type: 'string' as const,
+      description:
+        'UUID of the note to retrieve (obtain from notes_list or notes_create)',
+    },
+  },
+  required: ['note_id' as const],
+  additionalProperties: false,
+};
+
 export const updateNoteSchema = {
   type: 'object' as const,
   properties: {
     note_id: {
       type: 'string' as const,
-      pattern: '^[a-zA-Z0-9_-]+$',
-      description: 'Note ID to update',
+      description:
+        'UUID of the note to update (obtain from notes_list or notes_create)',
     },
-    title: { type: 'string' as const, description: 'New title' },
-    content: { type: 'string' as const, description: 'New content' },
+    title: {
+      type: 'string' as const,
+      description:
+        'Updated plaintext note title (optional; omitted fields are left untouched)',
+    },
+    content: {
+      type: 'string' as const,
+      description:
+        'Updated note content that replaces the entire note body (optional). Use \\n for line breaks. With format="markdown": supports # headings (levels 1-3), - bullets, 1. numbered lists, **bold**, *italic*, ~~strikethrough~~, ==highlighted==, and [links](url).',
+    },
+    format: {
+      type: 'string' as const,
+      enum: ['plaintext', 'markdown'],
+      description:
+        'Content format when updating content ("plaintext" or "markdown"). Defaults to "plaintext" when content is provided.',
+    },
   },
+  required: ['note_id' as const],
   additionalProperties: false,
 };
 

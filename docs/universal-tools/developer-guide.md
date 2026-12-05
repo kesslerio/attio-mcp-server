@@ -117,13 +117,13 @@ See [U1 delivery scope](u1-delivery-notes.md) for historical verification eviden
 
 `records_create`, `records_update`, `records_delete`, `records_upsert`,
 `companies_create`, `companies_update`, `deals_create`, `deals_update`, `records_merge`,
-`notes_create`, and `notes_list` also advertise output schemas and use the shared
+`notes_create`, `notes_get`, `notes_list`, and `notes_update` also advertise output schemas and use the shared
 validated result boundary, including the JSON-text ordering and prose opt-out
 described above.
 
-Create/update and notes_create results preserve their existing JSON projections:
+Create/update, `notes_create`, and `notes_update` results preserve their existing JSON projections:
 record identifiers are in `structuredContent.id` (including `task_id`, `list_id`,
-and `note_id`). Delete results contain `{ success: true, record_id }`.
+and `note_id`), while `notes_get` uses the `{ data: note }` details envelope. Delete results contain `{ success: true, record_id }`.
 Upsert preserves `action`, optional `planned_action`, `record_id` (required except
 for dry runs), `matched_on`, `changed_fields`, and optional `concurrent_duplicates`.
 Merge preserves its dry-run plan/fingerprint, or its `complete`/`wait` mode,

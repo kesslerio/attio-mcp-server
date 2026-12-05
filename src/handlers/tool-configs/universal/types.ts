@@ -61,12 +61,20 @@ export interface UniversalGetNotesParams {
 }
 
 /**
+ * Universal get note by ID parameters
+ */
+export interface UniversalGetNoteParams {
+  note_id: string;
+}
+
+/**
  * Universal update note parameters
  */
 export interface UniversalUpdateNoteParams {
   note_id: string;
   title?: string;
   content?: string;
+  format?: 'markdown' | 'plaintext';
   is_archived?: boolean;
 }
 
