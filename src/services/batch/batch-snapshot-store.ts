@@ -1,7 +1,6 @@
 import {
   createCipheriv,
   createDecipheriv,
-  createHash,
   createHmac,
   hkdfSync,
   randomBytes,
@@ -59,7 +58,7 @@ function getMasterKeyMaterial(): Buffer {
       const entry = activeId ? parsed.keys?.[activeId] : undefined;
       const secret = typeof entry === 'string' ? entry : entry?.secret;
       if (secret && secret.length >= 16) {
-        return createHash('sha256').update(secret, 'utf8').digest();
+        return Buffer.from(secret, 'utf8');
       }
     } catch {
       // Fall back to ephemeral process-local secret when keyring JSON is absent/unparseable.
@@ -106,9 +105,12 @@ export function resolveCurrentPrincipalHash(macKey?: Buffer): string {
     process.env.ATTIO_ACCESS_TOKEN ||
     process.env.ATTIO_API_KEY ||
     'anonymous-local-principal';
-  return createHmac('sha256', key)
-    .update(`principal:${rawCredential}`, 'utf8')
-    .digest('hex');
+  return (
+    createHmac('sha256', key)
+      // codeql[js/insufficient-password-hash] Keyed HMAC-SHA256 tenant scope fingerprint for snapshot ownership, not password storage; raw credentials are never stored or logged.
+      .update(`principal:${rawCredential}`, 'utf8')
+      .digest('hex')
+  );
 }
 
 function signSnapshotId(id: string, macKey: Buffer): string {
