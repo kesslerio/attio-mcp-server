@@ -137,16 +137,28 @@ describe('records_merge tool surface', () => {
     }
   );
 
-  it('refuses unknown custom object slugs without calling the merge service', async () => {
+  it('supports custom object slugs in dry-run mode and refuses unsafe identifiers', async () => {
+    loadRecordMergePlan.mockResolvedValueOnce(plan);
+    const result = await mergeRecordsConfig.handler({
+      resource_type: 'custom_widget',
+      record_id: PRIMARY_ID,
+      secondary_record_id: LEFTOVER_ID,
+    });
+    expect(result).toMatchObject({ mode: 'dry_run', plan });
+    expect(loadRecordMergePlan).toHaveBeenCalledWith(
+      'custom_widget',
+      PRIMARY_ID,
+      LEFTOVER_ID
+    );
+    expect(executeRecordMerge).not.toHaveBeenCalled();
+
     await expect(
       mergeRecordsConfig.handler({
-        resource_type: 'custom_widget',
+        resource_type: '../bad',
         record_id: PRIMARY_ID,
         secondary_record_id: LEFTOVER_ID,
       })
     ).rejects.toThrow();
-    expect(loadRecordMergePlan).not.toHaveBeenCalled();
-    expect(executeRecordMerge).not.toHaveBeenCalled();
   });
 
   it('requires plan_fingerprint to execute so freshness cannot be skipped', async () => {
@@ -208,11 +220,9 @@ describe('records_merge tool surface', () => {
       'people',
       'companies',
     ]);
-    expect(mergeRecordsDefinition.facts.operation.customObjectSlugs).toBe(
-      false
-    );
-    expect(mergeRecordsDefinition.description).toContain('email_addresses');
-    expect(mergeRecordsDefinition.description).toContain('domains');
+    expect(mergeRecordsDefinition.facts.operation.customObjectSlugs).toBe(true);
+    expect(mergeRecordsDefinition.description).toContain('plan_fingerprint');
+    expect(mergeRecordsDefinition.description).toContain('Custom objects');
     expect(mergeRecordsDefinition.inputSchema).not.toHaveProperty('oneOf');
     expect(mergeRecordsDefinition.inputSchema).not.toHaveProperty('allOf');
     expect(mergeRecordsDefinition.inputSchema).not.toHaveProperty('anyOf');
