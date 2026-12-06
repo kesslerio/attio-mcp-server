@@ -1,3 +1,4 @@
+import { getLazyAttioClient } from '@/api/lazy-client.js';
 import type { AttioRecord } from '@/types/attio.js';
 import {
   getRecord,
@@ -7,6 +8,7 @@ import {
 import { UniversalUpdateService } from '@/services/UniversalUpdateService.js';
 import {
   getMergePolicy,
+  type StandardMergeResourceType,
   type SupportedMergeResourceType,
 } from '@/services/merge/merge-policy.js';
 import {
@@ -83,12 +85,20 @@ export async function executeRecordMerge(
     params.keep_from_leftover
   );
   if (Object.keys(patch).length > 0) {
-    await UniversalUpdateService.updateRecordWithValidation({
-      resource_type: params.resource_type,
-      record_id: params.primary_record_id,
-      record_data: { values: patch },
-      return_details: true,
-    });
+    if (policy.isCustomObject) {
+      const api = getLazyAttioClient();
+      await api.patch(
+        `/objects/${encodeURIComponent(params.resource_type)}/records/${params.primary_record_id}`,
+        { data: { values: patch } }
+      );
+    } else {
+      await UniversalUpdateService.updateRecordWithValidation({
+        resource_type: params.resource_type as StandardMergeResourceType,
+        record_id: params.primary_record_id,
+        record_data: { values: patch },
+        return_details: true,
+      });
+    }
   }
 
   let leftoverCleared = false;

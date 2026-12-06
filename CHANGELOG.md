@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Custom object support in `records_merge` with generic dry-run conflict planner** — extends `records_merge` beyond `deals`, `people`, and `companies` to accept custom workspace object slugs using a conservative generic conflict planner that flags every differing non-empty attribute and empty-primary fill for explicit `keep_from_leftover`/`skip_leftover_attributes` decisions while preserving `dry_run: true` default, `confirm: true` + `plan_fingerprint` re-diff gating, native `POST /v2/objects/{object}/records/merge`, and fail-closed refusal on non-object resources (`tasks`, `lists`, `notes`, `records`) (#1384)
+
 ## [2.3.0] - 2026-12-06
 
 **TL;DR for Users**: Completes full P2 public-API parity with the official Attio MCP server (80 canonical tools): adds Saved Views CRUD across objects and lists (`views_*`), Attio Beta Activities and Activity Records (`activities_*`, `activity_records_*`), cross-object fuzzy search (`records_fuzzy_search`), workspace-wide and custom-object `notes_list`, comment create/delete (`comments_create`, `comments_delete`), and list-entry single lookup, atomic upsert, and deals/custom-object support (`list_entries_get`, `list_entries_upsert`).

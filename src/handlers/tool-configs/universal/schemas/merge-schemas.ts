@@ -4,7 +4,7 @@ export const mergeRecordsSchema = {
     resource_type: {
       type: 'string' as const,
       description:
-        'Object type to merge. Supported: deals, people, companies. Tasks, lists, notes, and custom objects are refused.',
+        'Object type to merge. Supported: deals, people, companies, and custom workspace object slugs (generic dry-run conflict planner). Non-object resources (tasks, lists, notes, records) are refused.',
     },
     record_id: {
       type: 'string' as const,

@@ -145,6 +145,7 @@ function isDangerousFill(
   attribute: string,
   leftoverValue: unknown
 ): boolean {
+  if (policy.treatAllEmptyFillsAsDangerous) return true;
   if (policy.alwaysDangerousAttributes.has(attribute)) return true;
   return attribute === 'consent_to_contact' && isFalseValue(leftoverValue);
 }

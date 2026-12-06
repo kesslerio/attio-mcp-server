@@ -725,11 +725,15 @@ const TOOLS_WITH_DYNAMIC_RESOURCE_TYPES = new Set([
 const TOOLS_WITH_OPEN_SCHEMA_TARGETS = new Set([
   'records_get_attribute_options',
   'notes_list',
+  'records_merge',
 ]);
 
 const UNSAFE_IDENTIFIER_PATTERN = /[/?#\\]|\.\./;
 
-function validateOpenSchemaResourceType(resourceType: string): string {
+function validateOpenSchemaResourceType(
+  resourceType: string,
+  toolName?: string
+): string {
   const normalized = resourceType.trim().toLowerCase();
   if (!normalized || UNSAFE_IDENTIFIER_PATTERN.test(normalized)) {
     throw new UniversalValidationError(
@@ -743,7 +747,10 @@ function validateOpenSchemaResourceType(resourceType: string): string {
       }
     );
   }
-  if (normalized === UniversalResourceType.NOTES) {
+  if (
+    toolName === 'records_get_attribute_options' &&
+    normalized === UniversalResourceType.NOTES
+  ) {
     throw new UniversalValidationError(
       'notes does not support attribute options.',
       ErrorType.USER_ERROR,
@@ -856,7 +863,7 @@ export function validateUniversalToolParams(
     sanitizedParams.resource_type = TOOLS_WITH_OPEN_SCHEMA_TARGETS.has(
       resolvedName
     )
-      ? validateOpenSchemaResourceType(resourceType)
+      ? validateOpenSchemaResourceType(resourceType, toolName)
       : TOOLS_WITH_DYNAMIC_RESOURCE_TYPES.has(resolvedName)
         ? validateDynamicSearchResourceType(resourceType)
         : validateStandardResourceType(resourceType);
