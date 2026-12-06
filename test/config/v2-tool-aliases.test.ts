@@ -98,8 +98,9 @@ describe('v2 tool name migration', () => {
     // The v2 migration surface, static discovery, five conversation reads,
     // three thread/comment reads, two comment write tools, workspace identity
     // lookup, note get/update, four object/fuzzy-search/list schema tools, two
-    // list entry get/upsert tools, and three compound briefing tools.
-    expect(canonical).toHaveLength(68);
+    // list entry get/upsert tools, three compound briefing tools, and seven
+    // Activities API tools.
+    expect(canonical).toHaveLength(75);
 
     const aliases = migrationAliasMap();
     expect(aliases.size).toBe(44);

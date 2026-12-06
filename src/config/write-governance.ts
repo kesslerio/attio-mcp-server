@@ -440,6 +440,20 @@ function extractMutatedFieldTargets(
           fields: extractKeysFromPayloadObject(args.entryValues),
         },
       ];
+    case TOOL_NAMES.ACTIVITY_RECORDS_CREATE:
+    case TOOL_NAMES.ACTIVITY_RECORDS_UPDATE:
+    case TOOL_NAMES.ACTIVITY_RECORDS_UPSERT: {
+      const activityScope =
+        typeof args.activity === 'string' && args.activity.trim()
+          ? args.activity.trim().toLowerCase()
+          : 'activities';
+      return [
+        {
+          resourceType: activityScope,
+          fields: extractKeysFromPayloadObject(args.values),
+        },
+      ];
+    }
 
     case TOOL_NAMES.LIST_ENTRIES_MANAGE: {
       const fields = [

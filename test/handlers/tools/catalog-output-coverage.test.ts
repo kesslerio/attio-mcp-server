@@ -79,6 +79,15 @@ const MEMBER_SURFACE = [
 ];
 
 const BRIEFING_SURFACE = ['account_brief', 'deal_brief', 'person_brief'];
+const ACTIVITY_SURFACE = [
+  'activities_list',
+  'activities_get_attributes',
+  'activity_records_list',
+  'activity_records_get',
+  'activity_records_create',
+  'activity_records_update',
+  'activity_records_upsert',
+];
 
 const INVENTORY = [
   ...UNIVERSAL_SURFACE,
@@ -86,6 +95,7 @@ const INVENTORY = [
   ...OBJECT_SURFACE,
   ...MEMBER_SURFACE,
   ...BRIEFING_SURFACE,
+  ...ACTIVITY_SURFACE,
 ];
 
 const STATIC_SURFACE = ['aaa-health-check', 'diagnostics_get'];
