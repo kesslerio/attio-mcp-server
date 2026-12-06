@@ -1490,3 +1490,102 @@ export async function handleGetListAttributesOperation(
     );
   }
 }
+
+/**
+ * Handle getListEntry operations (GET /v2/lists/{list}/entries/{entry_id})
+ */
+export async function handleGetListEntryOperation(
+  request: CallToolRequest,
+  toolConfig: ToolConfig
+) {
+  const listId = request.params.arguments?.listId as string;
+  const entryId = request.params.arguments?.entryId as string;
+
+  if (!listId || typeof listId !== 'string' || !listId.trim()) {
+    return createErrorResult(
+      new Error('listId parameter is required'),
+      '/lists/entries',
+      'GET',
+      { status: 400, message: 'Missing required parameter: listId' }
+    );
+  }
+  if (!entryId || typeof entryId !== 'string' || !entryId.trim()) {
+    return createErrorResult(
+      new Error('entryId parameter is required'),
+      `/lists/${encodeURIComponent(listId.trim())}/entries`,
+      'GET',
+      { status: 400, message: 'Missing required parameter: entryId' }
+    );
+  }
+
+  try {
+    const result = await toolConfig.handler(listId, entryId);
+    return listToolResult(toolConfig, request, result);
+  } catch (error: unknown) {
+    if (error instanceof ResultEncodingError) throw error;
+    return createErrorResult(
+      error,
+      `/lists/${encodeURIComponent(listId.trim())}/entries/${encodeURIComponent(entryId.trim())}`,
+      'GET',
+      hasResponseData(error) ? error.response.data : {}
+    );
+  }
+}
+
+/**
+ * Handle upsertListEntry operations (PUT /v2/lists/{list}/entries)
+ */
+export async function handleUpsertListEntryOperation(
+  request: CallToolRequest,
+  toolConfig: ToolConfig
+) {
+  const listId = request.params.arguments?.listId as string;
+  const recordId = request.params.arguments?.recordId as string;
+  const objectType = request.params.arguments?.objectType as string;
+  const entryValues = request.params.arguments?.entryValues as
+    | Record<string, unknown>
+    | undefined;
+
+  if (!listId || typeof listId !== 'string' || !listId.trim()) {
+    return createErrorResult(
+      new Error('listId parameter is required'),
+      '/lists/entries',
+      'PUT',
+      { status: 400, message: 'Missing required parameter: listId' }
+    );
+  }
+  if (!recordId || typeof recordId !== 'string' || !recordId.trim()) {
+    return createErrorResult(
+      new Error('recordId parameter is required'),
+      `/lists/${encodeURIComponent(listId.trim())}/entries`,
+      'PUT',
+      { status: 400, message: 'Missing required parameter: recordId' }
+    );
+  }
+  if (!objectType || typeof objectType !== 'string' || !objectType.trim()) {
+    return createErrorResult(
+      new Error('objectType parameter is required'),
+      `/lists/${encodeURIComponent(listId.trim())}/entries`,
+      'PUT',
+      { status: 400, message: 'Missing required parameter: objectType' }
+    );
+  }
+
+  try {
+    const result = await toolConfig.handler(
+      listId,
+      recordId,
+      objectType,
+      entryValues
+    );
+    return listToolResult(toolConfig, request, result);
+  } catch (error: unknown) {
+    if (error instanceof ResultEncodingError) throw error;
+    return createErrorResult(
+      error,
+      `/lists/${encodeURIComponent(listId.trim())}/entries`,
+      'PUT',
+      hasResponseData(error) ? error.response.data : {}
+    );
+  }
+}

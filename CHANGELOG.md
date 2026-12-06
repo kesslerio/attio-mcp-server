@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **List entry single lookup and native upsert (`list_entries_get`, `list_entries_upsert`) plus deals/custom-object support** — adds `list_entries_get` (`GET /v2/lists/{list}/entries/{entry_id}`) and `list_entries_upsert` (`PUT /v2/lists/{list}/entries`) with UUID pre-validation, readable summaries, validated `structuredContent`, and `MCP_PROTECTED_FIELDS` enforcement, and lifts the `companies`/`people`-only restriction on `list_entries_add` and `list_entries_manage` so `deals` and custom object slugs work (#1377)
 - **Comment create and delete tools (`comments_create`, `comments_delete`)** — adds `comments_create` (`POST /v2/comments`) for replying to an existing `thread_id` or starting a new thread on a record (`object` + `record_id`) or list entry (`list` + `entry_id`), and `comments_delete` (`DELETE /v2/comments/{comment_id}`) with UUID pre-validation, `destructiveHint: true`, non-retry mutation safety, and validated `structuredContent` (#1376)
 
 ## [2.2.0] - 2026-12-05

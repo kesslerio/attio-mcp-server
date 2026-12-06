@@ -62,7 +62,9 @@ export {
   getAllLists,
   getListDetails,
   getListEntries,
+  getListEntry,
   addRecordToList,
+  upsertListEntry,
   removeRecordFromList,
   updateListEntry,
 } from './lists.js';

@@ -62,6 +62,8 @@ import {
   handleManageListEntryOperation,
   handleGetListDetailsOperation,
   handleGetListAttributesOperation,
+  handleGetListEntryOperation,
+  handleUpsertListEntryOperation,
   handleGetListEntriesOperation,
   handleFilterListEntriesOperation,
   handleAdvancedFilterListEntriesOperation,
@@ -292,6 +294,10 @@ export async function executeToolRequest(request: CallToolRequest) {
       result = await handleGetListDetailsOperation(request, toolConfig);
     } else if (toolType === 'getListAttributes') {
       result = await handleGetListAttributesOperation(request, toolConfig);
+    } else if (toolType === 'getListEntry') {
+      result = await handleGetListEntryOperation(request, toolConfig);
+    } else if (toolType === 'upsertListEntry') {
+      result = await handleUpsertListEntryOperation(request, toolConfig);
     } else if (toolType === 'getListEntries') {
       result = await handleGetListEntriesOperation(request, toolConfig);
     } else if (toolType === 'filterListEntries') {
