@@ -103,11 +103,29 @@ export const threadData = z.strictObject({
   comments: z.array(commentData),
 });
 
+export const commentDeleteData = z.strictObject({
+  comment_id: z.string(),
+  deleted: z.literal(true),
+});
+
 export type ActorData = z.infer<typeof actorData>;
 export type ParentRecordRef = z.infer<typeof parentRecordRef>;
 export type ParentEntryRef = z.infer<typeof parentEntryRef>;
 export type CommentData = z.infer<typeof commentData>;
 export type ThreadData = z.infer<typeof threadData>;
+export type CommentDeleteData = z.infer<typeof commentDeleteData>;
+
+export interface CreateCommentParams {
+  content: string;
+  format?: 'plaintext';
+  thread_id?: string;
+  object?: string;
+  record_id?: string;
+  list?: string;
+  entry_id?: string;
+  author_id?: string;
+  created_at?: string;
+}
 
 export interface ListThreadsParams {
   record_id?: string;
@@ -356,5 +374,126 @@ export async function getComment(
   );
   return {
     data: normalizeComment(parsed.data),
+  };
+}
+
+const invalidMutation =
+  'Attio rejected the comment request. Check the target identifiers, author_id, and content before retrying.';
+const mutationErrors: Record<number, string | undefined> = {
+  400: invalidMutation,
+  422: invalidMutation,
+  401: 'Attio rejected this credential. Reconnect with a valid credential.',
+  403: 'Attio denied this comment operation. Check the required write scopes (comment:read-write and record or list read scopes) and access.',
+  404: 'Attio could not find the target thread, record, list entry, or comment. Check the ID and your access.',
+  429: 'Attio rate-limited this comment operation. Retry shortly.',
+};
+
+async function mutateCommentEndpoint(
+  method: 'post' | 'delete',
+  path: string,
+  body?: Record<string, unknown>
+): Promise<unknown> {
+  // Never auto-retry uncertain mutations (P1) and keep diagnostics off to avoid logging comment text.
+  const client = createAttioClient({
+    bypassCache: true,
+    interceptors: { enableDiagnostics: false },
+  });
+  try {
+    const response =
+      method === 'post'
+        ? await client.post<unknown>(path, body)
+        : await client.delete<unknown>(path);
+    return response.data;
+  } catch (error) {
+    const status = getErrorStatus(error);
+    const message = status === undefined ? undefined : mutationErrors[status];
+    throw new ThreadReadError(
+      status ?? 502,
+      message ??
+        'Attio could not complete the comment operation. Verify state before retrying.'
+    );
+  }
+}
+
+export async function createComment(
+  params: CreateCommentParams
+): Promise<{ data: CommentData }> {
+  const content = params.content.trim();
+  if (!content) {
+    throw new ThreadReadError(400, 'Comment content cannot be empty.');
+  }
+
+  const hasThread = params.thread_id !== undefined;
+  const hasRecord = params.record_id !== undefined;
+  const hasObject = params.object !== undefined;
+  const hasEntry = params.entry_id !== undefined;
+  const hasList = params.list !== undefined;
+
+  if (hasRecord !== hasObject) {
+    throw new ThreadReadError(400, 'Supply record_id and object together.');
+  }
+  if (hasEntry !== hasList) {
+    throw new ThreadReadError(400, 'Supply entry_id and list together.');
+  }
+
+  const targetCount =
+    Number(hasThread) +
+    Number(hasRecord && hasObject) +
+    Number(hasEntry && hasList);
+  if (targetCount !== 1) {
+    throw new ThreadReadError(
+      400,
+      'Supply exactly one target: thread_id, record_id with object, or entry_id with list.'
+    );
+  }
+
+  const data: Record<string, unknown> = {
+    format: params.format ?? 'plaintext',
+    content,
+  };
+
+  if (params.thread_id !== undefined) {
+    data.thread_id = assertValidUuid(params.thread_id, 'thread_id');
+  } else if (params.record_id !== undefined && params.object !== undefined) {
+    data.record = {
+      object: params.object.trim(),
+      record_id: assertValidUuid(params.record_id, 'record_id'),
+    };
+  } else if (params.entry_id !== undefined && params.list !== undefined) {
+    data.entry = {
+      list: params.list.trim(),
+      entry_id: assertValidUuid(params.entry_id, 'entry_id'),
+    };
+  }
+
+  if (params.author_id !== undefined) {
+    data.author = {
+      type: 'workspace-member',
+      id: assertValidUuid(params.author_id, 'author_id'),
+    };
+  }
+  if (params.created_at !== undefined) {
+    data.created_at = params.created_at;
+  }
+
+  const parsed = parseUpstream(
+    rawCommentDetail,
+    await mutateCommentEndpoint('post', '/comments', { data })
+  );
+  return {
+    data: normalizeComment(parsed.data),
+  };
+}
+
+export async function deleteComment(
+  commentId: string
+): Promise<{ data: CommentDeleteData }> {
+  const normalizedId = assertValidUuid(commentId, 'comment_id');
+  await mutateCommentEndpoint('delete', `/comments/${normalizedId}`);
+  return {
+    data: {
+      comment_id: normalizedId,
+      deleted: true,
+    },
   };
 }

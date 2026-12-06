@@ -3,11 +3,15 @@ import { z } from 'zod';
 import {
   ThreadReadError,
   commentData,
+  commentDeleteData,
+  createComment,
+  deleteComment,
   getComment,
   getThread,
   listThreads,
   threadData,
   type CommentData,
+  type CommentDeleteData,
   type ThreadData,
 } from '@/api/operations/threads.js';
 import { TOOL_NAMES } from '@/constants/tool-names.js';
@@ -98,6 +102,71 @@ const threadGetInput = z.strictObject({
 });
 
 const commentGetInput = z.strictObject({
+  comment_id: commentIdSchema,
+});
+
+const commentWriteScopes =
+  'Requires comment:read-write, plus object_configuration:read and record_permission:read for record comments, or list_configuration:read and list_entry:read for list entry comments.';
+
+const commentCreateInput = z.strictObject({
+  content: z
+    .string()
+    .trim()
+    .min(1)
+    .max(10_000)
+    .describe('Plaintext comment body.'),
+  format: z
+    .enum(['plaintext'])
+    .default('plaintext')
+    .describe('Comment content format. Attio REST v2 accepts plaintext.'),
+  thread_id: threadIdSchema
+    .optional()
+    .describe(
+      'Existing Attio thread UUID to reply to. Mutually exclusive with record_id/object and entry_id/list.'
+    ),
+  object: z
+    .string()
+    .trim()
+    .min(1)
+    .max(128)
+    .optional()
+    .describe(
+      'Object slug or ID when starting a new thread on a record. Must be passed with record_id.'
+    ),
+  record_id: z
+    .guid()
+    .optional()
+    .describe(
+      'Record UUID when starting a new thread on a record. Must be passed with object.'
+    ),
+  list: z
+    .string()
+    .trim()
+    .min(1)
+    .max(128)
+    .optional()
+    .describe(
+      'List slug or ID when starting a new thread on a list entry. Must be passed with entry_id.'
+    ),
+  entry_id: z
+    .guid()
+    .optional()
+    .describe(
+      'List entry UUID when starting a new thread on a list entry. Must be passed with list.'
+    ),
+  author_id: z
+    .guid()
+    .optional()
+    .describe(
+      'Optional workspace member UUID to set as the comment author (required by Attio for workspace-level API tokens).'
+    ),
+  created_at: z.iso
+    .datetime({ offset: true })
+    .optional()
+    .describe('Optional ISO 8601 timestamp to backfill comment creation time.'),
+});
+
+const commentDeleteInput = z.strictObject({
   comment_id: commentIdSchema,
 });
 
@@ -275,6 +344,45 @@ export function formatCommentGetResult(result: unknown): string {
       error,
       'comments_get#format',
       'Error formatting comment'
+    );
+  }
+}
+
+export function formatCommentCreateResult(result: unknown): string {
+  try {
+    const envelope = result as { data?: CommentData };
+    const comment = envelope?.data;
+    if (!comment || typeof comment.comment_id !== 'string') {
+      throw new Error('Invalid created comment payload');
+    }
+    const parent = formatParentLabel(comment.record, comment.entry);
+    return `Created comment ${comment.comment_id} in thread ${comment.thread_id} (${parent}, author ${formatActorLabel(comment.author)}, created ${comment.created_at})\nContent (untrusted CRM data): ${sanitizePreview(comment.content_plaintext)}`;
+  } catch (error) {
+    return formatFallback(
+      error,
+      'comments_create#format',
+      'Error formatting created comment'
+    );
+  }
+}
+
+export function formatCommentDeleteResult(result: unknown): string {
+  try {
+    const envelope = result as { data?: CommentDeleteData };
+    const deleted = envelope?.data;
+    if (
+      !deleted ||
+      typeof deleted.comment_id !== 'string' ||
+      deleted.deleted !== true
+    ) {
+      throw new Error('Invalid comment delete payload');
+    }
+    return `Deleted comment ${deleted.comment_id}.`;
+  } catch (error) {
+    return formatFallback(
+      error,
+      'comments_delete#format',
+      'Error formatting deleted comment'
     );
   }
 }
@@ -495,7 +603,126 @@ const commentsGetTool = defineRead({
   read: ({ comment_id }) => getComment(comment_id),
 });
 
-const threadTools = [threadsListTool, threadsGetTool, commentsGetTool];
+function defineMutation<T>({
+  name,
+  resource,
+  capability,
+  boundaries,
+  constraints,
+  recovery,
+  destructive,
+  idempotent,
+  customObjectSlugs,
+  input,
+  example,
+  contract,
+  execute,
+  formatResult,
+}: {
+  name: string;
+  resource: string;
+  capability: string;
+  boundaries: string;
+  constraints: string;
+  recovery: string;
+  destructive: boolean;
+  idempotent: boolean;
+  customObjectSlugs: boolean;
+  input: z.ZodType<T>;
+  example: unknown;
+  contract: ReturnType<typeof resultContract>;
+  execute: (args: T) => Promise<unknown>;
+  formatResult: (result: unknown) => string;
+}) {
+  const config = {
+    name,
+    ...contract,
+    handler: (args: unknown) => execute(parseArgs(input, args)),
+    structuredOutput: (result: Record<string, unknown>) => result,
+    formatResult,
+  } satisfies ToolConfig;
+
+  const definition = defineOperationTool({
+    name,
+    inputSchema: {
+      ...z.toJSONSchema(input, { target: 'draft-7', io: 'input' }),
+      examples: [example],
+    } as Tool['inputSchema'],
+    facts: {
+      operation: {
+        action: 'write',
+        resourceTypes: [resource],
+        customObjectSlugs,
+        authRequired: true,
+        readOnly: false,
+        destructive,
+        idempotent,
+        pagination: {
+          kind: 'none',
+          supported: false,
+          cap: null,
+        },
+      },
+      guidance: {
+        capability,
+        boundaries,
+        constraints,
+        recovery,
+      },
+    },
+  });
+  return { config, definition };
+}
+
+const commentsCreateTool = defineMutation({
+  name: TOOL_NAMES.COMMENTS_CREATE,
+  resource: 'comments',
+  capability:
+    'Create a plaintext comment replying to an existing Attio thread or starting a new thread on a record or list entry.',
+  boundaries:
+    'edit or resolve existing comments, or target more than one thread/record/entry per call.',
+  constraints: `${commentWriteScopes} Supply exactly one target: thread_id, record_id with object, or entry_id with list. Never auto-retried on uncertain failure.`,
+  recovery:
+    'Verify comment:read-write scope and target UUIDs; read back the thread with threads_get before retrying after an uncertain error.',
+  destructive: false,
+  idempotent: false,
+  customObjectSlugs: true,
+  input: commentCreateInput,
+  example: {
+    thread_id: threadExample,
+    content: 'Following up after the renewal call.',
+  },
+  contract: resultContract(singular(commentData)),
+  formatResult: formatCommentCreateResult,
+  execute: (args) => createComment(args),
+});
+
+const commentsDeleteTool = defineMutation({
+  name: TOOL_NAMES.COMMENTS_DELETE,
+  resource: 'comments',
+  capability:
+    'Delete an Attio comment by UUID. Deleting the opening comment of a thread removes the entire thread.',
+  boundaries: 'edit comments or undo a completed deletion.',
+  constraints: `${commentWriteScopes} Pre-validates comment_id as a UUID. Never auto-retried on uncertain failure.`,
+  recovery:
+    'Verify comment:read-write scope and comment_id; inspect the thread with threads_get if deletion status is uncertain.',
+  destructive: true,
+  idempotent: true,
+  customObjectSlugs: false,
+  input: commentDeleteInput,
+  example: { comment_id: commentExample },
+  contract: resultContract(singular(commentDeleteData)),
+  formatResult: formatCommentDeleteResult,
+  execute: ({ comment_id }) => deleteComment(comment_id),
+});
+
+const threadTools = [
+  threadsListTool,
+  threadsGetTool,
+  commentsGetTool,
+  commentsCreateTool,
+  commentsDeleteTool,
+];
 
 export const threadToolConfigs = Object.fromEntries(
   threadTools.map(({ config }) => [config.name, config])
