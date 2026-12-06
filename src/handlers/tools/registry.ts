@@ -22,6 +22,7 @@ type ToolConfigResult = {
     | ResourceType
     | 'CONVERSATIONS'
     | 'THREADS'
+    | 'OBJECTS'
     | 'BRIEFINGS'
     | 'UNIVERSAL';
   toolConfig: ToolConfig;
@@ -57,6 +58,11 @@ import {
   threadToolConfigs,
   threadToolDefinitions,
 } from '@/handlers/tool-configs/threads.js';
+
+import {
+  objectToolConfigs,
+  objectToolDefinitions,
+} from '@/handlers/tool-configs/objects.js';
 
 import {
   briefingToolConfigs,
@@ -101,6 +107,7 @@ export const TOOL_CONFIGS: Record<string, Record<string, ToolConfig>> = {
   [ResourceType.WORKSPACE_MEMBERS]: workspaceMembersToolConfigs,
   CONVERSATIONS: conversationToolConfigs,
   THREADS: threadToolConfigs,
+  OBJECTS: objectToolConfigs,
   BRIEFINGS: briefingToolConfigs,
 };
 
@@ -116,6 +123,7 @@ export const TOOL_DEFINITIONS: Record<string, RegisteredToolDefinitions> = {
   [ResourceType.WORKSPACE_MEMBERS]: workspaceMembersToolDefinitions,
   CONVERSATIONS: conversationToolDefinitions,
   THREADS: threadToolDefinitions,
+  OBJECTS: objectToolDefinitions,
   BRIEFINGS: briefingToolDefinitions,
 };
 
@@ -187,6 +195,7 @@ export function findToolConfig(
     ...Object.values(ResourceType),
     'CONVERSATIONS',
     'THREADS',
+    'OBJECTS',
     'BRIEFINGS',
   ] as const) {
     const resourceConfig = TOOL_CONFIGS[resourceType];

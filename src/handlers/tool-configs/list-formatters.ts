@@ -747,5 +747,53 @@ export function formatListUpdateConfiguration(
   );
 }
 
+/** Format `lists_get_attributes` results. */
+export function formatListAttributes(
+  result: unknown,
+  args?: FormatArgs
+): string {
+  return safeFormat(
+    'lists_get_attributes',
+    'List attributes retrieved.',
+    () => {
+      const listRef = nonEmptyString(args?.listId);
+      const listLabel = listRef ? ` for list "${listRef}"` : '';
+      const attributes = Array.isArray(result)
+        ? result
+        : isRecord(result) && Array.isArray(result.data)
+          ? result.data
+          : null;
+
+      if (!attributes) {
+        throw new Error('Invalid list attributes payload');
+      }
+
+      if (attributes.length === 0) {
+        return `Found 0 attributes${listLabel}.`;
+      }
+
+      const lines = attributes.map((raw, index) => {
+        const attr = isRecord(raw) ? raw : {};
+        const title =
+          nonEmptyString(attr.title) ||
+          nonEmptyString(attr.name) ||
+          nonEmptyString(attr.api_slug) ||
+          'Unnamed';
+        const slug = nonEmptyString(attr.api_slug);
+        const type = nonEmptyString(attr.type) || 'unknown';
+        const flags: string[] = [];
+        if (attr.is_required === true) flags.push('required');
+        if (attr.is_multiselect === true) flags.push('multiselect');
+        if (attr.is_archived === true) flags.push('archived');
+        const slugText = slug && slug !== title ? ` [slug: ${slug}]` : '';
+        const flagText = flags.length > 0 ? ` (${flags.join(', ')})` : '';
+        return `${index + 1}. ${title}${slugText} — ${type}${flagText}`;
+      });
+
+      return `Found ${attributes.length} attribute(s)${listLabel}:\n${lines.join('\n')}`;
+    }
+  );
+}
+
 // Exported for targeted unit testing of redaction/value extraction helpers
 export { extractDisplayValue, redactIfSensitive };

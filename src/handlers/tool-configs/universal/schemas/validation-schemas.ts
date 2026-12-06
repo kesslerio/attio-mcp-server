@@ -58,6 +58,11 @@ export const getAttributeOptionsSchema = {
       description:
         'The attribute slug or ID (e.g., "channel", "stage", "categories")',
     },
+    list_id: {
+      type: 'string' as const,
+      description:
+        'List UUID or API slug when resource_type is "lists" (required for list attributes).',
+    },
     show_archived: {
       type: 'boolean' as const,
       default: false,
@@ -75,6 +80,15 @@ export const getAttributeOptionsSchema = {
       resource_type: 'deals',
       attribute: 'stage',
       show_archived: true,
+    },
+    {
+      resource_type: 'subscriptions',
+      attribute: 'plan_tier',
+    },
+    {
+      resource_type: 'lists',
+      list_id: 'sales-pipeline',
+      attribute: 'stage',
     },
   ],
 };

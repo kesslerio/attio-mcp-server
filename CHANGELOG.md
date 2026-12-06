@@ -9,8 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Read-only workspace object and list schema discovery tools (`objects_list`, `objects_get`, `lists_get_attributes`)** — expose `GET /v2/objects` (`objects_list`) and `GET /v2/objects/{object}` (`objects_get`) so agents can discover standard and custom workspace objects with `object_id`, `api_slug`, `singular_noun`, and `plural_noun`, plus `lists_get_attributes` (`GET /v2/lists/{list}/attributes`) for inspecting configured list attributes with read-only/idempotent annotations and validated structured output (#1373)
 - **Compound read-only briefing tools (`account_brief`, `deal_brief`, `person_brief`)** — fan out across Attio endpoints in parallel with bounded concurrency to return one token-budgeted human-readable summary plus validated `structuredContent` (record details, linked people/deals/company, interaction timestamps, recent notes, open-first threads, and recent meetings/call recordings). Surfaces partial constituent failures explicitly via `partial` and `section_errors` rather than returning silent empty arrays, validates UUIDs before calling Attio, and frames all CRM-authored text as untrusted data (#1382)
 - **MCP-boundary write governance (`MCP_READ_ONLY_MODE` and `MCP_PROTECTED_FIELDS`)** — adds operator-configured write controls enforced at discovery and dispatch before any upstream Attio request across both local stdio and Cloudflare Worker HTTP deployments. `MCP_READ_ONLY_MODE=true` filters `tools/list`, `capabilities_get`, and `attio://catalog/capabilities` to read-only tools (`readOnlyHint: true`, `mode: "read-only"`) and rejects non-read-only calls (including v1 call-only aliases). `MCP_PROTECTED_FIELDS` blocks mutations touching global or object-scoped field slugs (e.g. `owner,companies.owner,deals.arr,people.email_addresses`) across single writes, scoped writes, upserts, batches, merges, notes, and list-entry mutations, returning non-retryable structured `PERMISSION_DENIED` policy errors without leaking field values or secrets (#1383)
+
+### Changed
+
+- **`records_get_attribute_options` now supports custom object slugs and list identifiers across both `/options` and `/statuses`** — accepts workspace-discovered custom object slugs as well as `resource_type: "lists"` with `list_id`, automatically querying select `/options` and status `/statuses` endpoints while preserving `403`/`404` error statuses (#1373)
+
+### Fixed
+
+- **List attribute discovery now calls `GET /v2/lists/{list}/attributes` instead of invalid `/lists/attributes`** — removed the invalid path and silent 3-field hardcoded fallback in `src/objects/lists/attributes.ts` so upstream `403`/`404`/network errors propagate truthfully (#1373)
 
 ## [2.1.0] - 2026-12-05
 

@@ -321,10 +321,12 @@ export interface UniversalAttributesParams {
 /**
  * Universal get attribute options parameters
  * Used for retrieving valid options for select, multi-select, and status attributes
+ * on standard objects, custom objects, or lists.
  */
 export interface UniversalGetAttributeOptionsParams {
-  resource_type: UniversalResourceType;
+  resource_type: string;
   attribute: string;
+  list_id?: string;
   show_archived?: boolean;
 }
 

@@ -28,6 +28,9 @@ describe('findToolConfig in search-only mode', () => {
     for (const name of [
       'lists_list',
       'lists_get',
+      'lists_get_attributes',
+      'objects_list',
+      'objects_get',
       'list_entries_list',
       'list_entries_filter',
       'records_get_list_memberships',

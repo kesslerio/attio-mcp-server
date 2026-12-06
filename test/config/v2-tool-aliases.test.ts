@@ -97,8 +97,8 @@ describe('v2 tool name migration', () => {
     expect(new Set(canonical).size).toBe(canonical.length);
     // The v2 migration surface, static discovery, five conversation reads,
     // three thread/comment reads, workspace identity lookup, note get/update,
-    // and three compound briefing tools.
-    expect(canonical).toHaveLength(60);
+    // three object/list schema discovery tools, and three compound briefing tools.
+    expect(canonical).toHaveLength(63);
 
     const aliases = migrationAliasMap();
     expect(aliases.size).toBe(44);

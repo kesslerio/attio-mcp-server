@@ -674,6 +674,46 @@ const toolValidators: Record<string, ToolValidator> = {
     }
     return p;
   },
+  records_get_attribute_options: (p) => {
+    const resourceType = String(p.resource_type ?? '')
+      .trim()
+      .toLowerCase();
+    const listId = typeof p.list_id === 'string' ? p.list_id.trim() : undefined;
+
+    if (resourceType === UniversalResourceType.LISTS) {
+      if (!listId || UNSAFE_IDENTIFIER_PATTERN.test(listId)) {
+        throw new UniversalValidationError(
+          listId
+            ? 'Invalid parameter: list_id'
+            : 'Missing required parameter: list_id when resource_type is "lists"',
+          ErrorType.USER_ERROR,
+          {
+            field: 'list_id',
+            suggestion:
+              'Provide the list UUID or API slug (use lists_list to discover lists).',
+            example: `list_id: 'sales-pipeline'`,
+          }
+        );
+      }
+      p.list_id = listId;
+    } else if (
+      p.list_id !== undefined &&
+      p.list_id !== null &&
+      p.list_id !== ''
+    ) {
+      throw new UniversalValidationError(
+        'list_id is only valid when resource_type is "lists"',
+        ErrorType.USER_ERROR,
+        {
+          field: 'list_id',
+          suggestion:
+            'Set resource_type to "lists" when passing list_id, or omit list_id for object attributes.',
+        }
+      );
+    }
+
+    return p;
+  },
 };
 
 const TOOLS_WITH_DYNAMIC_RESOURCE_TYPES = new Set([
@@ -687,6 +727,41 @@ const TOOLS_WITH_DYNAMIC_RESOURCE_TYPES = new Set([
   'records_delete',
   'records_merge',
 ]);
+
+const TOOLS_WITH_OPEN_SCHEMA_TARGETS = new Set([
+  'records_get_attribute_options',
+]);
+
+const UNSAFE_IDENTIFIER_PATTERN = /[/?#\\]|\.\./;
+
+function validateOpenSchemaResourceType(resourceType: string): string {
+  const normalized = resourceType.trim().toLowerCase();
+  if (!normalized || UNSAFE_IDENTIFIER_PATTERN.test(normalized)) {
+    throw new UniversalValidationError(
+      `Invalid resource_type: '${resourceType}'`,
+      ErrorType.USER_ERROR,
+      {
+        field: 'resource_type',
+        suggestion:
+          'Provide a standard object (companies, people, deals, tasks), a custom object API slug or UUID, or "lists".',
+        httpStatusCode: HttpStatusCode.UNPROCESSABLE_ENTITY,
+      }
+    );
+  }
+  if (normalized === UniversalResourceType.NOTES) {
+    throw new UniversalValidationError(
+      'notes does not support attribute options.',
+      ErrorType.USER_ERROR,
+      {
+        field: 'resource_type',
+        suggestion:
+          'Use a standard object, custom object slug, or "lists" with list_id.',
+        httpStatusCode: HttpStatusCode.UNPROCESSABLE_ENTITY,
+      }
+    );
+  }
+  return normalized;
+}
 
 function validateStandardResourceType(resourceType: string): string {
   if (
@@ -783,11 +858,13 @@ export function validateUniversalToolParams(
   validateIdFields(sanitizedParams);
   if (sanitizedParams.resource_type) {
     const resourceType = String(sanitizedParams.resource_type);
-    sanitizedParams.resource_type = TOOLS_WITH_DYNAMIC_RESOURCE_TYPES.has(
+    sanitizedParams.resource_type = TOOLS_WITH_OPEN_SCHEMA_TARGETS.has(
       resolvedName
     )
-      ? validateDynamicSearchResourceType(resourceType)
-      : validateStandardResourceType(resourceType);
+      ? validateOpenSchemaResourceType(resourceType)
+      : TOOLS_WITH_DYNAMIC_RESOURCE_TYPES.has(resolvedName)
+        ? validateDynamicSearchResourceType(resourceType)
+        : validateStandardResourceType(resourceType);
   }
   // Advanced and batch searches share the records_search required-field
   // validator. The operation discriminant stays records_search; only the

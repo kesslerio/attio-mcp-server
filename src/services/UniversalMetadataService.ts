@@ -117,7 +117,21 @@ class UniversalMetadataFacade {
       }
 
       case UniversalResourceType.LISTS: {
-        result = await getListAttributes();
+        if (!record_id) {
+          throw Object.assign(
+            new Error(
+              'A list identifier (record_id) is required for list attributes. Use lists_get_attributes with a listId, or pass record_id.'
+            ),
+            { status: 400, code: 'VALIDATION_ERROR' }
+          );
+        }
+        const attributes = await getListAttributes(record_id);
+        result = {
+          attributes,
+          count: attributes.length,
+          resource_type: UniversalResourceType.LISTS,
+          list_id: record_id,
+        };
         break;
       }
 
@@ -195,8 +209,24 @@ class UniversalMetadataFacade {
       case UniversalResourceType.PEOPLE:
         return this.discoverAttributesForResourceType(resource_type, options);
 
-      case UniversalResourceType.LISTS:
-        return getListAttributes();
+      case UniversalResourceType.LISTS: {
+        if (!options?.objectSlug) {
+          throw Object.assign(
+            new Error(
+              'A list identifier (objectSlug) is required to discover list attributes. Use lists_get_attributes with a listId.'
+            ),
+            { status: 400, code: 'VALIDATION_ERROR' }
+          );
+        }
+        const attributes = await getListAttributes(options.objectSlug);
+        return {
+          attributes,
+          all: attributes,
+          count: attributes.length,
+          resource_type: UniversalResourceType.LISTS,
+          list_id: options.objectSlug,
+        };
+      }
 
       case UniversalResourceType.RECORDS: {
         if (options?.objectSlug) {
