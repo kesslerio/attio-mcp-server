@@ -202,7 +202,7 @@ export async function handleUniversalGetNotesPage(
   }
 
   // Validate key inputs early for clearer messages
-  if (!resource_type || !record_id) {
+  if (record_id && !resource_type) {
     throw new Error('Attio notes_list failed (400): invalid request');
   }
 
@@ -225,8 +225,8 @@ export async function handleUniversalGetNotesPage(
     while (collected.length < limit + 1) {
       const fetchSize = Math.min(limit + 1 - collected.length, 50);
       const response = await listNotes({
-        parent_object: resource_type,
-        parent_record_id: record_id,
+        ...(resource_type ? { parent_object: resource_type } : {}),
+        ...(record_id ? { parent_record_id: record_id } : {}),
         limit: fetchSize,
         offset: requestOffset + collected.length,
         ...(upstreamCursor && collected.length === 0

@@ -1,10 +1,14 @@
 import type { Tool } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import {
+  FUZZY_SEARCH_MAX_LIMIT,
   ObjectReadError,
+  fuzzySearchRecordData,
   getObject,
   listObjects,
   objectData,
+  searchRecordsFuzzy,
+  type FuzzySearchRecordData,
   type ObjectData,
 } from '@/api/operations/objects.js';
 import { TOOL_NAMES } from '@/constants/tool-names.js';
@@ -31,6 +35,32 @@ const objectGetInput = z.strictObject({
     .max(128)
     .describe(
       'Object API slug (for example companies, deals, or a custom object slug) or object UUID.'
+    ),
+});
+
+const recordsFuzzySearchInput = z.strictObject({
+  query: z
+    .string()
+    .trim()
+    .min(1)
+    .max(256)
+    .describe('Fuzzy search query string (name, domain, email, or keyword).'),
+  objects: z
+    .array(z.string().trim().min(1).max(128))
+    .min(1)
+    .max(20)
+    .optional()
+    .describe(
+      'Object API slugs or UUIDs to search across (defaults to ["companies", "people", "deals"]).'
+    ),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(FUZZY_SEARCH_MAX_LIMIT)
+    .default(10)
+    .describe(
+      `Maximum results to return (1-${FUZZY_SEARCH_MAX_LIMIT}, default 10).`
     ),
 });
 
@@ -219,7 +249,108 @@ const objectsGetTool = defineObjectRead({
   read: ({ object }) => getObject(object),
 });
 
-const objectTools = [objectsListTool, objectsGetTool];
+export function formatRecordsFuzzySearchResult(result: unknown): string {
+  try {
+    const envelope = result as { data?: FuzzySearchRecordData[] };
+    const matches = Array.isArray(envelope?.data) ? envelope.data : null;
+    if (!matches) {
+      throw new Error('Invalid fuzzy search payload');
+    }
+    if (matches.length === 0) {
+      return 'Found 0 matching records across objects.';
+    }
+    const lines = matches.map((item, index) => {
+      const slug = item.object_slug || item.object_id;
+      const text = item.record_text
+        ? JSON.stringify(item.record_text.replace(/\s+/g, ' ').trim())
+        : '"(untitled)"';
+      const extras: string[] = [];
+      if (item.domains.length > 0)
+        extras.push(`domains: ${item.domains.join(', ')}`);
+      if (item.email_addresses.length > 0)
+        extras.push(`emails: ${item.email_addresses.join(', ')}`);
+      const extraSuffix = extras.length > 0 ? ` | ${extras.join('; ')}` : '';
+      return `${index + 1}. [${slug}] ${text} (id: ${item.record_id})${extraSuffix}`;
+    });
+    return `Found ${matches.length} matching record(s) (untrusted CRM data):\n${lines.join('\n')}`;
+  } catch (error) {
+    return formatFallback(
+      error,
+      'records_fuzzy_search#format',
+      'Error formatting fuzzy search results'
+    );
+  }
+}
+
+const recordsFuzzySearchTool = (() => {
+  const contract = resultContract(
+    collection(fuzzySearchRecordData).required({ pagination: true })
+  );
+  const config = {
+    name: TOOL_NAMES.RECORDS_FUZZY_SEARCH,
+    ...contract,
+    handler: async (args: unknown) => {
+      const parsed = parseArgs(recordsFuzzySearchInput, args);
+      const { data } = await searchRecordsFuzzy(parsed);
+      return {
+        data,
+        count: data.length,
+        next_cursor: null,
+        pagination: boundedPaginationMetadata(false),
+      };
+    },
+    structuredOutput: (result: Record<string, unknown>) => result,
+    formatResult: formatRecordsFuzzySearchResult,
+  } satisfies ToolConfig;
+
+  const jsonSchema = z.toJSONSchema(recordsFuzzySearchInput, {
+    target: 'draft-7',
+    io: 'input',
+  });
+  const definition = defineOperationTool({
+    name: TOOL_NAMES.RECORDS_FUZZY_SEARCH,
+    inputSchema: {
+      ...jsonSchema,
+      examples: [
+        { query: 'Acme', objects: ['companies', 'people', 'deals'], limit: 10 },
+      ],
+    } as Tool['inputSchema'],
+    facts: {
+      operation: {
+        action: 'search',
+        resourceTypes: ['companies', 'people', 'deals'],
+        customObjectSlugs: true,
+        authRequired: true,
+        readOnly: true,
+        destructive: false,
+        idempotent: true,
+        pagination: {
+          kind: 'none',
+          supported: false,
+          cap: FUZZY_SEARCH_MAX_LIMIT,
+        },
+      },
+      guidance: {
+        capability:
+          'Run native cross-object fuzzy search across standard and custom Attio objects via POST /v2/objects/records/search.',
+        boundaries:
+          'mutate records or paginate beyond the 25-result Attio cap.',
+        constraints:
+          'Requires record_permission:read and object_configuration:read scopes. Defaults to ["companies", "people", "deals"] when objects is omitted.',
+        recovery:
+          'Use objects_list to verify custom object slugs, or records_search for structured filters and cursor pagination.',
+        alternatives: [
+          'records_search',
+          'records_search_advanced',
+          'objects_list',
+        ],
+      },
+    },
+  });
+  return { config, definition };
+})();
+
+const objectTools = [objectsListTool, objectsGetTool, recordsFuzzySearchTool];
 
 export const objectToolConfigs = Object.fromEntries(
   objectTools.map(({ config }) => [config.name, config])

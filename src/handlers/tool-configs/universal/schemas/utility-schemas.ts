@@ -46,10 +46,14 @@ export const getNotesSchema = {
   properties: {
     resource_type: {
       type: 'string' as const,
-      enum: Object.values(UniversalResourceType),
-      description: 'Resource type (optional)',
+      description:
+        'Optional parent object slug or ID (e.g., companies, people, deals, or a custom object slug). Omit both resource_type and record_id to list workspace-wide notes.',
     },
-    record_id: { type: 'string' as const, description: 'Record ID (optional)' },
+    record_id: {
+      type: 'string' as const,
+      description:
+        'Optional parent record UUID. When provided, resource_type must also be supplied.',
+    },
     limit: {
       type: 'number' as const,
       description: 'Max notes',

@@ -183,9 +183,12 @@ export const listNotesConfig: UniversalToolConfig<
       ) as UniversalGetNotesParams;
 
       const recordId = sanitizedParams.record_id;
-      if (!recordId || typeof recordId !== 'string' || !isValidUUID(recordId)) {
+      if (
+        recordId !== undefined &&
+        (typeof recordId !== 'string' || !isValidUUID(recordId))
+      ) {
         throw new Error(
-          `Invalid record_id: must be a UUID. Got: ${recordId ?? 'undefined'}`
+          `Invalid record_id: must be a UUID. Got: ${String(recordId)}`
         );
       }
 
