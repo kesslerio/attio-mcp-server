@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Comment create and delete tools (`comments_create`, `comments_delete`)** — adds `comments_create` (`POST /v2/comments`) for replying to an existing `thread_id` or starting a new thread on a record (`object` + `record_id`) or list entry (`list` + `entry_id`), and `comments_delete` (`DELETE /v2/comments/{comment_id}`) with UUID pre-validation, `destructiveHint: true`, non-retry mutation safety, and validated `structuredContent` (#1376)
+
 ## [2.2.0] - 2026-12-05
 
 **TL;DR for Users**: Adds MCP-boundary write governance (`MCP_READ_ONLY_MODE` and `MCP_PROTECTED_FIELDS`), compound read-only briefing tools (`account_brief`, `deal_brief`, `person_brief`), and workspace object/list schema discovery (`objects_list`, `objects_get`, `lists_get_attributes`, plus custom object and list option/status lookups).

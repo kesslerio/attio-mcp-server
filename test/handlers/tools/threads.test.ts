@@ -10,6 +10,8 @@ import {
   listThreads,
 } from '@/api/operations/threads.js';
 import {
+  formatCommentCreateResult,
+  formatCommentDeleteResult,
   formatCommentGetResult,
   formatThreadGetResult,
   formatThreadsListResult,
@@ -78,10 +80,14 @@ function makeRawThread(
 }
 
 const get = vi.fn();
+const post = vi.fn();
+const del = vi.fn();
 
 function installMock() {
   vi.mocked(createAttioClient).mockReturnValue({
     get,
+    post,
+    delete: del,
   } as unknown as ReturnType<typeof createAttioClient>);
 }
 
@@ -272,16 +278,19 @@ describe('thread and comment tool discovery and dispatch', () => {
       expect(tool?.outputSchema).toBeDefined();
     }
 
-    // No write or delete thread/comment tools in v1
-    const writeOrDelete = full.filter(
-      (entry) =>
-        /(thread|comment)/i.test(entry.name) && !names.includes(entry.name)
-    );
-    expect(writeOrDelete).toEqual([]);
+    // Thread/comment write surface is explicitly limited to comments_create and comments_delete (#1376)
+    const writeOrDelete = full
+      .filter(
+        (entry) =>
+          /(thread|comment)/i.test(entry.name) && !names.includes(entry.name)
+      )
+      .map((entry) => entry.name)
+      .sort();
+    expect(writeOrDelete).toEqual(['comments_create', 'comments_delete']);
 
     vi.stubEnv('ATTIO_MCP_TOOL_MODE', 'search');
     const searchNames = getToolsListPayload().tools.map((tool) => tool.name);
-    for (const name of names) {
+    for (const name of [...names, 'comments_create', 'comments_delete']) {
       expect(searchNames, name).not.toContain(name);
     }
   });
@@ -601,5 +610,175 @@ describe('thread and comment tool discovery and dispatch', () => {
     expect(typeof formatThreadsListResult(null)).toBe('string');
     expect(typeof formatThreadGetResult(null)).toBe('string');
     expect(typeof formatCommentGetResult(null)).toBe('string');
+    expect(typeof formatCommentCreateResult(null)).toBe('string');
+    expect(typeof formatCommentDeleteResult(null)).toBe('string');
+  });
+
+  describe('comments_create and comments_delete (#1376)', () => {
+    afterEach(() => {
+      post.mockReset();
+      del.mockReset();
+    });
+
+    it('advertises comments_create and comments_delete with expected annotations and no top-level oneOf/anyOf', () => {
+      vi.stubEnv('ATTIO_MCP_TOOL_MODE', 'full');
+      const tools = getToolsListPayload().tools;
+      const createDef = tools.find((t) => t.name === 'comments_create');
+      const deleteDef = tools.find((t) => t.name === 'comments_delete');
+
+      expect(createDef).toBeDefined();
+      expect(createDef?.annotations).toMatchObject({
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+      });
+      expect(createDef?.inputSchema).not.toHaveProperty('oneOf');
+      expect(createDef?.inputSchema).not.toHaveProperty('anyOf');
+
+      expect(deleteDef).toBeDefined();
+      expect(deleteDef?.annotations).toMatchObject({
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+      });
+    });
+
+    it('creates a reply on an existing thread and validates structuredContent', async () => {
+      vi.stubEnv('ATTIO_MCP_TOOL_MODE', 'full');
+      installMock();
+      const validator = new AjvJsonSchemaValidator();
+      const createDef = getToolsListPayload().tools.find(
+        (t) => t.name === 'comments_create'
+      )!;
+
+      post.mockResolvedValueOnce({
+        data: { data: makeRawComment({ content_plaintext: 'Reply text' }) },
+      });
+
+      const result = await call('comments_create', {
+        thread_id: threadId,
+        content: 'Reply text',
+        author_id: memberId,
+        created_at: '2026-12-05T10:00:00Z',
+      });
+
+      expect(result.isError).toBe(false);
+      expect(post).toHaveBeenCalledTimes(1);
+      expect(post).toHaveBeenCalledWith('/comments', {
+        data: {
+          format: 'plaintext',
+          content: 'Reply text',
+          thread_id: threadId,
+          author: { type: 'workspace-member', id: memberId },
+          created_at: '2026-12-05T10:00:00Z',
+        },
+      });
+      expect(
+        validator.getValidator(createDef.outputSchema!)(
+          result.structuredContent
+        ).valid
+      ).toBe(true);
+    });
+
+    it('starts a new comment thread on a record or list entry', async () => {
+      vi.stubEnv('ATTIO_MCP_TOOL_MODE', 'full');
+      installMock();
+
+      post.mockResolvedValueOnce({
+        data: { data: makeRawComment({ content_plaintext: 'Record note' }) },
+      });
+      const recRes = await call('comments_create', {
+        object: 'companies',
+        record_id: recordId,
+        content: 'Record note',
+      });
+      expect(recRes.isError).toBe(false);
+      expect(post).toHaveBeenLastCalledWith('/comments', {
+        data: {
+          format: 'plaintext',
+          content: 'Record note',
+          record: { object: 'companies', record_id: recordId },
+        },
+      });
+
+      post.mockResolvedValueOnce({
+        data: { data: makeRawComment({ content_plaintext: 'Entry note' }) },
+      });
+      const entryRes = await call('comments_create', {
+        list: listId,
+        entry_id: entryId,
+        content: 'Entry note',
+      });
+      expect(entryRes.isError).toBe(false);
+      expect(post).toHaveBeenLastCalledWith('/comments', {
+        data: {
+          format: 'plaintext',
+          content: 'Entry note',
+          entry: { list: listId, entry_id: entryId },
+        },
+      });
+    });
+
+    it('rejects invalid or ambiguous targets on comments_create before hitting Attio', async () => {
+      vi.stubEnv('ATTIO_MCP_TOOL_MODE', 'full');
+      installMock();
+
+      const none = await call('comments_create', { content: 'Missing target' });
+      expect(none.isError).toBe(true);
+
+      const partialRecord = await call('comments_create', {
+        record_id: recordId,
+        content: 'Missing object',
+      });
+      expect(partialRecord.isError).toBe(true);
+
+      const partialEntry = await call('comments_create', {
+        entry_id: entryId,
+        content: 'Missing list',
+      });
+      expect(partialEntry.isError).toBe(true);
+
+      const both = await call('comments_create', {
+        thread_id: threadId,
+        object: 'companies',
+        record_id: recordId,
+        content: 'Ambiguous',
+      });
+      expect(both.isError).toBe(true);
+
+      expect(post).not.toHaveBeenCalled();
+    });
+
+    it('deletes a comment by UUID, rejects invalid UUIDs, and never retries mutations', async () => {
+      vi.stubEnv('ATTIO_MCP_TOOL_MODE', 'full');
+      installMock();
+      const validator = new AjvJsonSchemaValidator();
+      const deleteDef = getToolsListPayload().tools.find(
+        (t) => t.name === 'comments_delete'
+      )!;
+
+      const badUuid = await call('comments_delete', {
+        comment_id: 'not-a-uuid',
+      });
+      expect(badUuid.isError).toBe(true);
+      expect(del).not.toHaveBeenCalled();
+
+      del.mockResolvedValueOnce({ data: {} });
+      const ok = await call('comments_delete', { comment_id: commentId });
+      expect(ok.isError).toBe(false);
+      expect(del).toHaveBeenCalledWith(`/comments/${commentId}`);
+      expect(
+        validator.getValidator(deleteDef.outputSchema!)(ok.structuredContent)
+          .valid
+      ).toBe(true);
+
+      for (const status of [400, 403, 404, 500]) {
+        del.mockRejectedValueOnce({ response: { status } });
+        const failed = await call('comments_delete', { comment_id: commentId });
+        expect(failed.isError).toBe(true);
+      }
+      // 1 success + 4 errors = 5 calls total (0 automatic retries)
+      expect(del).toHaveBeenCalledTimes(5);
+    });
   });
 });
