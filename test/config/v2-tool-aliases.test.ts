@@ -99,9 +99,9 @@ describe('v2 tool name migration', () => {
     // three thread/comment reads, two comment write tools, workspace identity
     // lookup, note get/update, four object/fuzzy-search/list schema tools, two
     // list entry get/upsert tools, three compound briefing tools, seven
-    // Activities API tools, five Saved Views CRUD tools, batch rollback, and
-    // three email metadata/body tools.
-    expect(canonical).toHaveLength(84);
+    // Activities API tools, five Saved Views CRUD tools, batch rollback, three
+    // email metadata/body tools, and three read-only file lookup tools.
+    expect(canonical).toHaveLength(87);
 
     const aliases = migrationAliasMap();
     expect(aliases.size).toBe(44);
