@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-05
+
+**TL;DR for Users**: Adds MCP-boundary write governance (`MCP_READ_ONLY_MODE` and `MCP_PROTECTED_FIELDS`), compound read-only briefing tools (`account_brief`, `deal_brief`, `person_brief`), and workspace object/list schema discovery (`objects_list`, `objects_get`, `lists_get_attributes`, plus custom object and list option/status lookups).
+
 ### Added
 
 - **Read-only workspace object and list schema discovery tools (`objects_list`, `objects_get`, `lists_get_attributes`)** — expose `GET /v2/objects` (`objects_list`) and `GET /v2/objects/{object}` (`objects_get`) so agents can discover standard and custom workspace objects with `object_id`, `api_slug`, `singular_noun`, and `plural_noun`, plus `lists_get_attributes` (`GET /v2/lists/{list}/attributes`) for inspecting configured list attributes with read-only/idempotent annotations and validated structured output (#1373)
@@ -1085,7 +1089,8 @@ Users upgrading from v0.1.x should note:
 - Troubleshooting guides
 - Development and contribution guidelines
 
-[Unreleased]: https://github.com/kesslerio/attio-mcp-server/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/kesslerio/attio-mcp-server/compare/v2.2.0...HEAD
+[2.2.0]: https://github.com/kesslerio/attio-mcp-server/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/kesslerio/attio-mcp-server/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/kesslerio/attio-mcp-server/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/kesslerio/attio-mcp-server/compare/v1.8.0...v2.0.0
