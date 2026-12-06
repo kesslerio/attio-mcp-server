@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-06
+
+**TL;DR for Users**: Reaches 100% public REST v2 parity with the official Attio MCP server (93 canonical tools) and expands autonomous-agent safety: adds custom-object `records_merge`, opt-in encrypted batch rollback snapshots (`records_batch_rollback`), email metadata + opt-in mailbox bridge (`emails_list_metadata`, `emails_search_bodies`, `emails_get_body`), read-only file lookup (`files_list`, `files_get`, `files_get_download`), Particle SQL (`sql_query`), meeting/call-recording writes, `PUT` multiselect overwrite, and `notes_update` append/prepend modes.
+
 ### Added
 
 - **Power-user REST v2 tools: Particle SQL (`sql_query`), meeting/call-recording writes (`meetings_create`, `meetings_update`, `meetings_delete`, `call_recordings_create`, `call_recordings_delete`), `overwrite_multiselect` PUT mode, and `notes_update` append/prepend modes** — adds read-only Particle SQL (`POST /v2/sql`) with Ultra-plan gating guidance, non-retrying meeting and call-recording write/delete tools with UUID pre-validation, optional `overwrite_multiselect: true` (`PUT`) on `records_update` and `list_entries_update`, and `mode: 'replace' | 'append' | 'prepend'` on `notes_update` (#1379)
@@ -1109,7 +1113,8 @@ Users upgrading from v0.1.x should note:
 - Troubleshooting guides
 - Development and contribution guidelines
 
-[Unreleased]: https://github.com/kesslerio/attio-mcp-server/compare/v2.3.0...HEAD
+[Unreleased]: https://github.com/kesslerio/attio-mcp-server/compare/v2.4.0...HEAD
+[2.4.0]: https://github.com/kesslerio/attio-mcp-server/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/kesslerio/attio-mcp-server/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/kesslerio/attio-mcp-server/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/kesslerio/attio-mcp-server/compare/v2.0.1...v2.1.0

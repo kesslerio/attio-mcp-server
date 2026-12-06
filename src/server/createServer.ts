@@ -77,7 +77,7 @@ export const configSchema = z.object({
 
 const SERVER_INFO = {
   name: 'attio-mcp-server',
-  version: '2.3.0',
+  version: '2.4.0',
 } as const;
 
 /**
