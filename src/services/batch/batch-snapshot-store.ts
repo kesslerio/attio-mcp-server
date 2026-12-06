@@ -44,7 +44,7 @@ export class BatchSnapshotError extends Error {
   }
 }
 
-let ephemeralProcessSecret: Buffer = randomBytes(32);
+let ephemeralProcessSecret: Buffer | null = null;
 
 function getMasterKeyMaterial(): Buffer {
   const keyringRaw = process.env.CURSOR_KEYRING?.trim();
@@ -63,6 +63,9 @@ function getMasterKeyMaterial(): Buffer {
     } catch {
       // Fall back to ephemeral process-local secret when keyring JSON is absent/unparseable.
     }
+  }
+  if (!ephemeralProcessSecret) {
+    ephemeralProcessSecret = randomBytes(32);
   }
   return ephemeralProcessSecret;
 }
