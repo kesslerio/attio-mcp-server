@@ -92,10 +92,12 @@ function deriveKeys(): { encKey: Buffer; macKey: Buffer } {
 }
 
 /**
- * Computes a deterministic, non-reversible fingerprint of the active requesting
- * principal so snapshots are strictly tenant-bound.
+ * Computes a keyed, non-reversible fingerprint of the active requesting
+ * principal using HMAC-SHA256 with the derived MAC key so snapshots are
+ * strictly tenant-bound.
  */
-export function resolveCurrentPrincipalHash(): string {
+export function resolveCurrentPrincipalHash(macKey?: Buffer): string {
+  const key = macKey ?? deriveKeys().macKey;
   const ctx = getClientContext();
   const rawCredential =
     (typeof ctx?.apiKey === 'string' && ctx.apiKey) ||
@@ -104,7 +106,7 @@ export function resolveCurrentPrincipalHash(): string {
     process.env.ATTIO_ACCESS_TOKEN ||
     process.env.ATTIO_API_KEY ||
     'anonymous-local-principal';
-  return createHash('sha256')
+  return createHmac('sha256', key)
     .update(`principal:${rawCredential}`, 'utf8')
     .digest('hex');
 }
@@ -165,8 +167,8 @@ export function createBatchSnapshot(
 
   const id = randomBytes(16).toString('hex');
   const expiresAtMs = nowMs + ttlMs;
-  const principalHash = resolveCurrentPrincipalHash();
   const { encKey, macKey } = deriveKeys();
+  const principalHash = resolveCurrentPrincipalHash(macKey);
 
   const fullPayload: BatchSnapshotPayload = {
     ...payload,
@@ -225,7 +227,7 @@ export function readBatchSnapshot(
     );
   }
 
-  const currentPrincipal = resolveCurrentPrincipalHash();
+  const currentPrincipal = resolveCurrentPrincipalHash(macKey);
   const a = Buffer.from(stored.principal_hash, 'utf8');
   const b = Buffer.from(currentPrincipal, 'utf8');
   if (a.length !== b.length || !timingSafeEqual(a, b)) {
