@@ -63,7 +63,7 @@ describe('addRecordToList Tests', () => {
     const recordId = 'test-record-id';
 
     await expect(addRecordToList(listId, recordId, '')).rejects.toThrow(
-      'Object type is required: Must be a non-empty string (e.g., "companies", "people")'
+      'Object type is required: Must be a non-empty string (e.g., "companies", "people", "deals", or a custom object slug)'
     );
   });
 
@@ -128,8 +128,8 @@ describe('addRecordToList Tests', () => {
 
   it('should throw an error for invalid objectType', async () => {
     await expect(
-      addRecordToList('valid-list-id', 'valid-record-id', 'invalid-type')
-    ).rejects.toThrow(/Invalid object type.+Must be one of/);
+      addRecordToList('valid-list-id', 'valid-record-id', '../invalid')
+    ).rejects.toThrow(/Invalid object type/);
   });
 
   it('should accept valid ResourceType values', async () => {

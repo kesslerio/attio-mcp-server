@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-06
+
+**TL;DR for Users**: Completes full P2 public-API parity with the official Attio MCP server (80 canonical tools): adds Saved Views CRUD across objects and lists (`views_*`), Attio Beta Activities and Activity Records (`activities_*`, `activity_records_*`), cross-object fuzzy search (`records_fuzzy_search`), workspace-wide and custom-object `notes_list`, comment create/delete (`comments_create`, `comments_delete`), and list-entry single lookup, atomic upsert, and deals/custom-object support (`list_entries_get`, `list_entries_upsert`).
+
 ### Added
 
 - **Saved Views CRUD tools across objects and lists (`views_list`, `views_get`, `views_create`, `views_update`, `views_delete`)** — unified by `target` (`objects` | `lists`) and `identifier` (object/list slug or UUID), with UUID pre-validation, accurate read/write/destructive annotations, non-retry mutation safety (P1), concise summaries, and Zod-validated `structuredContent` (#1375)
@@ -1097,7 +1101,8 @@ Users upgrading from v0.1.x should note:
 - Troubleshooting guides
 - Development and contribution guidelines
 
-[Unreleased]: https://github.com/kesslerio/attio-mcp-server/compare/v2.2.0...HEAD
+[Unreleased]: https://github.com/kesslerio/attio-mcp-server/compare/v2.3.0...HEAD
+[2.3.0]: https://github.com/kesslerio/attio-mcp-server/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/kesslerio/attio-mcp-server/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/kesslerio/attio-mcp-server/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/kesslerio/attio-mcp-server/compare/v2.0.0...v2.0.1
