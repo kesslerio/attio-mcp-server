@@ -155,3 +155,124 @@ export async function getObject(
     data: normalizeObject(parsed.data),
   };
 }
+
+export const FUZZY_SEARCH_DEFAULT_OBJECTS = [
+  'companies',
+  'people',
+  'deals',
+] as const;
+export const FUZZY_SEARCH_MAX_LIMIT = 25;
+
+const rawFuzzySearchMatch = z.object({
+  id: z.object({
+    workspace_id: z.string().optional(),
+    object_id: z.string(),
+    record_id: z.string(),
+  }),
+  record_text: z.string().nullable().optional(),
+  record_image: z.string().nullable().optional(),
+  object_slug: z.string().nullable().optional(),
+  domains: z.array(z.string()).optional(),
+  email_addresses: z.array(z.string()).optional(),
+  phone_numbers: z.array(z.string()).optional(),
+});
+
+const rawFuzzySearchResponse = z.object({
+  data: z.array(rawFuzzySearchMatch),
+});
+
+export const fuzzySearchRecordData = z.strictObject({
+  record_id: z.string(),
+  object_id: z.string(),
+  workspace_id: z.string().nullable(),
+  object_slug: z.string().nullable(),
+  record_text: z.string().nullable(),
+  record_image: z.string().nullable(),
+  domains: z.array(z.string()),
+  email_addresses: z.array(z.string()),
+  phone_numbers: z.array(z.string()),
+});
+
+export type FuzzySearchRecordData = z.infer<typeof fuzzySearchRecordData>;
+
+export interface SearchRecordsFuzzyParams {
+  query: string;
+  objects?: string[];
+  limit?: number;
+}
+
+const fuzzySearchErrors: Record<number, string | undefined> = {
+  400: 'Attio rejected the fuzzy search request. Check query, objects, and limit (1-25) before retrying.',
+  422: 'Attio rejected the fuzzy search request. Check query, objects, and limit (1-25) before retrying.',
+  401: 'Attio rejected this credential. Reconnect with a valid credential.',
+  403: 'Attio denied this search. Check record_permission:read and object_configuration:read scopes.',
+  404: 'One or more requested objects could not be found. Use objects_list to discover valid object slugs.',
+  429: 'Attio rate-limited this search. Retry shortly.',
+};
+
+/**
+ * Cross-object fuzzy search via POST /v2/objects/records/search.
+ */
+export async function searchRecordsFuzzy(
+  params: SearchRecordsFuzzyParams
+): Promise<{ data: FuzzySearchRecordData[] }> {
+  const query = params.query.trim();
+  if (!query) {
+    throw new ObjectReadError(400, 'Search query cannot be empty.');
+  }
+
+  const objects = (
+    params.objects && params.objects.length > 0
+      ? params.objects
+      : [...FUZZY_SEARCH_DEFAULT_OBJECTS]
+  ).map(assertValidObjectIdentifier);
+
+  const limit = Math.min(
+    Math.max(params.limit ?? 10, 1),
+    FUZZY_SEARCH_MAX_LIMIT
+  );
+
+  const client = createAttioClient({
+    bypassCache: true,
+    interceptors: { enableDiagnostics: false },
+  });
+
+  let rawResponse: unknown;
+  try {
+    const response = await callWithRetry(
+      () =>
+        client.post<unknown>('/objects/records/search', {
+          query,
+          objects,
+          request_as: { type: 'workspace' },
+          limit,
+        }),
+      undefined,
+      { uncertainMutation: false }
+    );
+    rawResponse = response.data;
+  } catch (error) {
+    const status = resolveHttpStatus(error);
+    const message =
+      status === undefined ? undefined : fuzzySearchErrors[status];
+    throw new ObjectReadError(
+      status ?? 502,
+      message ?? 'Attio could not complete the fuzzy search. Retry later.'
+    );
+  }
+
+  const parsed = parseUpstream(rawFuzzySearchResponse, rawResponse);
+  return {
+    data: parsed.data.map((item) => ({
+      record_id: item.id.record_id,
+      object_id: item.id.object_id,
+      workspace_id: item.id.workspace_id ?? null,
+      object_slug: item.object_slug ?? null,
+      record_text: item.record_text ?? null,
+      record_image: item.record_image ?? null,
+      domains: item.domains ?? [],
+      email_addresses: item.email_addresses ?? [],
+      phone_numbers: item.phone_numbers ?? [],
+    })),
+  };
+}

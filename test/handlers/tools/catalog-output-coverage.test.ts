@@ -69,7 +69,7 @@ const LIST_SURFACE = [
   'lists_update_configuration',
 ];
 
-const OBJECT_SURFACE = ['objects_list', 'objects_get'];
+const OBJECT_SURFACE = ['objects_list', 'objects_get', 'records_fuzzy_search'];
 
 const MEMBER_SURFACE = [
   'workspace_members_list',

@@ -169,7 +169,8 @@ export async function executeToolRequest(request: CallToolRequest) {
       // in their schema validator instead of restricting to static mapping config.
       if (resourceType === 'UNIVERSAL' && 'resource_type' in args) {
         const canonicalValue =
-          toolConfig.name === 'records_get_attribute_options'
+          toolConfig.name === 'records_get_attribute_options' ||
+          toolConfig.name === 'notes_list'
             ? typeof args.resource_type === 'string'
               ? args.resource_type.trim().toLowerCase()
               : args.resource_type

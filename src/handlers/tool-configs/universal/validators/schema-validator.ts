@@ -654,21 +654,15 @@ const toolValidators: Record<string, ToolValidator> = {
     if (!p.record_id && typeof candidateParams.parent_record_id === 'string') {
       p.record_id = candidateParams.parent_record_id;
     }
-    if (!p.resource_type) {
+    if (p.record_id && !p.resource_type) {
       throw new UniversalValidationError(
-        'Missing required parameter: resource_type',
-        ErrorType.USER_ERROR,
-        { field: 'resource_type', example: `resource_type: 'companies'` }
-      );
-    }
-    if (!p.record_id) {
-      throw new UniversalValidationError(
-        'Missing required parameter: record_id',
+        'Missing required parameter: resource_type when record_id is provided',
         ErrorType.USER_ERROR,
         {
-          field: 'record_id',
-          suggestion: 'Provide the ID of the record to list notes for',
-          example: `record_id: '35dfdec5-f4a6-4a53-b5e0-f0809224e156'`,
+          field: 'resource_type',
+          suggestion:
+            'Supply resource_type alongside record_id, or omit both to list workspace-wide notes.',
+          example: `resource_type: 'companies'`,
         }
       );
     }
@@ -730,6 +724,7 @@ const TOOLS_WITH_DYNAMIC_RESOURCE_TYPES = new Set([
 
 const TOOLS_WITH_OPEN_SCHEMA_TARGETS = new Set([
   'records_get_attribute_options',
+  'notes_list',
 ]);
 
 const UNSAFE_IDENTIFIER_PATTERN = /[/?#\\]|\.\./;
