@@ -97,6 +97,11 @@ const VIEW_SURFACE = [
   'views_update',
   'views_delete',
 ];
+const EMAIL_SURFACE = [
+  'emails_list_metadata',
+  'emails_search_bodies',
+  'emails_get_body',
+];
 
 const INVENTORY = [
   ...UNIVERSAL_SURFACE,
@@ -106,6 +111,7 @@ const INVENTORY = [
   ...BRIEFING_SURFACE,
   ...ACTIVITY_SURFACE,
   ...VIEW_SURFACE,
+  ...EMAIL_SURFACE,
 ];
 
 const STATIC_SURFACE = ['aaa-health-check', 'diagnostics_get'];
