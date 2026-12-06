@@ -131,6 +131,14 @@ export const TOOL_NAME_MIGRATION = [
   { canonical: 'account_brief' },
   { canonical: 'deal_brief' },
   { canonical: 'person_brief' },
+  // Attio Beta Activities API tools (Issue #1374): no prior default name.
+  { canonical: 'activities_list' },
+  { canonical: 'activities_get_attributes' },
+  { canonical: 'activity_records_list' },
+  { canonical: 'activity_records_get' },
+  { canonical: 'activity_records_create' },
+  { canonical: 'activity_records_update' },
+  { canonical: 'activity_records_upsert' },
 ] as const satisfies readonly ToolNameMigrationEntry[];
 
 /**
@@ -247,6 +255,13 @@ export const TOOL_NAMES = {
   ACCOUNT_BRIEF: canonicalName('account_brief'),
   DEAL_BRIEF: canonicalName('deal_brief'),
   PERSON_BRIEF: canonicalName('person_brief'),
+  ACTIVITIES_LIST: canonicalName('activities_list'),
+  ACTIVITIES_GET_ATTRIBUTES: canonicalName('activities_get_attributes'),
+  ACTIVITY_RECORDS_LIST: canonicalName('activity_records_list'),
+  ACTIVITY_RECORDS_GET: canonicalName('activity_records_get'),
+  ACTIVITY_RECORDS_CREATE: canonicalName('activity_records_create'),
+  ACTIVITY_RECORDS_UPDATE: canonicalName('activity_records_update'),
+  ACTIVITY_RECORDS_UPSERT: canonicalName('activity_records_upsert'),
 } as const;
 
 export type ToolName = (typeof TOOL_NAMES)[keyof typeof TOOL_NAMES];
