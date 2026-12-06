@@ -536,9 +536,9 @@ describe('list tool formatters (Issue #1193)', () => {
       );
     });
 
-    it('attaches human-readable formatResult to all 14 list tool configs', () => {
+    it('attaches human-readable formatResult to all 15 list tool configs', () => {
       const configs = Object.values(listsToolConfigs);
-      expect(configs).toHaveLength(14);
+      expect(configs).toHaveLength(15);
       for (const config of configs) {
         expect(typeof config.formatResult, config.name).toBe('function');
       }
