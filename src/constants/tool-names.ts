@@ -139,6 +139,12 @@ export const TOOL_NAME_MIGRATION = [
   { canonical: 'activity_records_create' },
   { canonical: 'activity_records_update' },
   { canonical: 'activity_records_upsert' },
+  // Attio Beta Saved Views CRUD tools (Issue #1375): no prior default name.
+  { canonical: 'views_list' },
+  { canonical: 'views_get' },
+  { canonical: 'views_create' },
+  { canonical: 'views_update' },
+  { canonical: 'views_delete' },
 ] as const satisfies readonly ToolNameMigrationEntry[];
 
 /**
@@ -262,6 +268,11 @@ export const TOOL_NAMES = {
   ACTIVITY_RECORDS_CREATE: canonicalName('activity_records_create'),
   ACTIVITY_RECORDS_UPDATE: canonicalName('activity_records_update'),
   ACTIVITY_RECORDS_UPSERT: canonicalName('activity_records_upsert'),
+  VIEWS_LIST: canonicalName('views_list'),
+  VIEWS_GET: canonicalName('views_get'),
+  VIEWS_CREATE: canonicalName('views_create'),
+  VIEWS_UPDATE: canonicalName('views_update'),
+  VIEWS_DELETE: canonicalName('views_delete'),
 } as const;
 
 export type ToolName = (typeof TOOL_NAMES)[keyof typeof TOOL_NAMES];

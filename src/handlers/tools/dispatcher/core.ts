@@ -10,6 +10,7 @@ import {
 import { ConversationReadError } from '@/api/operations/conversations.js';
 import { ObjectReadError } from '@/api/operations/objects.js';
 import { ActivityOperationError } from '@/api/operations/activities.js';
+import { ViewOperationError } from '@/api/operations/views.js';
 import { ThreadReadError } from '@/api/operations/threads.js';
 import { BriefingReadError } from '@/services/briefings/types.js';
 
@@ -147,7 +148,8 @@ export async function executeToolRequest(request: CallToolRequest) {
         resourceType !== 'THREADS' &&
         resourceType !== 'OBJECTS' &&
         resourceType !== 'BRIEFINGS' &&
-        resourceType !== 'ACTIVITIES'
+        resourceType !== 'ACTIVITIES' &&
+        resourceType !== 'VIEWS'
     );
 
     let result;
@@ -158,7 +160,8 @@ export async function executeToolRequest(request: CallToolRequest) {
       resourceType === 'THREADS' ||
       resourceType === 'OBJECTS' ||
       resourceType === 'BRIEFINGS' ||
-      resourceType === 'ACTIVITIES'
+      resourceType === 'ACTIVITIES' ||
+      resourceType === 'VIEWS'
     ) {
       // Shallow-clone to avoid mutating the caller's object (e.g. shared params in Promise.all)
       const rawArgs = (request.params.arguments ?? {}) as Record<
@@ -422,6 +425,7 @@ export async function executeToolRequest(request: CallToolRequest) {
               error instanceof ThreadReadError ||
               error instanceof ObjectReadError ||
               error instanceof ActivityOperationError ||
+              error instanceof ViewOperationError ||
               error instanceof BriefingReadError
                 ? error.message
                 : undefined,
