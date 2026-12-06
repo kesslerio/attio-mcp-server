@@ -42,6 +42,13 @@ export interface Env {
   // clients are always allowed.
   ALLOWED_ORIGINS?: string;
 
+  // Optional MCP-boundary write governance (Issue #1383):
+  // - MCP_READ_ONLY_MODE: set to "true" to advertise and allow only read-only tools.
+  // - MCP_PROTECTED_FIELDS: comma-separated global or object-scoped field slugs
+  //   (e.g. "owner,companies.owner,deals.arr,people.consent_to_contact").
+  MCP_READ_ONLY_MODE?: string;
+  MCP_PROTECTED_FIELDS?: string;
+
   // Injected at request time by @cloudflare/workers-oauth-provider
   OAUTH_PROVIDER?: OAuthHelpers;
 }

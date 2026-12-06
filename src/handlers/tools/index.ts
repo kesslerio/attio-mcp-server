@@ -187,7 +187,9 @@ export function registerToolHandlers(
 ): void {
   // Handler for listing available tools
   server.setRequestHandler('tools/list', async (_request, extra) => {
-    const { tools } = getToolsListPayload();
+    const { tools } = context
+      ? await withGlobalContext(context, async () => getToolsListPayload())
+      : getToolsListPayload();
     if (isNonCacheableModernRequest(extra)) {
       return {
         tools,
