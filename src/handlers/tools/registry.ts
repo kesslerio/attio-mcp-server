@@ -26,6 +26,7 @@ type ToolConfigResult = {
     | 'BRIEFINGS'
     | 'ACTIVITIES'
     | 'VIEWS'
+    | 'EMAILS'
     | 'UNIVERSAL';
   toolConfig: ToolConfig;
   toolType: string;
@@ -81,6 +82,11 @@ import {
   viewToolDefinitions,
 } from '@/handlers/tool-configs/views.js';
 
+import {
+  emailToolConfigs,
+  emailToolDefinitions,
+} from '@/handlers/tool-configs/emails.js';
+
 // Import universal tool configurations for consolidated operations
 import {
   universalToolConfigs,
@@ -123,6 +129,7 @@ export const TOOL_CONFIGS: Record<string, Record<string, ToolConfig>> = {
   BRIEFINGS: briefingToolConfigs,
   ACTIVITIES: activityToolConfigs,
   VIEWS: viewToolConfigs,
+  EMAILS: emailToolConfigs,
 };
 
 /**
@@ -141,6 +148,7 @@ export const TOOL_DEFINITIONS: Record<string, RegisteredToolDefinitions> = {
   BRIEFINGS: briefingToolDefinitions,
   ACTIVITIES: activityToolDefinitions,
   VIEWS: viewToolDefinitions,
+  EMAILS: emailToolDefinitions,
 };
 
 /**
@@ -215,6 +223,7 @@ export function findToolConfig(
     'BRIEFINGS',
     'ACTIVITIES',
     'VIEWS',
+    'EMAILS',
   ] as const) {
     const resourceConfig = TOOL_CONFIGS[resourceType];
     if (!resourceConfig) {

@@ -306,11 +306,12 @@ describe('v2 legacy surface removal', () => {
       }
     }
 
-    // The v2 registration surface includes native activity, briefing, conversation, object, thread/comment, and view tools.
+    // The v2 registration surface includes native activity, briefing, conversation, email, object, thread/comment, and view tools.
     expect(Object.keys(TOOL_CONFIGS).sort()).toEqual([
       'ACTIVITIES',
       'BRIEFINGS',
       'CONVERSATIONS',
+      'EMAILS',
       'OBJECTS',
       'THREADS',
       'UNIVERSAL',
