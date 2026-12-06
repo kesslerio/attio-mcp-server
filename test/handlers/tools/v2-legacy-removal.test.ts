@@ -306,8 +306,9 @@ describe('v2 legacy surface removal', () => {
       }
     }
 
-    // The v2 registration surface includes native conversation and thread/comment reads.
+    // The v2 registration surface includes native briefing, conversation, and thread/comment reads.
     expect(Object.keys(TOOL_CONFIGS).sort()).toEqual([
+      'BRIEFINGS',
       'CONVERSATIONS',
       'THREADS',
       'UNIVERSAL',

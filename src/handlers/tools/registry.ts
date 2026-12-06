@@ -120,6 +120,45 @@ export const TOOL_DEFINITIONS: Record<string, RegisteredToolDefinitions> = {
 };
 
 /**
+ * Look up the registered tool definition for a canonical or aliased tool name.
+ */
+export function findToolDefinition(
+  toolName: string
+): RegisteredToolDefinition | undefined {
+  const { name: canonicalToolName } = resolveToolName(toolName);
+  for (const toolDefs of Object.values(TOOL_DEFINITIONS)) {
+    if (!toolDefs) {
+      continue;
+    }
+    const defs = Array.isArray(toolDefs) ? toolDefs : Object.values(toolDefs);
+    for (const def of defs) {
+      if (def && def.name === canonicalToolName) {
+        return def;
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Returns true only when the registered tool explicitly declares itself
+ * read-only (`facts.operation.readOnly === true` or
+ * `annotations.readOnlyHint === true`). Fails closed for unknown or
+ * unannotated tools.
+ */
+export function isReadOnlyTool(toolName: string): boolean {
+  const def = findToolDefinition(toolName);
+  if (!def) {
+    return false;
+  }
+  const facts = def.facts as { operation?: { readOnly?: boolean } } | undefined;
+  const annotations = def.annotations as { readOnlyHint?: boolean } | undefined;
+  return (
+    facts?.operation?.readOnly === true || annotations?.readOnlyHint === true
+  );
+}
+
+/**
  * Find the tool config for a given tool name
  *
  * @param toolName - The name of the tool
@@ -139,6 +178,7 @@ export function findToolConfig(
   }
 
   const { name: canonicalToolName } = resolveToolName(toolName);
+  const readOnly = isReadOnlyTool(canonicalToolName);
 
   // Search resource-scoped registrations that survived the v2 migration.
   // Resource types with no registered configs resolve to nothing, so a
@@ -175,7 +215,10 @@ export function findToolConfig(
           });
         }
 
-        if (options.enforceMode === false || isToolAllowed(canonicalToolName)) {
+        if (
+          options.enforceMode === false ||
+          isToolAllowed(canonicalToolName, { readOnly })
+        ) {
           return {
             resourceType,
             toolConfig: config as ToolConfig,
@@ -199,7 +242,10 @@ export function findToolConfig(
           });
         }
 
-        if (options.enforceMode === false || isToolAllowed(canonicalToolName)) {
+        if (
+          options.enforceMode === false ||
+          isToolAllowed(canonicalToolName, { readOnly })
+        ) {
           return {
             resourceType: 'UNIVERSAL' as const,
             toolConfig: config as ToolConfig,

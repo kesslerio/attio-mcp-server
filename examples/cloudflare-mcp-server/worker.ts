@@ -192,6 +192,8 @@ function getOAuthProvider(
           attioToken,
           allowedOrigins: env.ALLOWED_ORIGINS,
           cursorKeyring,
+          readOnlyMode: env.MCP_READ_ONLY_MODE,
+          protectedFields: env.MCP_PROTECTED_FIELDS,
         });
         return mcpHandler.handleHttpRequest(request);
       },

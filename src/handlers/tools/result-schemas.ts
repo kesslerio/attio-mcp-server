@@ -512,7 +512,7 @@ const capabilityEntrySchema = z.strictObject({
 
 export const capabilityManifestDataSchema = z.strictObject({
   schemaVersion: z.number().int().positive(),
-  mode: z.enum(['full', 'search-only']),
+  mode: z.enum(['full', 'search-only', 'read-only']),
   toolCount: z.number().int().nonnegative(),
   authorization: z.strictObject({
     enforcedAt: z.literal('call-time'),

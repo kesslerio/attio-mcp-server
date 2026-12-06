@@ -1,6 +1,6 @@
 # Attio MCP Tools Reference
 
-Reference guide for the v2.1 Attio MCP Server tool catalog. In full mode (`ATTIO_MCP_TOOL_MODE=full`, the default), the server advertises **57 canonical resource-first tools**. In search-only mode (`ATTIO_MCP_TOOL_MODE=search`), the server advertises **3 read-only tools** (`search`, `fetch`, `aaa-health-check`).
+Reference guide for the v2.1 Attio MCP Server tool catalog. In full mode (`ATTIO_MCP_TOOL_MODE=full`, the default), the server advertises **57 canonical resource-first tools**. In search-only mode (`ATTIO_MCP_TOOL_MODE=search`), the server advertises **3 read-only tools** (`search`, `fetch`, `aaa-health-check`). Setting `MCP_READ_ONLY_MODE=true` restricts discovery (`tools/list`, `capabilities_get`, and `attio://catalog/capabilities`) and dispatch to read-only tools (`readOnlyHint: true`) only; setting `MCP_PROTECTED_FIELDS` blocks mutations touching protected global or object-scoped field slugs before any upstream Attio request (see `docs/deployment/security.md`).
 
 Call `tools/list` or `capabilities_get` (or read static resource `attio://catalog/capabilities`) for the exact runtime input/output schemas and safety annotations.
 

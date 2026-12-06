@@ -13,6 +13,7 @@ import {
   type CapabilityGuidance,
 } from '@/handlers/tools/standards/index.js';
 import { isSearchOnlyMode } from '@/config/tool-mode.js';
+import { isReadOnlyMode } from '@/config/write-governance.js';
 import { capabilitiesResultContract } from '@/handlers/tools/result-schemas.js';
 import {
   defineOperationTool,
@@ -24,7 +25,7 @@ import {
 export const CAPABILITY_MANIFEST_VERSION = 1;
 
 /** Discovery surfaces the manifest can describe. */
-export type CapabilityManifestMode = 'full' | 'search-only';
+export type CapabilityManifestMode = 'full' | 'search-only' | 'read-only';
 
 /** The manifest tool itself is only advertised in the full catalogue. */
 export const CAPABILITIES_TOOL_NAME = 'capabilities_get';
@@ -114,7 +115,11 @@ export function buildCapabilityManifest(
 
   return {
     schemaVersion: CAPABILITY_MANIFEST_VERSION,
-    mode: isSearchOnlyMode() ? 'search-only' : 'full',
+    mode: isSearchOnlyMode()
+      ? 'search-only'
+      : isReadOnlyMode()
+        ? 'read-only'
+        : 'full',
     toolCount: entries.length,
     authorization: {
       enforcedAt: 'call-time',

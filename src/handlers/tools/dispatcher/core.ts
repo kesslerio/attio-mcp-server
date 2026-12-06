@@ -21,7 +21,7 @@ import {
 } from '@/handlers/tools/dispatcher/logging.js';
 
 // Import tool configurations
-import { findToolConfig } from '@/handlers/tools/registry.js';
+import { findToolConfig, isReadOnlyTool } from '@/handlers/tools/registry.js';
 
 // Type for format result function that may accept additional parameters
 type FormatResultFunction =
@@ -37,8 +37,13 @@ import {
   finalizeLegacyToolResult,
   ResultEncodingError,
 } from '@/handlers/tools/result-contract.js';
-import { isToolAllowed } from '@/config/tool-mode.js';
-import { getToolsListPayload } from '@/utils/mcp-discovery.js';
+import { isSearchOnlyMode, isToolAllowed } from '@/config/tool-mode.js';
+import {
+  assertProtectedFieldsAllowed,
+  createReadOnlyModeError,
+  isReadOnlyMode,
+  WriteGovernanceError,
+} from '@/config/write-governance.js';
 import { createSecureToolErrorResult } from '@/utils/secure-error-handler.js';
 
 // Import operation handlers
@@ -94,10 +99,7 @@ export async function executeToolRequest(request: CallToolRequest) {
       `Tool not found: ${toolName}`
     );
   }
-  const readOnly =
-    getToolsListPayload().tools.find(
-      (tool) => tool.name === toolInfo.toolConfig.name
-    )?.annotations?.readOnlyHint === true;
+  const readOnly = isReadOnlyTool(toolInfo.toolConfig.name);
 
   // Initialize logging context for this tool execution
   initializeToolContext(toolName);
@@ -108,12 +110,25 @@ export async function executeToolRequest(request: CallToolRequest) {
   // This dispatcher expects normalized requests with proper arguments structure
 
   try {
-    if (!isToolAllowed(toolInfo.toolConfig.name)) {
+    if (!isToolAllowed(toolInfo.toolConfig.name, { readOnly })) {
+      if (isReadOnlyMode() && !readOnly && !isSearchOnlyMode()) {
+        throw createReadOnlyModeError(toolInfo.toolConfig.name, toolName);
+      }
       throw Object.assign(
         new Error('Tool is not permitted in the current mode'),
         { status: 403 }
       );
     }
+
+    const rawArgsForPolicy = (request.params.arguments ?? {}) as Record<
+      string,
+      unknown
+    >;
+    assertProtectedFieldsAllowed(
+      toolInfo.toolConfig.name,
+      rawArgsForPolicy,
+      toolName
+    );
 
     const { resourceType, toolConfig } = toolInfo;
     toolType = toolInfo.toolType; // Assign to outer scope variable
@@ -369,13 +384,23 @@ export async function executeToolRequest(request: CallToolRequest) {
     const { correlationId, requestId, userId } = getLogContext();
     return createSecureToolErrorResult(error, {
       module: 'handlers.tools.dispatcher',
-      suggestion:
-        error instanceof ConversationReadError ||
-        error instanceof ThreadReadError ||
-        error instanceof BriefingReadError
-          ? error.message
-          : undefined,
-      uncertainMutation: !readOnly,
+      ...(error instanceof WriteGovernanceError
+        ? {
+            errorType: 'authorization_error',
+            clientMessage: error.message,
+            trustedClientMessage: true,
+            suggestion: error.suggestion,
+            uncertainMutation: false,
+          }
+        : {
+            suggestion:
+              error instanceof ConversationReadError ||
+              error instanceof ThreadReadError ||
+              error instanceof BriefingReadError
+                ? error.message
+                : undefined,
+            uncertainMutation: !readOnly,
+          }),
       operation: `execute:${toolName}`,
       resourceType: toolType,
       correlationId,
