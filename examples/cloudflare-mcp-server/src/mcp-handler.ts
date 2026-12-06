@@ -231,6 +231,16 @@ function getSharedSdkHandler(): McpHttpHandler {
           cursorKeyring: requestCtx?.cursorKeyring as
             | CompiledCursorKeyring
             | undefined,
+          ...(requestCtx?.readOnlyMode !== undefined
+            ? { readOnlyMode: requestCtx.readOnlyMode as boolean | string }
+            : {}),
+          ...(requestCtx?.protectedFields !== undefined
+            ? {
+                protectedFields: requestCtx.protectedFields as
+                  | string
+                  | readonly string[],
+              }
+            : {}),
         });
       },
       {
@@ -245,6 +255,8 @@ export interface WorkerMcpHandlerConfig {
   attioToken: string;
   allowedOrigins?: string;
   cursorKeyring: CompiledCursorKeyring | CursorKeyringInput;
+  readOnlyMode?: boolean | string;
+  protectedFields?: string;
 }
 
 /**
@@ -252,7 +264,7 @@ export interface WorkerMcpHandlerConfig {
  * `@modelcontextprotocol/server` HTTP handler and `createServer` factory.
  */
 export function createMcpHandler(config: WorkerMcpHandlerConfig) {
-  const { attioToken, allowedOrigins } = config;
+  const { attioToken, allowedOrigins, readOnlyMode, protectedFields } = config;
   const compiledKeyring = ensureCompiledCursorKeyring(config.cursorKeyring);
 
   async function handleHttpRequest(request: Request): Promise<Response> {
@@ -268,14 +280,16 @@ export function createMcpHandler(config: WorkerMcpHandlerConfig) {
       });
     }
 
-    // Bind the verified session credential and deployment cursor keyring to
-    // this request's AsyncLocalStorage context so concurrent tenant calls
-    // remain isolated and replicas share continuation keys.
+    // Bind the verified session credential, deployment cursor keyring, and
+    // write-governance policy to this request's AsyncLocalStorage context so
+    // concurrent tenant calls remain isolated without mutating process.env.
     const response = await runWithClientContext(
       {
         getApiKey: () => attioToken,
         cursorKeyMode: 'shared',
         cursorKeyring: compiledKeyring,
+        ...(readOnlyMode !== undefined ? { readOnlyMode } : {}),
+        ...(protectedFields !== undefined ? { protectedFields } : {}),
       },
       () =>
         getSharedSdkHandler().fetch(request, {

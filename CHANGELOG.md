@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **MCP-boundary write governance (`MCP_READ_ONLY_MODE` and `MCP_PROTECTED_FIELDS`)** — adds operator-configured write controls enforced at discovery and dispatch before any upstream Attio request across both local stdio and Cloudflare Worker HTTP deployments. `MCP_READ_ONLY_MODE=true` filters `tools/list`, `capabilities_get`, and `attio://catalog/capabilities` to read-only tools (`readOnlyHint: true`, `mode: "read-only"`) and rejects non-read-only calls (including v1 call-only aliases). `MCP_PROTECTED_FIELDS` blocks mutations touching global or object-scoped field slugs (e.g. `owner,companies.owner,deals.arr,people.email_addresses`) across single writes, scoped writes, upserts, batches, merges, notes, and list-entry mutations, returning non-retryable structured `PERMISSION_DENIED` policy errors without leaking field values or secrets (#1383)
+
 ## [2.1.0] - 2026-12-05
 
 **TL;DR for Users**: Activates modern MCP `2026-07-28` serving alongside legacy compatibility, switches resource discovery to a zero-CRM-call static catalog, extends `records_merge` to people and companies, adds thread/comment lookup, full note body retrieval/update, and `workspace_identity_get`, makes list responses concise and resilient to `429` limits, and consolidates the Cloudflare Worker onto `@modelcontextprotocol/server`, `@cloudflare/workers-oauth-provider`, and shared cross-replica cursor keys.

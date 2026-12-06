@@ -4,11 +4,42 @@ This document describes the security limits implemented to prevent denial-of-ser
 
 ## Overview
 
-The Attio MCP Server implements comprehensive request size validation to prevent:
+The Attio MCP Server implements comprehensive request size validation and MCP-boundary write governance to prevent:
 - Memory exhaustion from large batch operations
 - API rate limit violations
 - Payload bombs and other DoS attack vectors
 - System overload from concurrent requests
+- Unintended mutations or overwrites of sensitive CRM fields by autonomous agents
+
+## MCP-Boundary Write Governance
+
+Attio API scopes are coarse (object-level read/write). Operators running autonomous agents can layer policy controls at the MCP boundary so blocked operations fail before any upstream Attio HTTP request is issued — identically across local stdio (`process.env`) and Cloudflare Worker (`env` bindings).
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `MCP_READ_ONLY_MODE` | `false` | When `true` (or `1`), `tools/list`, `capabilities_get`, and `attio://catalog/capabilities` expose only read-only tools (`readOnlyHint: true`, `mode: "read-only"`), and any non-read-only tool call (including v1 call-only aliases) is rejected at dispatch. |
+| `MCP_PROTECTED_FIELDS` | unset | Comma-separated list of protected field rules supporting global slugs (`owner,consent_to_contact`) and object-scoped slugs (`companies.owner,deals.arr,people.email_addresses,lists.stage,notes.title`). Matching is case-insensitive and enforced across `records_create`, `records_update`, `records_upsert`, `records_batch` (`operations[]` and legacy `records[]`), `records_merge` (`keep_from_leftover` and `skip_leftover_attributes`), `companies_create`/`companies_update`, `deals_create`/`deals_update`, `notes_create`/`notes_update`, `list_entries_add`/`list_entries_update`/`list_entries_manage`, `lists_create`/`lists_update_configuration`, and all v1 call-only aliases. |
+
+### Policy Denial Envelope
+
+Blocked calls return a non-retryable structured MCP error envelope (`isError: true`, `structuredContent.error.code = "PERMISSION_DENIED"`, `structuredContent.error.retryable = false`) naming the blocked tool, protected field slug(s), and matched operator rule — never echoing field values, credentials, or upstream payloads.
+
+### Example Configuration
+
+**Local stdio (`.env`):**
+
+```bash
+MCP_READ_ONLY_MODE=false
+MCP_PROTECTED_FIELDS=consent_to_contact,companies.owner,deals.arr,people.email_addresses
+```
+
+**Cloudflare Worker (`wrangler.toml`):**
+
+```toml
+[vars]
+MCP_READ_ONLY_MODE = "false"
+MCP_PROTECTED_FIELDS = "consent_to_contact,companies.owner,deals.arr,people.email_addresses"
+```
 
 ## Batch Size Limits
 
