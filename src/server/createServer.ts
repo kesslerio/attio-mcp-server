@@ -31,6 +31,17 @@ export interface ServerContext {
   cursorKeyMode?: CursorKeyMode;
   /** Deployment-owned shared cursor keyring for HTTP replicas. */
   cursorKeyring?: CompiledCursorKeyring | CursorKeyringInput;
+  /**
+   * Optional MCP-boundary read-only mode (`MCP_READ_ONLY_MODE`).
+   * Restricts discovery and dispatch to read-only tools only.
+   */
+  readOnlyMode?: boolean | string;
+  /**
+   * Optional MCP-boundary protected field rules (`MCP_PROTECTED_FIELDS`).
+   * Supports comma-separated global slugs (`owner`) and object-scoped slugs
+   * (`companies.owner,deals.arr`).
+   */
+  protectedFields?: string | readonly string[];
   [key: string]: unknown;
 }
 
@@ -49,6 +60,18 @@ export const configSchema = z.object({
     .string()
     .optional()
     .describe('Comma-separated CORS origins'),
+  MCP_READ_ONLY_MODE: z
+    .union([z.boolean(), z.string()])
+    .optional()
+    .describe(
+      'When true, restrict discovery and dispatch to read-only tools only'
+    ),
+  MCP_PROTECTED_FIELDS: z
+    .string()
+    .optional()
+    .describe(
+      'Comma-separated protected field slugs (global or object.field, e.g. owner,companies.owner,deals.arr)'
+    ),
   debug: z.boolean().default(false).describe('Enable verbose logging'),
 });
 

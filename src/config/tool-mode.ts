@@ -12,12 +12,22 @@
  */
 
 import { SEARCH_ONLY_CANONICAL_TOOL_NAMES } from '@/constants/tool-names.js';
+import { isReadOnlyMode } from '@/config/write-governance.js';
 
 const SEARCH_ONLY_ENV_VALUE = 'search';
 
 const SEARCH_ONLY_TOOL_NAMES = new Set<string>(
   SEARCH_ONLY_CANONICAL_TOOL_NAMES
 );
+
+export interface ToolModeCheckOptions {
+  /**
+   * Whether the canonical tool is declared read-only (`readOnly: true` /
+   * `readOnlyHint: true`). Required when `MCP_READ_ONLY_MODE` is enabled;
+   * omitting it fails closed.
+   */
+  readOnly?: boolean;
+}
 
 /**
  * Returns true when the server should run in search-only compatibility mode.
@@ -31,24 +41,40 @@ export function isSearchOnlyMode(): boolean {
  * Determines whether a canonical tool name may be exposed in the current mode.
  * Pass the name returned by `resolveToolName`, not the caller's raw alias.
  */
-export function isToolAllowed(toolName: string): boolean {
-  if (!isSearchOnlyMode()) {
-    return true;
+export function isToolAllowed(
+  toolName: string,
+  options: ToolModeCheckOptions = {}
+): boolean {
+  if (isSearchOnlyMode() && !SEARCH_ONLY_TOOL_NAMES.has(toolName)) {
+    return false;
   }
-  return SEARCH_ONLY_TOOL_NAMES.has(toolName);
+  if (isReadOnlyMode() && options.readOnly !== true) {
+    return false;
+  }
+  return true;
 }
 
 /**
  * Filters an array of tool definitions/configurations so only the allowed
  * tools are returned for the active server mode.
  */
-export function filterAllowedTools<T extends { name: string }>(
-  tools: T[]
-): T[] {
-  if (!isSearchOnlyMode()) {
+export function filterAllowedTools<
+  T extends {
+    name: string;
+    annotations?: Record<string, unknown>;
+    facts?: { operation?: { readOnly?: boolean } };
+  },
+>(tools: T[]): T[] {
+  if (!isSearchOnlyMode() && !isReadOnlyMode()) {
     return tools;
   }
-  return tools.filter((tool) => isToolAllowed(tool.name));
+  return tools.filter((tool) =>
+    isToolAllowed(tool.name, {
+      readOnly:
+        tool.facts?.operation?.readOnly === true ||
+        tool.annotations?.readOnlyHint === true,
+    })
+  );
 }
 
 export function searchOnlyCanonicalToolNames(): readonly string[] {

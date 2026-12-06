@@ -23,6 +23,7 @@ type ToolConfigResult = {
     | 'CONVERSATIONS'
     | 'THREADS'
     | 'OBJECTS'
+    | 'BRIEFINGS'
     | 'UNIVERSAL';
   toolConfig: ToolConfig;
   toolType: string;
@@ -63,6 +64,11 @@ import {
   objectToolDefinitions,
 } from '@/handlers/tool-configs/objects.js';
 
+import {
+  briefingToolConfigs,
+  briefingToolDefinitions,
+} from '@/handlers/tool-configs/briefings.js';
+
 // Import universal tool configurations for consolidated operations
 import {
   universalToolConfigs,
@@ -102,6 +108,7 @@ export const TOOL_CONFIGS: Record<string, Record<string, ToolConfig>> = {
   CONVERSATIONS: conversationToolConfigs,
   THREADS: threadToolConfigs,
   OBJECTS: objectToolConfigs,
+  BRIEFINGS: briefingToolConfigs,
 };
 
 /**
@@ -117,7 +124,47 @@ export const TOOL_DEFINITIONS: Record<string, RegisteredToolDefinitions> = {
   CONVERSATIONS: conversationToolDefinitions,
   THREADS: threadToolDefinitions,
   OBJECTS: objectToolDefinitions,
+  BRIEFINGS: briefingToolDefinitions,
 };
+
+/**
+ * Look up the registered tool definition for a canonical or aliased tool name.
+ */
+export function findToolDefinition(
+  toolName: string
+): RegisteredToolDefinition | undefined {
+  const { name: canonicalToolName } = resolveToolName(toolName);
+  for (const toolDefs of Object.values(TOOL_DEFINITIONS)) {
+    if (!toolDefs) {
+      continue;
+    }
+    const defs = Array.isArray(toolDefs) ? toolDefs : Object.values(toolDefs);
+    for (const def of defs) {
+      if (def && def.name === canonicalToolName) {
+        return def;
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Returns true only when the registered tool explicitly declares itself
+ * read-only (`facts.operation.readOnly === true` or
+ * `annotations.readOnlyHint === true`). Fails closed for unknown or
+ * unannotated tools.
+ */
+export function isReadOnlyTool(toolName: string): boolean {
+  const def = findToolDefinition(toolName);
+  if (!def) {
+    return false;
+  }
+  const facts = def.facts as { operation?: { readOnly?: boolean } } | undefined;
+  const annotations = def.annotations as { readOnlyHint?: boolean } | undefined;
+  return (
+    facts?.operation?.readOnly === true || annotations?.readOnlyHint === true
+  );
+}
 
 /**
  * Find the tool config for a given tool name
@@ -139,6 +186,7 @@ export function findToolConfig(
   }
 
   const { name: canonicalToolName } = resolveToolName(toolName);
+  const readOnly = isReadOnlyTool(canonicalToolName);
 
   // Search resource-scoped registrations that survived the v2 migration.
   // Resource types with no registered configs resolve to nothing, so a
@@ -148,6 +196,7 @@ export function findToolConfig(
     'CONVERSATIONS',
     'THREADS',
     'OBJECTS',
+    'BRIEFINGS',
   ] as const) {
     const resourceConfig = TOOL_CONFIGS[resourceType];
     if (!resourceConfig) {
@@ -175,7 +224,10 @@ export function findToolConfig(
           });
         }
 
-        if (options.enforceMode === false || isToolAllowed(canonicalToolName)) {
+        if (
+          options.enforceMode === false ||
+          isToolAllowed(canonicalToolName, { readOnly })
+        ) {
           return {
             resourceType,
             toolConfig: config as ToolConfig,
@@ -199,7 +251,10 @@ export function findToolConfig(
           });
         }
 
-        if (options.enforceMode === false || isToolAllowed(canonicalToolName)) {
+        if (
+          options.enforceMode === false ||
+          isToolAllowed(canonicalToolName, { readOnly })
+        ) {
           return {
             resourceType: 'UNIVERSAL' as const,
             toolConfig: config as ToolConfig,

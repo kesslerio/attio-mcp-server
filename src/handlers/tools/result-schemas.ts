@@ -1,5 +1,10 @@
 import { z } from 'zod';
 import type { Tool } from '@modelcontextprotocol/server';
+import {
+  accountBriefDataSchema,
+  dealBriefDataSchema,
+  personBriefDataSchema,
+} from '@/services/briefings/types.js';
 
 export const executionErrorCodes = [
   'VALIDATION_ERROR',
@@ -507,7 +512,7 @@ const capabilityEntrySchema = z.strictObject({
 
 export const capabilityManifestDataSchema = z.strictObject({
   schemaVersion: z.number().int().positive(),
-  mode: z.enum(['full', 'search-only']),
+  mode: z.enum(['full', 'search-only', 'read-only']),
   toolCount: z.number().int().nonnegative(),
   authorization: z.strictObject({
     enforcedAt: z.literal('call-time'),
@@ -622,4 +627,15 @@ export const batchSearchResultContract = resultContract(
       failed: z.number().int().nonnegative(),
     }),
   })
+);
+
+// Compound read-only briefing result contracts (Issue #1382).
+export const accountBriefResultContract = resultContract(
+  singular(accountBriefDataSchema)
+);
+export const dealBriefResultContract = resultContract(
+  singular(dealBriefDataSchema)
+);
+export const personBriefResultContract = resultContract(
+  singular(personBriefDataSchema)
 );

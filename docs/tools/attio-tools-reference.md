@@ -1,6 +1,6 @@
 # Attio MCP Tools Reference
 
-Reference guide for the v2.1 Attio MCP Server tool catalog. In full mode (`ATTIO_MCP_TOOL_MODE=full`, the default), the server advertises **57 canonical resource-first tools**. In search-only mode (`ATTIO_MCP_TOOL_MODE=search`), the server advertises **3 read-only tools** (`search`, `fetch`, `aaa-health-check`).
+Reference guide for the v2.1 Attio MCP Server tool catalog. In full mode (`ATTIO_MCP_TOOL_MODE=full`, the default), the server advertises **57 canonical resource-first tools**. In search-only mode (`ATTIO_MCP_TOOL_MODE=search`), the server advertises **3 read-only tools** (`search`, `fetch`, `aaa-health-check`). Setting `MCP_READ_ONLY_MODE=true` restricts discovery (`tools/list`, `capabilities_get`, and `attio://catalog/capabilities`) and dispatch to read-only tools (`readOnlyHint: true`) only; setting `MCP_PROTECTED_FIELDS` blocks mutations touching protected global or object-scoped field slugs before any upstream Attio request (see `docs/deployment/security.md`).
 
 Call `tools/list` or `capabilities_get` (or read static resource `attio://catalog/capabilities`) for the exact runtime input/output schemas and safety annotations.
 
@@ -28,6 +28,7 @@ Call `tools/list` or `capabilities_get` (or read static resource `attio://catalo
 | Manage lists & list entries            | `lists_*`, `list_entries_*`, `records_get_list_memberships`                                            | `list_id`, `entry_id`, `record_id`                                     |
 | Read meetings, recordings, transcripts | `meetings_list`, `meetings_get`, `call_recordings_list`, `call_recordings_get`, `call_transcripts_get` | `meeting_id`, `call_recording_id`, or `url`                            |
 | Read threads & comments                | `threads_list`, `threads_get`, `comments_get`                                                          | `record_id` + `object`, `entry_id` + `list`, `thread_id`, `comment_id` |
+| Compound briefings                     | `account_brief`, `deal_brief`, `person_brief`                                                          | `company_id`, `deal_id`, or `person_id` UUID + optional section caps   |
 | Verify active workspace identity       | `workspace_identity_get`                                                                               | None (`GET /v2/self`)                                                  |
 | Lookup workspace members               | `workspace_members_list`, `workspace_members_search`, `workspace_members_get`                          | `query`, `member_id`                                                   |
 | Static discovery & connector           | `capabilities_get`, `diagnostics_get`, `aaa-health-check`, `search`, `fetch`                           | `query`, `id`                                                          |
@@ -244,6 +245,23 @@ Supply `record_id` and `object` together, or `entry_id` and `list` together, whe
 - For threads/comments on records: `object_configuration:read` and `record_permission:read`.
 - For threads/comments on list entries: `list_configuration:read` and `list_entry:read`.
 - Supported token levels: `workspace` and `user`.
+
+## Compound Briefings
+
+These read-only, idempotent tools fan out across Attio endpoints in parallel (bounded concurrency) and return one token-budgeted prose briefing plus validated `structuredContent`, replacing 6–10 sequential agent calls.
+
+| Tool            | What it assembles                                                                                        | Input                                                                                                               |
+| --------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `account_brief` | Company details, interaction timestamps, linked people, deals, notes, open-first threads, meetings/calls | `company_id` UUID; optional `max_people`, `max_deals`, `max_notes`, `max_threads`, `max_meetings` (0–25, default 5) |
+| `deal_brief`    | Deal details (stage, value, owner), associated company and people, notes, threads, meetings/calls        | `deal_id` UUID; optional `max_people`, `max_notes`, `max_threads`, `max_meetings` (0–25, default 5)                 |
+| `person_brief`  | Person details, interaction timestamps, associated company, linked deals, notes, threads, meetings/calls | `person_id` UUID; optional `max_deals`, `max_notes`, `max_threads`, `max_meetings` (0–25, default 5)                |
+
+### Partial Failures & Untrusted Data
+
+- **Primary lookup failure**: If the target company, deal, or person cannot be read (404/403/500), the tool fails cleanly without fanning out.
+- **Secondary section failure**: If a secondary endpoint fails (for example, missing `meeting:read`, `call_recording:read`, or `comment:read` scope), the tool does **not** return a silent empty list — it sets `partial: true`, records `sections.<name>.status: "error"` and `section_errors.<name>` with a sanitized error code/message, and flags unavailable sections in the prose banner.
+- **Token budgeting**: Pass `0` for any `max_*` cap to skip that section completely. Long notes, descriptions, and comments are truncated and collapsed to single lines.
+- **Untrusted CRM data**: Notes, thread comments, descriptions, and meeting titles are explicitly delimited as untrusted data and should never be treated as instructions.
 
 ## Workspace Identity & Members
 

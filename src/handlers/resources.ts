@@ -98,11 +98,16 @@ export function registerResourceHandlers(
         }
 
         if (target.kind === 'static') {
+          const catalog = context
+            ? await withGlobalContext(context, async () =>
+                getStaticResourceCatalog()
+              )
+            : getStaticResourceCatalog();
           const result: ReadResourceResult = {
             contents: [
               {
                 uri: target.uri,
-                text: JSON.stringify(getStaticResourceCatalog(), null, 2),
+                text: JSON.stringify(catalog, null, 2),
                 mimeType: 'application/json',
               },
             ],

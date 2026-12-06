@@ -42,6 +42,9 @@ describe('findToolConfig in search-only mode', () => {
       'workspace_members_search',
       'workspace_members_get',
       'workspace_identity_get',
+      'account_brief',
+      'deal_brief',
+      'person_brief',
     ]) {
       expect(advertised, name).not.toContain(name);
       expect(findToolConfig(name), name).toBeUndefined();

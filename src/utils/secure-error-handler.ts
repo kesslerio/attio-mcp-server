@@ -300,6 +300,12 @@ export interface SecureToolErrorOptions extends SecureErrorResponseOptions {
   fallbackMessage?: string;
   includeReferenceInMessage?: boolean;
   clientMessage?: string;
+  /**
+   * When true, `clientMessage` is a server-authored, secret-free policy message
+   * that is preserved verbatim instead of being replaced by a generic canned
+   * message in production.
+   */
+  trustedClientMessage?: boolean;
   uncertainMutation?: boolean;
 }
 
@@ -486,6 +492,7 @@ export function createSecureToolErrorResult(
     fallbackMessage = 'Tool execution failed',
     includeReferenceInMessage = true,
     clientMessage,
+    trustedClientMessage = false,
     uncertainMutation = false,
     ...context
   } = options;
@@ -497,7 +504,9 @@ export function createSecureToolErrorResult(
   });
 
   const baseMessage = clientMessage
-    ? sanitizeErrorMessage(clientMessage, { logOriginal: false })
+    ? trustedClientMessage
+      ? clientMessage
+      : sanitizeErrorMessage(clientMessage, { logOriginal: false })
     : (secureResponse.error.message ?? fallbackMessage);
   const referenceLine =
     includeReferenceInMessage && correlationId
