@@ -208,7 +208,8 @@ export async function addRecordToList(
 export async function updateListEntry(
   listId: string,
   entryId: string,
-  attributes: Record<string, unknown>
+  attributes: Record<string, unknown>,
+  overwriteMultiselect: boolean = false
 ): Promise<AttioListEntry> {
   if (!listId || typeof listId !== 'string') {
     throw new UniversalValidationError(
@@ -233,7 +234,13 @@ export async function updateListEntry(
   }
 
   try {
-    return await updateGenericListEntry(listId, entryId, attributes);
+    return await updateGenericListEntry(
+      listId,
+      entryId,
+      attributes,
+      undefined,
+      overwriteMultiselect
+    );
   } catch (error: unknown) {
     if (isMutationCompletionUncertain(error)) throw error;
     if (process.env.NODE_ENV === 'development') {

@@ -426,7 +426,8 @@ export async function updateListEntry(
   listId: string,
   entryId: string,
   attributes: Record<string, unknown>,
-  retryConfig?: Partial<RetryConfig>
+  retryConfig?: Partial<RetryConfig>,
+  overwriteMultiselect: boolean = false
 ): Promise<AttioListEntry> {
   const path = `/lists/${listId}/entries/${entryId}`;
 
@@ -458,20 +459,28 @@ export async function updateListEntry(
   const log = createScopedLogger('lists.operations', 'updateListEntry');
   try {
     if (process.env.NODE_ENV === 'development') {
-      log.info('Updating list entry', { path, listId, entryId, attributes });
+      log.info('Updating list entry', {
+        path,
+        listId,
+        entryId,
+        attributes,
+        overwriteMultiselect,
+      });
     }
 
     // Attio API expects updates to list entries in the 'data.entry_values' structure
-    // This is specific to list entries, different from record updates in crud.ts
-    const response = await callWithRetry(
-      () =>
-        api.patch<AttioSingleResponse<AttioListEntry>>(path, {
-          data: {
-            entry_values: attributes,
-          },
-        }),
-      retryConfig
-    );
+    // PUT overwrites multiselect values; PATCH appends (default).
+    const payload = {
+      data: {
+        entry_values: attributes,
+      },
+    };
+    const response = overwriteMultiselect
+      ? await api.put<AttioSingleResponse<AttioListEntry>>(path, payload)
+      : await callWithRetry(
+          () => api.patch<AttioSingleResponse<AttioListEntry>>(path, payload),
+          retryConfig
+        );
     return decodeMutationResult(async () => {
       if (process.env.NODE_ENV === 'development') {
         log.info('Update list entry success', { data: response.data });

@@ -103,6 +103,14 @@ const EMAIL_SURFACE = [
   'emails_get_body',
 ];
 const FILE_SURFACE = ['files_list', 'files_get', 'files_get_download'];
+const POWER_USER_SURFACE = [
+  'sql_query',
+  'meetings_create',
+  'meetings_update',
+  'meetings_delete',
+  'call_recordings_create',
+  'call_recordings_delete',
+];
 
 const INVENTORY = [
   ...UNIVERSAL_SURFACE,
@@ -114,6 +122,7 @@ const INVENTORY = [
   ...VIEW_SURFACE,
   ...EMAIL_SURFACE,
   ...FILE_SURFACE,
+  ...POWER_USER_SURFACE,
 ];
 
 const STATIC_SURFACE = ['aaa-health-check', 'diagnostics_get'];

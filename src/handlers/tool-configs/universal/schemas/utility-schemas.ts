@@ -102,6 +102,13 @@ export const updateNoteSchema = {
       description:
         'Content format when updating content ("plaintext" or "markdown"). Defaults to "plaintext" when content is provided.',
     },
+    mode: {
+      type: 'string' as const,
+      enum: ['replace', 'append', 'prepend'],
+      default: 'replace',
+      description:
+        'How to apply content updates: "replace" (default), "append" (adds after existing body), or "prepend" (adds before existing body).',
+    },
   },
   required: ['note_id' as const],
   additionalProperties: false,

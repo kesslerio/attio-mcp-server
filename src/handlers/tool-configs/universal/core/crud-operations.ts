@@ -180,7 +180,28 @@ export const updateRecordConfig: UniversalToolConfig<
       );
 
       let result: UniversalRecord;
-      if (sanitizedParams.resource_type === 'deals') {
+      const overwriteMultiselect =
+        (params as { overwrite_multiselect?: boolean })
+          .overwrite_multiselect === true;
+
+      if (overwriteMultiselect) {
+        const { overwriteRecordAttributes } =
+          await import('@/api/operations/merge.js');
+        const rawValues =
+          sanitizedParams.record_data &&
+          typeof sanitizedParams.record_data === 'object' &&
+          'values' in sanitizedParams.record_data &&
+          sanitizedParams.record_data.values &&
+          typeof sanitizedParams.record_data.values === 'object'
+            ? (sanitizedParams.record_data.values as Record<string, unknown>)
+            : (sanitizedParams.record_data as Record<string, unknown>);
+        const putRes = await overwriteRecordAttributes(
+          sanitizedParams.resource_type,
+          sanitizedParams.record_id,
+          rawValues
+        );
+        result = putRes.data as unknown as UniversalRecord;
+      } else if (sanitizedParams.resource_type === 'deals') {
         const { UniversalUpdateService } =
           await import('@/services/UniversalUpdateService.js');
         const enhancedResult =

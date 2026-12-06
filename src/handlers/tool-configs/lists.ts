@@ -1116,6 +1116,12 @@ export const listsToolDefinitions = [
           },
           additionalProperties: true,
         },
+        overwrite_multiselect: {
+          type: 'boolean',
+          default: false,
+          description:
+            'When true, uses PUT /v2/lists/{list}/entries/{entry_id} to overwrite multiselect values instead of PATCH append semantics. Default false (PATCH).',
+        },
       },
       required: ['listId', 'entryId', 'attributes'],
       additionalProperties: false,

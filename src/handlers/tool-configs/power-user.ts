@@ -1,0 +1,419 @@
+import type { Tool } from '@modelcontextprotocol/server';
+import { z } from 'zod';
+import {
+  PowerUserOperationError,
+  callRecordingDeleteData,
+  callRecordingWriteData,
+  createCallRecording,
+  createMeeting,
+  deleteCallRecording,
+  deleteMeeting,
+  executeSqlQuery,
+  meetingDeleteData,
+  meetingWriteData,
+  sqlQueryResultData,
+  updateMeeting,
+  type CallRecordingDeleteData,
+  type CallRecordingWriteData,
+  type MeetingDeleteData,
+  type MeetingWriteData,
+  type SqlQueryResultData,
+} from '@/api/operations/power-user.js';
+import { TOOL_NAMES } from '@/constants/tool-names.js';
+import type { ToolConfig } from '@/handlers/tool-types.js';
+import { defineOperationTool } from '@/handlers/tools/operation-descriptor.js';
+import { resultContract, singular } from '@/handlers/tools/result-schemas.js';
+import { createErrorResult } from '@/utils/error-handler.js';
+
+const meetingExample = 'a649e4d9-435c-43fb-83ba-847b4876f27a';
+const recordingExample = 'aa1dc1d9-93ac-4c6c-987e-16b6eea9aab2';
+
+function parseArgs<T>(schema: z.ZodType<T>, args: unknown): T {
+  const result = schema.safeParse(args);
+  if (result.success) return result.data;
+  const field = result.error.issues[0]?.path[0];
+  throw new PowerUserOperationError(
+    400,
+    field
+      ? `Invalid or missing ${String(field)}. Check the tool input schema.`
+      : 'Invalid arguments. Check the tool input schema.'
+  );
+}
+
+function formatFallback(
+  error: unknown,
+  context: string,
+  fallbackText: string
+): string {
+  const err = error instanceof Error ? error : new Error(String(error));
+  const payload = createErrorResult(err, context, 'FORMAT') as {
+    content?: Array<{ text?: string }>;
+  };
+  const message = payload.content?.[0]?.text;
+  return typeof message === 'string' && message.length > 0
+    ? message
+    : fallbackText;
+}
+
+function definePowerTool<T>({
+  name,
+  action,
+  resourceTypes,
+  readOnly,
+  destructive,
+  idempotent,
+  capability,
+  boundaries,
+  constraints,
+  recovery,
+  alternatives,
+  input,
+  example,
+  contract,
+  execute,
+  formatResult,
+}: {
+  name: string;
+  action: 'read' | 'write';
+  resourceTypes: string[];
+  readOnly: boolean;
+  destructive: boolean;
+  idempotent: boolean;
+  capability: string;
+  boundaries: string;
+  constraints: string;
+  recovery: string;
+  alternatives: string[];
+  input: z.ZodType<T>;
+  example: unknown;
+  contract: ReturnType<typeof resultContract>;
+  execute: (args: T) => Promise<unknown>;
+  formatResult: (result: unknown) => string;
+}) {
+  const config = {
+    name,
+    ...contract,
+    handler: (args: unknown) => execute(parseArgs(input, args)),
+    structuredOutput: (result: Record<string, unknown>) => result,
+    formatResult,
+  } satisfies ToolConfig;
+
+  const jsonSchema = z.toJSONSchema(input, { target: 'draft-7', io: 'input' });
+  const definition = defineOperationTool({
+    name,
+    inputSchema: {
+      ...jsonSchema,
+      examples: [example],
+    } as Tool['inputSchema'],
+    facts: {
+      operation: {
+        action,
+        resourceTypes,
+        customObjectSlugs: false,
+        authRequired: true,
+        readOnly,
+        destructive,
+        idempotent,
+        pagination: { kind: 'none', supported: false, cap: null },
+      },
+      guidance: {
+        capability,
+        boundaries,
+        constraints,
+        recovery,
+        alternatives,
+      },
+    },
+  });
+  return { config, definition };
+}
+
+const sqlQueryTool = definePowerTool({
+  name: TOOL_NAMES.SQL_QUERY,
+  action: 'read',
+  resourceTypes: ['sql'],
+  readOnly: true,
+  destructive: false,
+  idempotent: true,
+  capability:
+    'Run read-only Particle SQL analytics against Attio via POST /v2/sql (Attio Ultra workspaces).',
+  boundaries:
+    'execute mutating SQL statements (INSERT/UPDATE/DELETE/DROP/ALTER) or bypass Ultra plan gating.',
+  constraints:
+    'Requires an Attio Ultra plan and SQL read permissions. Returns structured rows and columns.',
+  recovery:
+    'Use records_search or records_search_advanced if your workspace does not have Particle SQL enabled.',
+  alternatives: ['records_search_advanced', 'objects_list'],
+  input: z.strictObject({
+    query: z
+      .string()
+      .trim()
+      .min(1)
+      .max(10_000)
+      .describe('Read-only Particle SQL query (SELECT/WITH/EXPLAIN).'),
+  }),
+  example: { query: 'SELECT name FROM companies LIMIT 10' },
+  contract: resultContract(singular(sqlQueryResultData)),
+  formatResult: (result: unknown) => {
+    try {
+      const data = (result as { data?: SqlQueryResultData })?.data;
+      if (!data) throw new Error('Invalid SQL payload');
+      return `SQL query returned ${data.row_count} row(s) (columns: ${data.columns.join(', ') || 'none'}).`;
+    } catch (error) {
+      return formatFallback(error, 'sql_query#format', 'Error formatting SQL');
+    }
+  },
+  execute: ({ query }) => executeSqlQuery(query),
+});
+
+const meetingsCreateTool = definePowerTool({
+  name: TOOL_NAMES.MEETINGS_CREATE,
+  action: 'write',
+  resourceTypes: ['meetings'],
+  readOnly: false,
+  destructive: false,
+  idempotent: false,
+  capability: 'Create a manual Attio meeting via POST /v2/meetings.',
+  boundaries: 'update or delete existing meetings.',
+  constraints:
+    'Requires meeting:read-write scope. Never auto-retried on uncertain failure.',
+  recovery:
+    'Check meetings_list before retrying after an uncertain network error.',
+  alternatives: ['meetings_list', 'meetings_update'],
+  input: z.strictObject({
+    title: z.string().trim().min(1).max(256),
+    description: z.string().max(10_000).optional(),
+    start: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('ISO 8601 datetime (or YYYY-MM-DD when is_all_day=true).'),
+    end: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('ISO 8601 datetime (or YYYY-MM-DD when is_all_day=true).'),
+    is_all_day: z.boolean().default(false),
+    participants: z
+      .array(
+        z.strictObject({
+          email_address: z.string().email(),
+          is_organizer: z.boolean().optional(),
+        })
+      )
+      .optional(),
+    linked_records: z
+      .array(
+        z.strictObject({
+          object: z.string().trim().min(1).max(128),
+          record_id: z.guid(),
+        })
+      )
+      .optional(),
+  }),
+  example: {
+    title: 'Q4 Renewal Review',
+    start: '2026-12-10T18:00:00Z',
+    end: '2026-12-10T18:30:00Z',
+  },
+  contract: resultContract(singular(meetingWriteData)),
+  formatResult: (result: unknown) => {
+    try {
+      const m = (result as { data?: MeetingWriteData })?.data;
+      if (!m) throw new Error('Invalid meeting payload');
+      return `Created meeting "${m.title || '(untitled)'}" (id: ${m.meeting_id}, start: ${m.start ?? 'unknown'}).`;
+    } catch (error) {
+      return formatFallback(
+        error,
+        'meetings_create#format',
+        'Error formatting created meeting'
+      );
+    }
+  },
+  execute: (args) => createMeeting(args),
+});
+
+const meetingsUpdateTool = definePowerTool({
+  name: TOOL_NAMES.MEETINGS_UPDATE,
+  action: 'write',
+  resourceTypes: ['meetings'],
+  readOnly: false,
+  destructive: false,
+  idempotent: true,
+  capability:
+    'Update an Attio meeting title, description, or linked records via PATCH /v2/meetings/{meeting_id}.',
+  boundaries: 'create or delete meetings.',
+  constraints:
+    'Requires meeting:read-write scope and a valid meeting_id UUID. Never auto-retried on uncertain failure.',
+  recovery: 'Inspect the meeting via meetings_get before retrying.',
+  alternatives: ['meetings_get', 'meetings_delete'],
+  input: z.strictObject({
+    meeting_id: z.guid(),
+    title: z.string().trim().min(1).max(256).optional(),
+    description: z.string().max(10_000).optional(),
+    linked_records: z
+      .array(
+        z.strictObject({
+          object: z.string().trim().min(1).max(128),
+          record_id: z.guid(),
+        })
+      )
+      .optional(),
+  }),
+  example: { meeting_id: meetingExample, title: 'Updated Q4 Renewal Review' },
+  contract: resultContract(singular(meetingWriteData)),
+  formatResult: (result: unknown) => {
+    try {
+      const m = (result as { data?: MeetingWriteData })?.data;
+      if (!m) throw new Error('Invalid meeting payload');
+      return `Updated meeting "${m.title || '(untitled)'}" (id: ${m.meeting_id}).`;
+    } catch (error) {
+      return formatFallback(
+        error,
+        'meetings_update#format',
+        'Error formatting updated meeting'
+      );
+    }
+  },
+  execute: ({ meeting_id, ...rest }) => updateMeeting(meeting_id, rest),
+});
+
+const meetingsDeleteTool = definePowerTool({
+  name: TOOL_NAMES.MEETINGS_DELETE,
+  action: 'write',
+  resourceTypes: ['meetings'],
+  readOnly: false,
+  destructive: true,
+  idempotent: true,
+  capability:
+    'Delete an Attio meeting by UUID via DELETE /v2/meetings/{meeting_id}.',
+  boundaries: 'undo deletion or delete linked CRM records.',
+  constraints:
+    'Requires meeting:read-write scope and a valid meeting_id UUID. Never auto-retried on uncertain failure.',
+  recovery: 'Verify with meetings_get if deletion status is uncertain.',
+  alternatives: ['meetings_get', 'meetings_list'],
+  input: z.strictObject({ meeting_id: z.guid() }),
+  example: { meeting_id: meetingExample },
+  contract: resultContract(singular(meetingDeleteData)),
+  formatResult: (result: unknown) => {
+    try {
+      const d = (result as { data?: MeetingDeleteData })?.data;
+      if (!d) throw new Error('Invalid meeting delete payload');
+      return `Deleted meeting ${d.meeting_id}.`;
+    } catch (error) {
+      return formatFallback(
+        error,
+        'meetings_delete#format',
+        'Error formatting deleted meeting'
+      );
+    }
+  },
+  execute: ({ meeting_id }) => deleteMeeting(meeting_id),
+});
+
+const callRecordingsCreateTool = definePowerTool({
+  name: TOOL_NAMES.CALL_RECORDINGS_CREATE,
+  action: 'write',
+  resourceTypes: ['call_recordings', 'meetings'],
+  readOnly: false,
+  destructive: false,
+  idempotent: false,
+  capability:
+    'Attach an external call recording and optional transcript to a meeting via POST /v2/meetings/{meeting_id}/call_recordings.',
+  boundaries: 'delete call recordings or edit existing transcripts.',
+  constraints:
+    'Requires meeting:read-write and call_recording:read-write scopes. Never auto-retried on uncertain failure.',
+  recovery:
+    'Check call_recordings_list before retrying after an uncertain error.',
+  alternatives: ['call_recordings_list', 'call_recordings_delete'],
+  input: z.strictObject({
+    meeting_id: z.guid(),
+    video_url: z.string().url().max(2048),
+    transcript: z
+      .array(
+        z.strictObject({
+          speaker_name: z.string().max(128).optional(),
+          speech: z.string().min(1).max(10_000),
+          start_time: z.number().nonnegative().optional(),
+          end_time: z.number().nonnegative().optional(),
+        })
+      )
+      .optional(),
+  }),
+  example: {
+    meeting_id: meetingExample,
+    video_url: 'https://recordings.example.com/call-123.mp4',
+  },
+  contract: resultContract(singular(callRecordingWriteData)),
+  formatResult: (result: unknown) => {
+    try {
+      const r = (result as { data?: CallRecordingWriteData })?.data;
+      if (!r) throw new Error('Invalid call recording payload');
+      return `Created call recording ${r.call_recording_id} on meeting ${r.meeting_id} (status: ${r.status ?? 'unknown'}).`;
+    } catch (error) {
+      return formatFallback(
+        error,
+        'call_recordings_create#format',
+        'Error formatting created call recording'
+      );
+    }
+  },
+  execute: ({ meeting_id, video_url, transcript }) =>
+    createCallRecording(meeting_id, { video_url, transcript }),
+});
+
+const callRecordingsDeleteTool = definePowerTool({
+  name: TOOL_NAMES.CALL_RECORDINGS_DELETE,
+  action: 'write',
+  resourceTypes: ['call_recordings', 'meetings'],
+  readOnly: false,
+  destructive: true,
+  idempotent: true,
+  capability:
+    'Delete a call recording from a meeting via DELETE /v2/meetings/{meeting_id}/call_recordings/{call_recording_id}.',
+  boundaries: 'undo deletion or delete the parent meeting.',
+  constraints:
+    'Requires call_recording:read-write scope and valid UUIDs. Never auto-retried on uncertain failure.',
+  recovery: 'Inspect call_recordings_list if deletion status is uncertain.',
+  alternatives: ['call_recordings_list', 'call_recordings_get'],
+  input: z.strictObject({
+    meeting_id: z.guid(),
+    call_recording_id: z.guid(),
+  }),
+  example: {
+    meeting_id: meetingExample,
+    call_recording_id: recordingExample,
+  },
+  contract: resultContract(singular(callRecordingDeleteData)),
+  formatResult: (result: unknown) => {
+    try {
+      const d = (result as { data?: CallRecordingDeleteData })?.data;
+      if (!d) throw new Error('Invalid call recording delete payload');
+      return `Deleted call recording ${d.call_recording_id} from meeting ${d.meeting_id}.`;
+    } catch (error) {
+      return formatFallback(
+        error,
+        'call_recordings_delete#format',
+        'Error formatting deleted call recording'
+      );
+    }
+  },
+  execute: ({ meeting_id, call_recording_id }) =>
+    deleteCallRecording(meeting_id, call_recording_id),
+});
+
+const powerUserTools = [
+  sqlQueryTool,
+  meetingsCreateTool,
+  meetingsUpdateTool,
+  meetingsDeleteTool,
+  callRecordingsCreateTool,
+  callRecordingsDeleteTool,
+];
+
+export const powerUserToolConfigs = Object.fromEntries(
+  powerUserTools.map(({ config }) => [config.name, config])
+);
+export const powerUserToolDefinitions = powerUserTools.map(
+  ({ definition }) => definition
+);

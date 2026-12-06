@@ -155,6 +155,13 @@ export const TOOL_NAME_MIGRATION = [
   { canonical: 'files_list' },
   { canonical: 'files_get' },
   { canonical: 'files_get_download' },
+  // Power-user REST v2 tools (Issue #1379): no prior default name.
+  { canonical: 'sql_query' },
+  { canonical: 'meetings_create' },
+  { canonical: 'meetings_update' },
+  { canonical: 'meetings_delete' },
+  { canonical: 'call_recordings_create' },
+  { canonical: 'call_recordings_delete' },
 ] as const satisfies readonly ToolNameMigrationEntry[];
 
 /**
@@ -290,6 +297,12 @@ export const TOOL_NAMES = {
   FILES_LIST: canonicalName('files_list'),
   FILES_GET: canonicalName('files_get'),
   FILES_GET_DOWNLOAD: canonicalName('files_get_download'),
+  SQL_QUERY: canonicalName('sql_query'),
+  MEETINGS_CREATE: canonicalName('meetings_create'),
+  MEETINGS_UPDATE: canonicalName('meetings_update'),
+  MEETINGS_DELETE: canonicalName('meetings_delete'),
+  CALL_RECORDINGS_CREATE: canonicalName('call_recordings_create'),
+  CALL_RECORDINGS_DELETE: canonicalName('call_recordings_delete'),
 } as const;
 
 export type ToolName = (typeof TOOL_NAMES)[keyof typeof TOOL_NAMES];

@@ -262,6 +262,12 @@ export const updateRecordSchema = {
       default: true,
       description: 'Return full details',
     },
+    overwrite_multiselect: {
+      type: 'boolean' as const,
+      default: false,
+      description:
+        'When true, uses PUT /v2/objects/{object}/records/{record_id} to overwrite multiselect attributes instead of PATCH append semantics. Default false (PATCH).',
+    },
   },
   required: [
     'resource_type' as const,
