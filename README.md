@@ -158,11 +158,16 @@ See [docs/mcp-protocol-communication.md](./docs/mcp-protocol-communication.md) a
 
 | Client               | Local Install (Tier 1-2) | Cloudflare Worker (Tier 3) |
 | -------------------- | ------------------------ | -------------------------- |
+| Claude Code (CLI)    | Supported (recommended)  | Partial                    |
 | Claude Desktop       | Supported (recommended)  | Supported                  |
 | Claude Web / Mobile  | N/A                      | Supported                  |
+| Codex (CLI)          | Supported (recommended)  | Supported                  |
 | ChatGPT (Pro / Plus) | N/A                      | Supported (recommended)    |
 | Grok Build           | Supported                | Supported                  |
-| Claude Code (CLI)    | Supported (recommended)  | Partial                    |
+| Grok Bot             | Supported                | Supported                  |
+| Hermes Agent         | Supported                | Supported                  |
+| OpenClaw             | Supported                | Supported                  |
+| VS Code              | Supported                | Supported                  |
 
 ### Tier 1: shell installers
 
