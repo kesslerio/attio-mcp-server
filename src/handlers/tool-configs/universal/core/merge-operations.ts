@@ -231,7 +231,7 @@ export const mergeRecordsDefinition = defineOperationTool({
   name: TOOL_NAMES.MERGE_RECORDS,
   facts: {
     operation: {
-      customObjectSlugs: false,
+      customObjectSlugs: true,
       action: 'merge',
       resourceTypes: [...SUPPORTED_MERGE_RESOURCE_TYPES],
       authRequired: true,
@@ -242,11 +242,11 @@ export const mergeRecordsDefinition = defineOperationTool({
     },
     guidance: {
       capability:
-        'Dry-run, then merge two deals, people, or companies via native merge (ports synced person interactions).',
+        'Dry-run, then merge two deals, people, companies, or custom object records via native merge (ports synced person interactions).',
       boundaries:
-        'merge tasks, lists, notes, custom objects, multiple pairs, or retry an indeterminate merge.',
+        'merge tasks, lists, notes, generic records, multiple pairs, or retry an indeterminate merge.',
       constraints:
-        'Execute requires dry_run=false, confirm=true, and plan_fingerprint; old ids become unreadable. Dangerous fills: deals(stage,owner,value,consent), people(email_addresses,company,consent), companies(domains,name).',
+        'Execute requires dry_run=false, confirm=true, and plan_fingerprint; old ids become unreadable. Custom objects flag all differing attributes and empty-primary fills for explicit keep/skip.',
       recovery:
         'On HTTP 202, read new_record_id later with records_get_details.',
       alternatives: ['records_update', 'records_delete'],

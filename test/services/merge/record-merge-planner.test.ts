@@ -29,14 +29,8 @@ describe('merge policy resource_type gating', () => {
     }
   });
 
-  it('refuses unsupported standard objects and custom objects fail-closed', () => {
-    for (const type of [
-      'tasks',
-      'lists',
-      'notes',
-      'records',
-      'custom_widget',
-    ]) {
+  it('refuses non-object resources and unsafe identifiers fail-closed', () => {
+    for (const type of ['tasks', 'lists', 'notes', 'records', '../bad']) {
       expect(isSupportedMergeResourceType(type)).toBe(false);
       expect(() => assertSupportedMergeResourceType(type)).toThrow(
         'not available on this object'

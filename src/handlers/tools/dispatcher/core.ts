@@ -176,7 +176,8 @@ export async function executeToolRequest(request: CallToolRequest) {
       if (resourceType === 'UNIVERSAL' && 'resource_type' in args) {
         const canonicalValue =
           toolConfig.name === 'records_get_attribute_options' ||
-          toolConfig.name === 'notes_list'
+          toolConfig.name === 'notes_list' ||
+          toolConfig.name === 'records_merge'
             ? typeof args.resource_type === 'string'
               ? args.resource_type.trim().toLowerCase()
               : args.resource_type

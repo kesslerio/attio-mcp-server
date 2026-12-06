@@ -4,12 +4,31 @@ export const SUPPORTED_MERGE_RESOURCE_TYPES = [
   'companies',
 ] as const;
 
-export type SupportedMergeResourceType =
+export type StandardMergeResourceType =
   (typeof SUPPORTED_MERGE_RESOURCE_TYPES)[number];
+
+export type SupportedMergeResourceType = string;
+
+const REFUSED_MERGE_RESOURCE_TYPES = new Set([
+  'tasks',
+  'lists',
+  'notes',
+  'records',
+  'users',
+  'workspaces',
+]);
+
+const VALID_CUSTOM_OBJECT_SLUG = /^[a-zA-Z0-9_-]{1,128}$/;
 
 export interface MergeObjectPolicy {
   resourceType: SupportedMergeResourceType;
   singularLabel: string;
+  isCustomObject?: boolean;
+  /**
+   * When true (generic custom-object policy), every empty-primary fill from
+   * leftover is treated as a dangerous fill requiring explicit keep/skip.
+   */
+  treatAllEmptyFillsAsDangerous?: boolean;
   omittedAttributes: ReadonlySet<string>;
   alwaysDangerousAttributes: ReadonlySet<string>;
   dangerousLinkedAttributes: ReadonlySet<string>;
@@ -33,7 +52,7 @@ const DEFAULT_OMITTED_ATTRIBUTES = new Set([
 ]);
 
 const MERGE_POLICIES: Readonly<
-  Record<SupportedMergeResourceType, MergeObjectPolicy>
+  Record<StandardMergeResourceType, MergeObjectPolicy>
 > = {
   deals: {
     resourceType: 'deals',
@@ -92,10 +111,24 @@ const MERGE_POLICIES: Readonly<
   },
 };
 
+export function isStandardMergeResourceType(
+  value: string
+): value is StandardMergeResourceType {
+  return (SUPPORTED_MERGE_RESOURCE_TYPES as readonly string[]).includes(value);
+}
+
 export function isSupportedMergeResourceType(
   value: string
 ): value is SupportedMergeResourceType {
-  return (SUPPORTED_MERGE_RESOURCE_TYPES as readonly string[]).includes(value);
+  if (typeof value !== 'string') return false;
+  const normalized = value.trim().toLowerCase();
+  if (!normalized || REFUSED_MERGE_RESOURCE_TYPES.has(normalized)) {
+    return false;
+  }
+  return (
+    isStandardMergeResourceType(normalized) ||
+    VALID_CUSTOM_OBJECT_SLUG.test(normalized)
+  );
 }
 
 export function assertSupportedMergeResourceType(
@@ -103,7 +136,7 @@ export function assertSupportedMergeResourceType(
 ): asserts resourceType is SupportedMergeResourceType {
   if (!isSupportedMergeResourceType(resourceType)) {
     throw new Error(
-      `records_merge is not available on this object ('${resourceType}'). Supported resource types: ${SUPPORTED_MERGE_RESOURCE_TYPES.join(', ')}.`
+      `records_merge is not available on this object ('${resourceType}'). Supported resource types: ${SUPPORTED_MERGE_RESOURCE_TYPES.join(', ')} and custom workspace object slugs (tasks, lists, notes, and generic records are refused).`
     );
   }
 }
@@ -111,5 +144,22 @@ export function assertSupportedMergeResourceType(
 export function getMergePolicy(
   resourceType: SupportedMergeResourceType
 ): MergeObjectPolicy {
-  return MERGE_POLICIES[resourceType];
+  const normalized = resourceType.trim().toLowerCase();
+  if (isStandardMergeResourceType(normalized)) {
+    return MERGE_POLICIES[normalized];
+  }
+  return {
+    resourceType: normalized,
+    singularLabel: `${normalized} record`,
+    isCustomObject: true,
+    treatAllEmptyFillsAsDangerous: true,
+    omittedAttributes: DEFAULT_OMITTED_ATTRIBUTES,
+    alwaysDangerousAttributes: new Set(),
+    dangerousLinkedAttributes: new Set(),
+    linkedAttributes: new Set(),
+    nativeMergeOnlyEmptyFillKeepAttributes: new Set(),
+    dangerousFillReasons: {},
+    dryRunMessage: `Dry-run only: no ${normalized} record was patched, cleared, or merged. Generic custom-object planner flags every differing non-empty attribute and empty-primary fill for explicit keep/skip review; execute with this plan fingerprint.`,
+    executeWarning: `Both original ${normalized} record ids are unreadable after native merge; use new_record_id for the survivor.`,
+  };
 }
