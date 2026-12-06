@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Compound read-only briefing tools (`account_brief`, `deal_brief`, `person_brief`)** — fan out across Attio endpoints in parallel with bounded concurrency to return one token-budgeted human-readable summary plus validated `structuredContent` (record details, linked people/deals/company, interaction timestamps, recent notes, open-first threads, and recent meetings/call recordings). Surfaces partial constituent failures explicitly via `partial` and `section_errors` rather than returning silent empty arrays, validates UUIDs before calling Attio, and frames all CRM-authored text as untrusted data (#1382)
+
 ## [2.1.0] - 2026-12-05
 
 **TL;DR for Users**: Activates modern MCP `2026-07-28` serving alongside legacy compatibility, switches resource discovery to a zero-CRM-call static catalog, extends `records_merge` to people and companies, adds thread/comment lookup, full note body retrieval/update, and `workspace_identity_get`, makes list responses concise and resilient to `429` limits, and consolidates the Cloudflare Worker onto `@modelcontextprotocol/server`, `@cloudflare/workers-oauth-provider`, and shared cross-replica cursor keys.
