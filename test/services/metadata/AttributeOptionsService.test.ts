@@ -16,6 +16,7 @@ vi.mock('@/api/attio-client.js', () => ({
   getSelectOptions: vi.fn(),
   getStatusOptions: vi.fn(),
   getListSelectOptions: vi.fn(),
+  getListStatusOptions: vi.fn(),
 }));
 
 // Mock the logger to avoid noise in tests
@@ -24,6 +25,12 @@ vi.mock('@/utils/logger.js', () => ({
   debug: vi.fn(),
   info: vi.fn(),
   warn: vi.fn(),
+  createScopedLogger: vi.fn(() => ({
+    error: vi.fn(),
+    debug: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+  })),
 }));
 
 import { getSelectOptions, getStatusOptions } from '@/api/attio-client.js';
