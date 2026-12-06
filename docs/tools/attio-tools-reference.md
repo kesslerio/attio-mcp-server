@@ -21,7 +21,8 @@ Call `tools/list` or `capabilities_get` (or read static resource `attio://catalo
 | Cross-resource relationship search     | `records_search_by_relationship`                                                                       | `relationship_type`, `source_id`                                       |
 | Time-based search                      | `records_search_by_timeframe`                                                                          | `resource_type`, `start_date`, `end_date`                              |
 | Bulk record operations                 | `records_batch`, `records_batch_search`                                                                | `operation_type`, `resource_type`, `records` / `queries`               |
-| Inspect attributes & options           | `records_get_attributes`, `records_discover_attributes`, `records_get_attribute_options`               | `resource_type`, `record_id` / `attribute`                             |
+| Discover workspace objects             | `objects_list`, `objects_get`                                                                          | Optional `object` (slug or UUID)                                       |
+| Inspect attributes & options           | `records_get_attributes`, `records_discover_attributes`, `records_get_attribute_options`, `lists_get_attributes` | `resource_type`, `record_id` / `attribute`, `list_id` / `listId`       |
 | Get specialized record info            | `records_get_info`, `records_get_interactions`                                                         | `resource_type`, `record_id`                                           |
 | Manage notes                           | `notes_create`, `notes_list`, `notes_get`, `notes_update`                                              | `note_id`, `parent_object`, `parent_record_id`                         |
 | Manage lists & list entries            | `lists_*`, `list_entries_*`, `records_get_list_memberships`                                            | `list_id`, `entry_id`, `record_id`                                     |
@@ -144,11 +145,14 @@ Dry-run and merge duplicate `deals`, `people`, or `companies` records via Attio'
   - `companies`: guards `domains` (atomic uniqueness carry-over), `name`, `team`, `associated_deals`, `associated_people`.
 - HTTP 202 returns a wait payload with `new_record_id` without in-tool polling.
 
-### Attribute & Info Inspection
+### Object & Attribute Inspection
 
+- `objects_list`: List all standard and custom objects in the workspace (`GET /v2/objects`) with `object_id`, `api_slug`, `singular_noun`, and `plural_noun`. Requires `object_configuration:read` scope.
+- `objects_get`: Read metadata for one standard or custom object by API slug or UUID (`GET /v2/objects/{object}`). Requires `object_configuration:read` scope.
+- `lists_get_attributes`: List all attributes configured on a specific list by UUID or API slug (`GET /v2/lists/{list}/attributes`). Requires `list_configuration:read` scope.
 - `records_get_attributes`: Get attributes for a resource type or specific record.
 - `records_discover_attributes`: Discover available attribute slugs and schemas for a resource type.
-- `records_get_attribute_options`: List valid options for select and status attributes.
+- `records_get_attribute_options`: List valid options for select, multi-select (`/options`), and status (`/statuses`) attributes across standard objects, custom object slugs, and lists (supply `resource_type: "lists"` with `list_id`).
 - `records_get_info`: Get grouped record information (`contact`, `business`, `social`, `basic`, `custom`).
 - `records_get_interactions`: Retrieve interaction metadata for a record.
 
@@ -173,7 +177,7 @@ Dry-run and merge duplicate `deals`, `people`, or `companies` records via Attio'
 
 Active consolidated tools:
 
-- `lists_list`, `lists_get`: List workspace lists and inspect list configuration.
+- `lists_list`, `lists_get`, `lists_get_attributes`: List workspace lists, inspect list configuration, and discover list attributes (`GET /v2/lists/{list}/attributes`).
 - `lists_create`, `lists_update_configuration`: Create and update lists with first-class `workspace_access` (`full-access`, `read-and-write`, `read-only`, `"null"`) and `workspace_member_access` controls, plus structured error categories (`plan_gating`, `permission_failure`, `unsupported_input`).
 - `list_entries_list`: Paginated list entries with continuation cursor support.
 - `list_entries_filter`: Unified list entry filtering.

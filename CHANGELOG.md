@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Read-only workspace object and list schema discovery tools (`objects_list`, `objects_get`, `lists_get_attributes`)** — expose `GET /v2/objects` (`objects_list`) and `GET /v2/objects/{object}` (`objects_get`) so agents can discover standard and custom workspace objects with `object_id`, `api_slug`, `singular_noun`, and `plural_noun`, plus `lists_get_attributes` (`GET /v2/lists/{list}/attributes`) for inspecting configured list attributes with read-only/idempotent annotations and validated structured output (#1373)
+
+### Changed
+
+- **`records_get_attribute_options` now supports custom object slugs and list identifiers across both `/options` and `/statuses`** — accepts workspace-discovered custom object slugs as well as `resource_type: "lists"` with `list_id`, automatically querying select `/options` and status `/statuses` endpoints while preserving `403`/`404` error statuses (#1373)
+
+### Fixed
+
+- **List attribute discovery now calls `GET /v2/lists/{list}/attributes` instead of invalid `/lists/attributes`** — removed the invalid path and silent 3-field hardcoded fallback in `src/objects/lists/attributes.ts` so upstream `403`/`404`/network errors propagate truthfully (#1373)
+
 ## [2.1.0] - 2026-12-05
 
 **TL;DR for Users**: Activates modern MCP `2026-07-28` serving alongside legacy compatibility, switches resource discovery to a zero-CRM-call static catalog, extends `records_merge` to people and companies, adds thread/comment lookup, full note body retrieval/update, and `workspace_identity_get`, makes list responses concise and resilient to `429` limits, and consolidates the Cloudflare Worker onto `@modelcontextprotocol/server`, `@cloudflare/workers-oauth-provider`, and shared cross-replica cursor keys.

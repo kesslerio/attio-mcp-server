@@ -1458,3 +1458,35 @@ export async function handleUpdateListConfigurationOperation(
     return handleListToolError(error, `/lists/${listId}`, 'PATCH');
   }
 }
+
+/**
+ * Handle getListAttributes operations (GET /v2/lists/{list}/attributes)
+ */
+export async function handleGetListAttributesOperation(
+  request: CallToolRequest,
+  toolConfig: ToolConfig
+) {
+  const listId = request.params.arguments?.listId as string;
+
+  if (!listId || typeof listId !== 'string' || !listId.trim()) {
+    return createErrorResult(
+      new Error('listId parameter is required'),
+      '/lists/attributes',
+      'GET',
+      { status: 400, message: 'Missing required parameter: listId' }
+    );
+  }
+
+  try {
+    const result = await toolConfig.handler(listId);
+    return listToolResult(toolConfig, request, result);
+  } catch (error: unknown) {
+    if (error instanceof ResultEncodingError) throw error;
+    return createErrorResult(
+      error,
+      `/lists/${encodeURIComponent(listId.trim())}/attributes`,
+      'GET',
+      hasResponseData(error) ? error.response.data : {}
+    );
+  }
+}

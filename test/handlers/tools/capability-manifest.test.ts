@@ -391,12 +391,14 @@ describe('capability manifest consistency', () => {
     ).toBe(false);
     for (const name of [
       'records_discover_attributes',
-      'records_get_attribute_options',
       'notes_list',
       'records_batch',
     ]) {
       expect(entries.get(name)!.operation!.customObjectSlugs).toBe(false);
     }
+    expect(
+      entries.get('records_get_attribute_options')!.operation!.customObjectSlugs
+    ).toBe(true);
     expect(
       entries.get('records_update')!.operation!.resourceTypes
     ).not.toContain('notes');
@@ -416,7 +418,7 @@ describe('capability manifest consistency', () => {
     );
     expect(
       entries.get('records_get_attribute_options')!.operation!.resourceTypes
-    ).not.toContain('lists');
+    ).toContain('lists');
     expect(entries.get('records_get_info')!.operation!.resourceTypes).toEqual([
       'companies',
       'people',

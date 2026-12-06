@@ -8,6 +8,7 @@ import {
 } from '@modelcontextprotocol/server';
 
 import { ConversationReadError } from '@/api/operations/conversations.js';
+import { ObjectReadError } from '@/api/operations/objects.js';
 import { ThreadReadError } from '@/api/operations/threads.js';
 
 // Import utilities
@@ -54,6 +55,7 @@ import {
   handleUpdateListEntryOperation,
   handleManageListEntryOperation,
   handleGetListDetailsOperation,
+  handleGetListAttributesOperation,
   handleGetListEntriesOperation,
   handleFilterListEntriesOperation,
   handleAdvancedFilterListEntriesOperation,
@@ -122,7 +124,9 @@ export async function executeToolRequest(request: CallToolRequest) {
       toolType,
       toolName,
       request,
-      resourceType !== 'CONVERSATIONS' && resourceType !== 'THREADS'
+      resourceType !== 'CONVERSATIONS' &&
+        resourceType !== 'THREADS' &&
+        resourceType !== 'OBJECTS'
     );
 
     let result;
@@ -130,7 +134,8 @@ export async function executeToolRequest(request: CallToolRequest) {
     if (
       resourceType === 'UNIVERSAL' ||
       resourceType === 'CONVERSATIONS' ||
-      resourceType === 'THREADS'
+      resourceType === 'THREADS' ||
+      resourceType === 'OBJECTS'
     ) {
       // Shallow-clone to avoid mutating the caller's object (e.g. shared params in Promise.all)
       const rawArgs = (request.params.arguments ?? {}) as Record<
@@ -139,9 +144,17 @@ export async function executeToolRequest(request: CallToolRequest) {
       >;
       const args = { ...rawArgs };
 
-      // Canonicalize and freeze resource_type to prevent mutation
+      // Canonicalize and freeze resource_type to prevent mutation.
+      // Tools that accept workspace-discovered custom object slugs validate them
+      // in their schema validator instead of restricting to static mapping config.
       if (resourceType === 'UNIVERSAL' && 'resource_type' in args) {
-        args.resource_type = canonicalizeResourceType(args.resource_type);
+        const canonicalValue =
+          toolConfig.name === 'records_get_attribute_options'
+            ? typeof args.resource_type === 'string'
+              ? args.resource_type.trim().toLowerCase()
+              : args.resource_type
+            : canonicalizeResourceType(args.resource_type);
+        args.resource_type = canonicalValue;
         Object.defineProperty(args, 'resource_type', {
           value: args.resource_type,
           writable: false,
@@ -259,6 +272,8 @@ export async function executeToolRequest(request: CallToolRequest) {
       result = await handleManageListEntryOperation(request, toolConfig);
     } else if (toolType === 'getListDetails') {
       result = await handleGetListDetailsOperation(request, toolConfig);
+    } else if (toolType === 'getListAttributes') {
+      result = await handleGetListAttributesOperation(request, toolConfig);
     } else if (toolType === 'getListEntries') {
       result = await handleGetListEntriesOperation(request, toolConfig);
     } else if (toolType === 'filterListEntries') {
@@ -367,7 +382,8 @@ export async function executeToolRequest(request: CallToolRequest) {
       module: 'handlers.tools.dispatcher',
       suggestion:
         error instanceof ConversationReadError ||
-        error instanceof ThreadReadError
+        error instanceof ThreadReadError ||
+        error instanceof ObjectReadError
           ? error.message
           : undefined,
       uncertainMutation: !readOnly,

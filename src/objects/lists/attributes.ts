@@ -7,39 +7,53 @@ import {
   LIST_READ_RETRY_CONFIG,
   type RetryConfig,
 } from '@/api/operations/retry.js';
-import { createScopedLogger, OperationType } from '@/utils/logger.js';
 import { extract } from '@/objects/lists/shared.js';
 
+const UNSAFE_IDENTIFIER_PATTERN = /[/?#\\]|\.\./;
+
+export interface GetListAttributesOptions {
+  limit?: number;
+  offset?: number;
+  retryConfig?: Partial<RetryConfig>;
+}
+
+/**
+ * Fetch attributes configured on a specific list via GET /v2/lists/{list}/attributes.
+ *
+ * Propagates upstream errors rather than falling back to hardcoded schemas so
+ * callers can distinguish 403/404/network failures accurately.
+ */
 export async function getListAttributes(
-  retryConfig?: Partial<RetryConfig>
-): Promise<Record<string, unknown>> {
-  const log = createScopedLogger(
-    'objects.lists',
-    'getListAttributes',
-    OperationType.API_CALL
-  );
-  const api = getLazyAttioClient();
-  const path = '/lists/attributes';
-
-  try {
-    const response = await callWithRetry(
-      () => api.get(path),
-      { ...LIST_READ_RETRY_CONFIG, ...retryConfig },
-      { uncertainMutation: false }
+  listId: string,
+  options?: GetListAttributesOptions
+): Promise<Record<string, unknown>[]> {
+  const trimmedListId = typeof listId === 'string' ? listId.trim() : '';
+  if (!trimmedListId || UNSAFE_IDENTIFIER_PATTERN.test(trimmedListId)) {
+    throw Object.assign(
+      new Error(
+        'A valid list identifier (UUID or API slug) is required to fetch list attributes. Use lists_list to discover available lists.'
+      ),
+      { status: 400, code: 'VALIDATION_ERROR' }
     );
-    return extract<Record<string, unknown>>(response);
-  } catch (error) {
-    if (process.env.NODE_ENV === 'development') {
-      log.error(
-        'Failed to fetch list attributes, returning default schema',
-        error instanceof Error ? error : undefined
-      );
-    }
-
-    return {
-      name: { type: 'string', required: true },
-      parent_object: { type: 'string', required: true },
-      description: { type: 'string', required: false },
-    };
   }
+
+  const api = getLazyAttioClient();
+  const path = `/lists/${encodeURIComponent(trimmedListId)}/attributes`;
+  const params: Record<string, number> = {};
+  if (typeof options?.limit === 'number') {
+    params.limit = options.limit;
+  }
+  if (typeof options?.offset === 'number') {
+    params.offset = options.offset;
+  }
+
+  const response = await callWithRetry(
+    () =>
+      api.get(path, Object.keys(params).length > 0 ? { params } : undefined),
+    { ...LIST_READ_RETRY_CONFIG, ...options?.retryConfig },
+    { uncertainMutation: false }
+  );
+
+  const data = extract<Record<string, unknown>[]>(response);
+  return Array.isArray(data) ? data : [];
 }

@@ -279,9 +279,14 @@ describe('Lists Resource Type', () => {
           return;
         }
 
-        const attributes = await getListAttributes();
-        expect(attributes).toBeDefined();
-        expect(typeof attributes).toBe('object');
+        const lists = await getLists(undefined, 1);
+        if (lists.length === 0) {
+          return;
+        }
+        const listId =
+          typeof lists[0].id === 'object' ? lists[0].id.list_id : lists[0].id;
+        const attributes = await getListAttributes(String(listId));
+        expect(Array.isArray(attributes)).toBe(true);
       });
     });
   });

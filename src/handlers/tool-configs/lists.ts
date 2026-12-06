@@ -8,6 +8,7 @@ import { isValidUUID } from '@/utils/validation/uuid-validation.js';
 import {
   getLists,
   getListDetails,
+  getListAttributes,
   getListEntries,
   filterListEntries,
   advancedFilterListEntries,
@@ -35,6 +36,7 @@ import {
   listEntryMutationResultContract,
   listEntryResultContract,
   listMembershipCollectionResultContract,
+  metadataResultContract,
 } from '@/handlers/tools/result-schemas.js';
 import {
   normalizeListCollection,
@@ -46,6 +48,7 @@ import {
   normalizeListEntryMutation,
   normalizeListMemberships,
 } from '@/handlers/tool-configs/list-result-adapters.js';
+import { normalizeMetadata } from '@/handlers/tool-configs/universal/read-result-adapters.js';
 import {
   InvalidCursorError,
   issueNextCursor,
@@ -55,6 +58,7 @@ import {
 } from '@/handlers/tools/result-cursor.js';
 import {
   formatFilteredListEntries,
+  formatListAttributes,
   formatListCreate,
   formatListDetails,
   formatListEntriesPage,
@@ -155,6 +159,15 @@ export const listsToolConfigs = {
       return await getListDetails(listId);
     },
     formatResult: formatListDetails,
+  } as ToolConfig,
+  getListAttributes: {
+    name: 'lists_get_attributes',
+    ...metadataResultContract,
+    structuredOutput: normalizeMetadata,
+    handler: async (listId: string) => {
+      return await getListAttributes(listId);
+    },
+    formatResult: formatListAttributes,
   } as ToolConfig,
   getListEntries: {
     name: 'list_entries_list',
@@ -408,7 +421,11 @@ export const listsToolDefinitions = [
         boundaries: 'change list structure or read its entries.',
         constraints: 'Accepts a list UUID or slug.',
         recovery: 'Discover identifiers with lists_list first.',
-        alternatives: ['list_entries_list', 'lists_create'],
+        alternatives: [
+          'list_entries_list',
+          'lists_get_attributes',
+          'lists_create',
+        ],
       },
     },
     inputSchema: {
@@ -417,6 +434,46 @@ export const listsToolDefinitions = [
         listId: {
           type: 'string',
           description: 'ID or slug of the list to get details for',
+          example: 'sales-pipeline',
+        },
+      },
+      required: ['listId'],
+      additionalProperties: false,
+    },
+  }),
+  defineOperationTool({
+    name: 'lists_get_attributes',
+    facts: {
+      operation: {
+        customObjectSlugs: false,
+        authRequired: true,
+        pagination: { kind: 'none', supported: false, cap: null },
+        action: 'metadata',
+        resourceTypes: ['lists'],
+        readOnly: true,
+        destructive: false,
+        idempotent: true,
+      },
+      guidance: {
+        capability: 'List all attributes configured on a specific CRM list.',
+        boundaries: 'modify list attributes, or read list entries.',
+        constraints:
+          'Accepts a list UUID or API slug; requires list_configuration:read scope.',
+        recovery:
+          'Discover list IDs or slugs with lists_list; fetch option values with records_get_attribute_options.',
+        alternatives: [
+          'lists_list',
+          'lists_get',
+          'records_get_attribute_options',
+        ],
+      },
+    },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        listId: {
+          type: 'string',
+          description: 'UUID or API slug of the list to get attributes for',
           example: 'sales-pipeline',
         },
       },

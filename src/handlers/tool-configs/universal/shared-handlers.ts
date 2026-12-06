@@ -52,7 +52,8 @@ import {
 
 // Import existing handlers by resource type
 
-import { getListDetails } from '@/objects/lists.js';
+import { getListAttributes, getListDetails } from '@/objects/lists.js';
+import { getErrorStatus } from '@/utils/error-utilities.js';
 
 import { getPersonDetails } from '@/objects/people/index.js';
 
@@ -644,72 +645,155 @@ export const getSimilarAttributeSlugs = async (
 export async function handleUniversalGetAttributeOptions(
   params: UniversalGetAttributeOptionsParams
 ): Promise<AttributeOptionsResult> {
-  const { resource_type, attribute, show_archived } = params;
+  const { resource_type, attribute, list_id, show_archived } = params;
 
-  // Map resource type to object slug
-  const objectSlug =
-    OBJECT_SLUG_MAP[resource_type.toLowerCase()] || resource_type.toLowerCase();
+  const normalizedType = resource_type.trim().toLowerCase();
+  const isListTarget = normalizedType === UniversalResourceType.LISTS;
 
-  // Lists require both list_id and attribute_slug - not yet supported via this tool
-  // TODO: Add list_id parameter to support list attributes (see plan Phase 3B)
-  if (resource_type === UniversalResourceType.LISTS) {
-    throw Object.assign(
-      new Error(
-        'records_get_attribute_options does not yet support list attributes. ' +
-          'Use lists_get to inspect list attribute schemas instead.'
-      ),
-      { code: 'VALIDATION_ERROR' }
-    );
+  if (isListTarget) {
+    const trimmedListId = typeof list_id === 'string' ? list_id.trim() : '';
+    if (!trimmedListId) {
+      throw Object.assign(
+        new Error(
+          'list_id is required when resource_type is "lists". Use lists_list to discover list IDs or slugs.'
+        ),
+        { code: 'VALIDATION_ERROR', status: 400 }
+      );
+    }
+
+    return fetchOptionsWithDisplayNameFallback({
+      targetLabel: `list "${trimmedListId}"`,
+      discoverHint: `lists_get_attributes(listId="${trimmedListId}")`,
+      attribute,
+      fetchOptions: (attrSlug) =>
+        AttributeOptionsService.getListOptions(
+          trimmedListId,
+          attrSlug,
+          show_archived
+        ),
+      loadAttributes: async () => {
+        const attrs = await getListAttributes(trimmedListId);
+        return attrs as Array<{
+          name?: string;
+          title?: string;
+          api_slug?: string;
+        }>;
+      },
+    });
   }
 
-  // First attempt: try with the attribute as provided (may be slug or display name)
+  // Map standard resource type or keep custom object slug/UUID as-is
+  const objectSlug = OBJECT_SLUG_MAP[normalizedType] || resource_type.trim();
+
+  return fetchOptionsWithDisplayNameFallback({
+    targetLabel: objectSlug,
+    discoverHint: `records_discover_attributes(resource_type="${objectSlug}")`,
+    attribute,
+    fetchOptions: (attrSlug) =>
+      AttributeOptionsService.getOptions(objectSlug, attrSlug, show_archived),
+    loadAttributes: async () => {
+      try {
+        return await getAttributeSchema(objectSlug);
+      } catch {
+        // Custom object slugs not registered in static mapping config can still
+        // be discovered via the records object-attribute endpoint.
+        const schema =
+          await UniversalMetadataService.discoverAttributesForResourceType(
+            UniversalResourceType.RECORDS,
+            { objectSlug }
+          );
+        return ((schema as Record<string, unknown>).attributes ||
+          (schema as Record<string, unknown>).all ||
+          []) as Array<{
+          name?: string;
+          title?: string;
+          api_slug?: string;
+        }>;
+      }
+    },
+  });
+}
+
+async function fetchOptionsWithDisplayNameFallback(params: {
+  targetLabel: string;
+  discoverHint: string;
+  attribute: string;
+  fetchOptions: (attrSlug: string) => Promise<AttributeOptionsResult>;
+  loadAttributes: () => Promise<
+    Array<{ name?: string; title?: string; api_slug?: string }>
+  >;
+}): Promise<AttributeOptionsResult> {
+  const { targetLabel, discoverHint, attribute, fetchOptions, loadAttributes } =
+    params;
+
   try {
-    return await AttributeOptionsService.getOptions(
-      objectSlug,
-      attribute,
-      show_archived
-    );
+    return await fetchOptions(attribute);
   } catch (firstError) {
+    const firstStatus = getErrorStatus(firstError);
+    if (firstStatus === 401 || firstStatus === 403) {
+      throw firstError;
+    }
+
     let latestError: unknown = firstError;
-    // Check if this looks like a display name (contains space or uppercase)
     const mightBeDisplayName =
       attribute.includes(' ') || /[A-Z]/.test(attribute);
 
-    if (mightBeDisplayName) {
-      // Try to resolve display name to API slug
-      const resolvedSlug = await resolveAttributeDisplayName(
-        objectSlug,
-        attribute
-      );
+    let allAttrs: Array<{
+      name?: string;
+      title?: string;
+      api_slug?: string;
+    }> | null = null;
 
-      if (resolvedSlug && resolvedSlug !== attribute) {
-        try {
-          // Retry with resolved slug
+    const getAttrs = async () => {
+      if (allAttrs === null) {
+        allAttrs = await loadAttributes();
+      }
+      return allAttrs;
+    };
+
+    if (mightBeDisplayName) {
+      try {
+        const attrs = await getAttrs();
+        const normalizedInput = normalizeAttributeValue(attribute);
+        const resolved = findBestAttributeSlugMatch(attrs, normalizedInput);
+        if (resolved && resolved !== attribute) {
           debug(
             'shared-handlers',
-            `Resolved display name "${attribute}" to API slug "${resolvedSlug}"`,
-            { attribute, resolvedSlug },
+            `Resolved display name "${attribute}" to API slug "${resolved}"`,
+            { attribute, resolvedSlug: resolved },
             'resolveDisplayName',
             OperationType.DATA_PROCESSING
           );
-          return await AttributeOptionsService.getOptions(
-            objectSlug,
-            resolvedSlug,
-            show_archived
-          );
-        } catch (retryError) {
-          latestError = retryError;
+          try {
+            return await fetchOptions(resolved);
+          } catch (retryError) {
+            if (
+              getErrorStatus(retryError) === 401 ||
+              getErrorStatus(retryError) === 403
+            ) {
+              throw retryError;
+            }
+            latestError = retryError;
+          }
+        }
+      } catch (discoveryError) {
+        if (
+          getErrorStatus(discoveryError) === 401 ||
+          getErrorStatus(discoveryError) === 403
+        ) {
+          throw discoveryError;
         }
       }
     }
 
     const errorMsg =
       latestError instanceof Error ? latestError.message : String(latestError);
-    let slugExists: boolean | null = null;
+    const latestStatus = getErrorStatus(latestError);
+
     try {
-      const allAttrs = await getAttributeSchema(objectSlug);
+      const attrs = await getAttrs();
       const normalizedAttr = normalizeAttributeValue(attribute);
-      const displayNameMatch = allAttrs.find((attr) => {
+      const displayNameMatch = attrs.find((attr) => {
         const title = attr.title ? normalizeAttributeValue(attr.title) : '';
         const name = attr.name ? normalizeAttributeValue(attr.name) : '';
         return title === normalizedAttr || name === normalizedAttr;
@@ -719,46 +803,122 @@ export async function handleUniversalGetAttributeOptions(
         displayNameMatch.api_slug !== attribute
       ) {
         try {
-          return await AttributeOptionsService.getOptions(
-            objectSlug,
-            displayNameMatch.api_slug,
-            show_archived
-          );
+          return await fetchOptions(displayNameMatch.api_slug);
         } catch (retryError) {
           latestError = retryError;
         }
       }
 
-      slugExists = allAttrs.some(
+      const slugExists = attrs.some(
         (attr) =>
           attr.api_slug &&
           normalizeAttributeValue(attr.api_slug) === normalizedAttr
       );
-      if (slugExists === false) {
-        const suggestions = await getSimilarAttributeSlugs(
-          objectSlug,
-          attribute
-        );
+      if (attrs.length > 0 && !slugExists) {
+        const suggestions = findSimilarAttributeSlugsFromList(attrs, attribute);
         const suggestionText =
           suggestions.length > 0
             ? ` Did you mean: ${suggestions.map((s) => `"${s}"`).join(', ')}?`
             : '';
-        throw new Error(
-          `Attribute "${attribute}" not found on ${objectSlug}.${suggestionText}\n\n` +
-            `Use API slugs (e.g., "stage" not "Deal stage"). Run records_discover_attributes(resource_type="${objectSlug}") to see available attribute slugs.`
+        const notFoundError = new Error(
+          `Attribute "${attribute}" not found on ${targetLabel}.${suggestionText}\n\n` +
+            `Use API slugs (e.g., "stage" not "Deal stage"). Run ${discoverHint} to see available attribute slugs.`
         );
+        Object.assign(notFoundError, { status: 404 });
+        throw notFoundError;
       }
     } catch (resolutionError) {
-      if (resolutionError instanceof Error) {
+      if (
+        resolutionError instanceof Error &&
+        resolutionError.message.includes('not found on')
+      ) {
         throw resolutionError;
       }
     }
 
-    throw new Error(
+    const finalError = new Error(
       `${errorMsg}\n\nTip: Use the API slug (e.g., "stage") not the display name (e.g., "Deal stage"). ` +
-        `Run records_discover_attributes to see available attribute slugs.`
+        `Run ${discoverHint} to see available attribute slugs.`
     );
+    if (latestStatus !== undefined) {
+      Object.assign(finalError, { status: latestStatus });
+    }
+    throw finalError;
   }
+}
+
+function findBestAttributeSlugMatch(
+  allAttrs: Array<{ name?: string; title?: string; api_slug?: string }>,
+  normalizedInput: string
+): string | null {
+  const exactMatch = allAttrs.find((attr) => {
+    const candidates = [attr.title, attr.name, attr.api_slug].filter(Boolean);
+    return candidates.some(
+      (candidate) =>
+        normalizeAttributeValue(candidate as string) === normalizedInput
+    );
+  });
+  if (exactMatch?.api_slug) return exactMatch.api_slug;
+
+  const partialMatch = allAttrs.find((attr) => {
+    const title = attr.title ? normalizeAttributeValue(attr.title) : null;
+    const slug = attr.api_slug ? normalizeAttributeValue(attr.api_slug) : null;
+    return (
+      (title && title.includes(normalizedInput)) ||
+      (slug && slug.includes(normalizedInput)) ||
+      (title && normalizedInput.includes(title)) ||
+      (slug && normalizedInput.includes(slug))
+    );
+  });
+  if (partialMatch?.api_slug) return partialMatch.api_slug;
+
+  const typoCandidates = allAttrs
+    .filter((attr) => attr.api_slug)
+    .map((attr) => {
+      const slug = attr.api_slug as string;
+      const title = attr.title || attr.name || slug;
+      return {
+        slug,
+        distance: Math.min(
+          levenshteinDistance(normalizedInput, normalizeAttributeValue(slug)),
+          levenshteinDistance(
+            normalizedInput,
+            normalizeAttributeValue(title as string)
+          )
+        ),
+      };
+    })
+    .filter((candidate) => candidate.distance <= 2)
+    .sort((a, b) => a.distance - b.distance);
+
+  return typoCandidates[0]?.slug ?? null;
+}
+
+function findSimilarAttributeSlugsFromList(
+  allAttrs: Array<{ name?: string; title?: string; api_slug?: string }>,
+  attribute: string,
+  maxResults = 3
+): string[] {
+  const normalizedInput = normalizeAttributeValue(attribute);
+  return allAttrs
+    .filter((attr) => attr.api_slug)
+    .map((attr) => {
+      const slug = attr.api_slug as string;
+      const title = attr.title || attr.name || slug;
+      return {
+        slug,
+        distance: Math.min(
+          levenshteinDistance(normalizedInput, normalizeAttributeValue(slug)),
+          levenshteinDistance(
+            normalizedInput,
+            normalizeAttributeValue(title as string)
+          )
+        ),
+      };
+    })
+    .sort((a, b) => a.distance - b.distance)
+    .slice(0, maxResults)
+    .map((c) => c.slug);
 }
 
 /**

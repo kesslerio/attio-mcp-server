@@ -287,16 +287,32 @@ describe('UniversalMetadataService', () => {
       expect(result).toEqual(mockResult);
     });
 
-    it('should get list attributes', async () => {
-      const mockResult = { attributes: [], count: 0 };
-      vi.mocked(getListAttributes).mockResolvedValue(mockResult);
+    it('should get list attributes when record_id is provided', async () => {
+      const mockAttributes = [
+        { api_slug: 'stage', title: 'Stage', type: 'status' },
+      ];
+      vi.mocked(getListAttributes).mockResolvedValue(mockAttributes);
 
       const result = await UniversalMetadataService.getAttributes({
         resource_type: UniversalResourceType.LISTS,
+        record_id: 'sales-pipeline',
       });
 
-      expect(getListAttributes).toHaveBeenCalled();
-      expect(result).toEqual(mockResult);
+      expect(getListAttributes).toHaveBeenCalledWith('sales-pipeline');
+      expect(result).toEqual({
+        attributes: mockAttributes,
+        count: 1,
+        resource_type: UniversalResourceType.LISTS,
+        list_id: 'sales-pipeline',
+      });
+    });
+
+    it('should reject list attributes lookup when record_id is missing', async () => {
+      await expect(
+        UniversalMetadataService.getAttributes({
+          resource_type: UniversalResourceType.LISTS,
+        })
+      ).rejects.toThrow(/list identifier/i);
     });
 
     it('should apply category filtering', async () => {
@@ -345,16 +361,31 @@ describe('UniversalMetadataService', () => {
       expect(result).toEqual(mockResult);
     });
 
-    it('should discover list attributes', async () => {
-      const mockResult = { attributes: [], count: 0 };
-      vi.mocked(getListAttributes).mockResolvedValue(mockResult);
+    it('should discover list attributes when objectSlug is provided', async () => {
+      const mockAttributes = [
+        { api_slug: 'stage', title: 'Stage', type: 'status' },
+      ];
+      vi.mocked(getListAttributes).mockResolvedValue(mockAttributes);
 
       const result = await UniversalMetadataService.discoverAttributes(
-        UniversalResourceType.LISTS
+        UniversalResourceType.LISTS,
+        { objectSlug: 'sales-pipeline' }
       );
 
-      expect(getListAttributes).toHaveBeenCalled();
-      expect(result).toEqual(mockResult);
+      expect(getListAttributes).toHaveBeenCalledWith('sales-pipeline');
+      expect(result).toEqual({
+        attributes: mockAttributes,
+        all: mockAttributes,
+        count: 1,
+        resource_type: UniversalResourceType.LISTS,
+        list_id: 'sales-pipeline',
+      });
+    });
+
+    it('should reject list attribute discovery when objectSlug is missing', async () => {
+      await expect(
+        UniversalMetadataService.discoverAttributes(UniversalResourceType.LISTS)
+      ).rejects.toThrow(/list identifier/i);
     });
 
     it('should discover task attributes', async () => {

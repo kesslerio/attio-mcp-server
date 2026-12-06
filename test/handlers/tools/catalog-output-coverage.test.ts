@@ -55,6 +55,7 @@ const LIST_SURFACE = [
   'lists_list',
   'records_get_list_memberships',
   'lists_get',
+  'lists_get_attributes',
   'list_entries_list',
   'list_entries_filter',
   'list_entries_filter_advanced',
@@ -68,6 +69,8 @@ const LIST_SURFACE = [
   'lists_update_configuration',
 ];
 
+const OBJECT_SURFACE = ['objects_list', 'objects_get'];
+
 const MEMBER_SURFACE = [
   'workspace_members_list',
   'workspace_members_search',
@@ -75,7 +78,12 @@ const MEMBER_SURFACE = [
   'workspace_identity_get',
 ];
 
-const INVENTORY = [...UNIVERSAL_SURFACE, ...LIST_SURFACE, ...MEMBER_SURFACE];
+const INVENTORY = [
+  ...UNIVERSAL_SURFACE,
+  ...LIST_SURFACE,
+  ...OBJECT_SURFACE,
+  ...MEMBER_SURFACE,
+];
 
 const STATIC_SURFACE = ['aaa-health-check', 'diagnostics_get'];
 
@@ -237,7 +245,11 @@ describe('registered tool surface output-contract coverage', () => {
   it('lists the U4 families through tools/list with their declared schemas', async () => {
     const { tools } = await client.listTools();
     const byName = new Map(tools.map((tool) => [tool.name, tool]));
-    for (const name of [...LIST_SURFACE, ...MEMBER_SURFACE]) {
+    for (const name of [
+      ...LIST_SURFACE,
+      ...OBJECT_SURFACE,
+      ...MEMBER_SURFACE,
+    ]) {
       const tool = byName.get(name)!;
       expect(tool, name).toBeDefined();
       expect(tool.outputSchema, name).toMatchObject({ type: 'object' });
@@ -246,6 +258,9 @@ describe('registered tool surface output-contract coverage', () => {
     for (const name of [
       'lists_list',
       'lists_get',
+      'lists_get_attributes',
+      'objects_list',
+      'objects_get',
       'list_entries_list',
       'list_entries_filter',
       'records_get_list_memberships',

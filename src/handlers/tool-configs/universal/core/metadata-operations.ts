@@ -393,6 +393,7 @@ export const getAttributeOptionsConfig: UniversalToolConfig<
 
     // Extract params from args - handle both new format (full args object) and legacy (resource_type string)
     let resourceType: string | undefined;
+    let listId: string | undefined;
     let attribute = 'attribute'; // fallback
 
     const firstArg = args[0];
@@ -400,18 +401,23 @@ export const getAttributeOptionsConfig: UniversalToolConfig<
       // New format: args[0] is the full params object
       const params = firstArg as UniversalGetAttributeOptionsParams;
       resourceType = params.resource_type;
+      listId = params.list_id;
       attribute = params.attribute || 'attribute';
     } else if (typeof firstArg === 'string') {
       // Legacy format: args[0] is resource_type string
       resourceType = firstArg;
     } else if (lastGetAttributeOptionsParams) {
       resourceType = lastGetAttributeOptionsParams.resource_type;
+      listId = lastGetAttributeOptionsParams.list_id;
       attribute = lastGetAttributeOptionsParams.attribute || attribute;
     }
 
-    const resourceTypeName = resourceType
-      ? getSingularResourceType(resourceType as UniversalResourceType)
-      : 'record';
+    const resourceTypeName =
+      resourceType === UniversalResourceType.LISTS && listId
+        ? `list "${listId}"`
+        : resourceType
+          ? getSingularResourceType(resourceType as UniversalResourceType)
+          : 'record';
 
     const { options, attributeType } = result;
 
@@ -466,20 +472,32 @@ export const getAttributeOptionsDefinition = defineOperationTool({
       authRequired: true,
       pagination: { kind: 'none', supported: false, cap: null },
       action: 'metadata',
-      resourceTypes: ['companies', 'people', 'deals', 'tasks', 'records'],
-      customObjectSlugs: false,
+      resourceTypes: [
+        'companies',
+        'people',
+        'deals',
+        'tasks',
+        'lists',
+        'records',
+      ],
+      customObjectSlugs: true,
       readOnly: true,
       destructive: false,
       idempotent: true,
     },
     guidance: {
       capability:
-        'List valid options for select, multi-select, and status attributes.',
+        'List valid options for select, multi-select, and status attributes on standard objects, custom objects, or lists.',
       boundaries: 'return options for text, number, or other non-option types.',
       constraints:
-        'Requires a standard object resource_type and the attribute slug or ID; lists are rejected and custom resource slugs are rejected by tool validation; notes have no object-attribute endpoint.',
-      recovery: 'Discover option-based attributes, then retry with that slug.',
-      alternatives: ['records_discover_attributes'],
+        'Requires resource_type (standard object, custom object slug, or "lists") and attribute slug or ID; supply list_id when resource_type is "lists"; notes have no attribute options endpoint.',
+      recovery:
+        'Discover valid object or list attribute slugs, then retry with the API slug.',
+      alternatives: [
+        'objects_list',
+        'lists_get_attributes',
+        'records_discover_attributes',
+      ],
     },
   },
   inputSchema: getAttributeOptionsSchema,

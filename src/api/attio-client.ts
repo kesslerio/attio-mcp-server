@@ -300,7 +300,7 @@ export async function getSelectOptions(
   showArchived?: boolean
 ): Promise<AttioSelectOption[]> {
   const client = getAttioClient();
-  let path = `/objects/${objectSlug}/attributes/${attributeSlug}/options`;
+  let path = `/objects/${encodeURIComponent(objectSlug)}/attributes/${encodeURIComponent(attributeSlug)}/options`;
   if (showArchived) {
     path += '?show_archived=true';
   }
@@ -331,7 +331,7 @@ export async function getListSelectOptions(
   showArchived?: boolean
 ): Promise<AttioSelectOption[]> {
   const client = getAttioClient();
-  let path = `/lists/${listId}/attributes/${attributeSlug}/options`;
+  let path = `/lists/${encodeURIComponent(listId)}/attributes/${encodeURIComponent(attributeSlug)}/options`;
   if (showArchived) {
     path += '?show_archived=true';
   }
@@ -342,6 +342,37 @@ export async function getListSelectOptions(
     error(
       'attio-client',
       `Failed to get select options for list ${listId}.${attributeSlug}`,
+      err,
+      { listId, attributeSlug, showArchived }
+    );
+    throw err;
+  }
+}
+
+/**
+ * Lists the available statuses for a status attribute on a list.
+ * @param listId - The ID or slug of the list.
+ * @param attributeSlug - The slug of the status attribute.
+ * @param showArchived - Whether to include archived statuses.
+ * @returns A list of available statuses.
+ */
+export async function getListStatusOptions(
+  listId: string,
+  attributeSlug: string,
+  showArchived?: boolean
+): Promise<AttioStatusOption[]> {
+  const client = getAttioClient();
+  let path = `/lists/${encodeURIComponent(listId)}/attributes/${encodeURIComponent(attributeSlug)}/statuses`;
+  if (showArchived) {
+    path += '?show_archived=true';
+  }
+  try {
+    const response = await client.get(path);
+    return response.data?.data || [];
+  } catch (err) {
+    error(
+      'attio-client',
+      `Failed to get status options for list ${listId}.${attributeSlug}`,
       err,
       { listId, attributeSlug, showArchived }
     );
@@ -362,7 +393,7 @@ export async function getStatusOptions(
   showArchived?: boolean
 ): Promise<AttioStatusOption[]> {
   const client = getAttioClient();
-  let path = `/objects/${objectSlug}/attributes/${attributeSlug}/statuses`;
+  let path = `/objects/${encodeURIComponent(objectSlug)}/attributes/${encodeURIComponent(attributeSlug)}/statuses`;
   if (showArchived) {
     path += '?show_archived=true';
   }
