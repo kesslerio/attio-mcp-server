@@ -18,7 +18,12 @@ import { resolveToolName } from '@/config/tool-aliases.js';
 
 // Type for return values that can include special resource markers
 type ToolConfigResult = {
-  resourceType: ResourceType | 'CONVERSATIONS' | 'THREADS' | 'UNIVERSAL';
+  resourceType:
+    | ResourceType
+    | 'CONVERSATIONS'
+    | 'THREADS'
+    | 'BRIEFINGS'
+    | 'UNIVERSAL';
   toolConfig: ToolConfig;
   toolType: string;
 };
@@ -52,6 +57,11 @@ import {
   threadToolConfigs,
   threadToolDefinitions,
 } from '@/handlers/tool-configs/threads.js';
+
+import {
+  briefingToolConfigs,
+  briefingToolDefinitions,
+} from '@/handlers/tool-configs/briefings.js';
 
 // Import universal tool configurations for consolidated operations
 import {
@@ -91,6 +101,7 @@ export const TOOL_CONFIGS: Record<string, Record<string, ToolConfig>> = {
   [ResourceType.WORKSPACE_MEMBERS]: workspaceMembersToolConfigs,
   CONVERSATIONS: conversationToolConfigs,
   THREADS: threadToolConfigs,
+  BRIEFINGS: briefingToolConfigs,
 };
 
 /**
@@ -105,6 +116,7 @@ export const TOOL_DEFINITIONS: Record<string, RegisteredToolDefinitions> = {
   [ResourceType.WORKSPACE_MEMBERS]: workspaceMembersToolDefinitions,
   CONVERSATIONS: conversationToolDefinitions,
   THREADS: threadToolDefinitions,
+  BRIEFINGS: briefingToolDefinitions,
 };
 
 /**
@@ -175,6 +187,7 @@ export function findToolConfig(
     ...Object.values(ResourceType),
     'CONVERSATIONS',
     'THREADS',
+    'BRIEFINGS',
   ] as const) {
     const resourceConfig = TOOL_CONFIGS[resourceType];
     if (!resourceConfig) {

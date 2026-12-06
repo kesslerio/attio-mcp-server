@@ -9,6 +9,7 @@ import {
 
 import { ConversationReadError } from '@/api/operations/conversations.js';
 import { ThreadReadError } from '@/api/operations/threads.js';
+import { BriefingReadError } from '@/services/briefings/types.js';
 
 // Import utilities
 import {
@@ -137,7 +138,9 @@ export async function executeToolRequest(request: CallToolRequest) {
       toolType,
       toolName,
       request,
-      resourceType !== 'CONVERSATIONS' && resourceType !== 'THREADS'
+      resourceType !== 'CONVERSATIONS' &&
+        resourceType !== 'THREADS' &&
+        resourceType !== 'BRIEFINGS'
     );
 
     let result;
@@ -145,7 +148,8 @@ export async function executeToolRequest(request: CallToolRequest) {
     if (
       resourceType === 'UNIVERSAL' ||
       resourceType === 'CONVERSATIONS' ||
-      resourceType === 'THREADS'
+      resourceType === 'THREADS' ||
+      resourceType === 'BRIEFINGS'
     ) {
       // Shallow-clone to avoid mutating the caller's object (e.g. shared params in Promise.all)
       const rawArgs = (request.params.arguments ?? {}) as Record<
@@ -391,7 +395,8 @@ export async function executeToolRequest(request: CallToolRequest) {
         : {
             suggestion:
               error instanceof ConversationReadError ||
-              error instanceof ThreadReadError
+              error instanceof ThreadReadError ||
+              error instanceof BriefingReadError
                 ? error.message
                 : undefined,
             uncertainMutation: !readOnly,

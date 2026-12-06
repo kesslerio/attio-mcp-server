@@ -119,6 +119,10 @@ export const TOOL_NAME_MIGRATION = [
   { canonical: 'threads_get' },
   { canonical: 'comments_get' },
   { canonical: 'workspace_identity_get' },
+  // Compound read-only briefing tools (Issue #1382): no prior default name.
+  { canonical: 'account_brief' },
+  { canonical: 'deal_brief' },
+  { canonical: 'person_brief' },
 ] as const satisfies readonly ToolNameMigrationEntry[];
 
 /**
@@ -224,6 +228,9 @@ export const TOOL_NAMES = {
   THREADS_LIST: canonicalName('threads_list'),
   THREADS_GET: canonicalName('threads_get'),
   COMMENTS_GET: canonicalName('comments_get'),
+  ACCOUNT_BRIEF: canonicalName('account_brief'),
+  DEAL_BRIEF: canonicalName('deal_brief'),
+  PERSON_BRIEF: canonicalName('person_brief'),
 } as const;
 
 export type ToolName = (typeof TOOL_NAMES)[keyof typeof TOOL_NAMES];
