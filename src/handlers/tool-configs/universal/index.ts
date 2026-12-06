@@ -181,5 +181,6 @@ export const advancedUniversalTools = [
   'records_search_by_content',
   'records_search_by_timeframe',
   'records_batch',
+  'records_batch_rollback',
   'records_batch_search',
 ];

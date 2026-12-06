@@ -145,6 +145,10 @@ export function normalizeBatch(
         }),
   }));
   const successful = items.filter((item) => item.success).length;
+  const meta =
+    !Array.isArray(result) && result && typeof result === 'object'
+      ? (result as { snapshot_id?: string; snapshot_expires_at?: string })
+      : undefined;
   return {
     data,
     count: data.length,
@@ -153,5 +157,9 @@ export function normalizeBatch(
       successful,
       failed: data.length - successful,
     },
+    ...(meta?.snapshot_id ? { snapshot_id: meta.snapshot_id } : {}),
+    ...(meta?.snapshot_expires_at
+      ? { snapshot_expires_at: meta.snapshot_expires_at }
+      : {}),
   };
 }

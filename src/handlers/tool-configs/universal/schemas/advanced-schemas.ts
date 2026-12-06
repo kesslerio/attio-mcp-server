@@ -247,6 +247,12 @@ export const batchOperationsSchema = {
       items: { type: 'string' as const },
       description: 'Record IDs for delete/get (legacy format)',
     },
+    snapshot: {
+      type: 'boolean' as const,
+      default: false,
+      description:
+        'Opt-in: capture an encrypted, tenant-bound before-state snapshot (1h TTL) for update operations and return snapshot_id for records_batch_rollback. Off by default.',
+    },
     ...paginationProperties,
   },
   required: ['resource_type' as const],

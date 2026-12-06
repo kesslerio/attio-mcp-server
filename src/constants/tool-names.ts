@@ -145,6 +145,8 @@ export const TOOL_NAME_MIGRATION = [
   { canonical: 'views_create' },
   { canonical: 'views_update' },
   { canonical: 'views_delete' },
+  // Opt-in batch write rollback tool (Issue #1385): no prior default name.
+  { canonical: 'records_batch_rollback' },
 ] as const satisfies readonly ToolNameMigrationEntry[];
 
 /**
@@ -273,6 +275,7 @@ export const TOOL_NAMES = {
   VIEWS_CREATE: canonicalName('views_create'),
   VIEWS_UPDATE: canonicalName('views_update'),
   VIEWS_DELETE: canonicalName('views_delete'),
+  RECORDS_BATCH_ROLLBACK: canonicalName('records_batch_rollback'),
 } as const;
 
 export type ToolName = (typeof TOOL_NAMES)[keyof typeof TOOL_NAMES];
