@@ -9,7 +9,7 @@
 [![Node.js Version](https://img.shields.io/badge/node-%3E%3D20.0.0-brightgreen.svg)](https://nodejs.org/)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
-![attio-mcp hero banner](./docs/assets/hero-banner.png)
+![attio-mcp connects MCP clients to Attio CRM over local stdio or self-hosted Cloudflare Workers](./docs/assets/hero-banner.png)
 
 Model Context Protocol (MCP) server for [Attio](https://attio.com/). It lets AI agents and scripts read, update, and manage Attio CRM directly without anyone clicking through the web UI.
 
@@ -29,9 +29,20 @@ See [VISION.md](./VISION.md) for the full scope and acceptance policy.
 
 `attio-mcp-server` is built for GTM engineers, RevOps builders, and technical founders running autonomous or high-volume agents (Claude Code, Codex, cron or webhook workers, and internal bots) against Attio.
 
-Attio's hosted MCP (`mcp.attio.com`) targets interactive browser chat over 1:1 endpoints. This server adds the guardrails automated workflows need:
+Attio's official hosted MCP (`mcp.attio.com`, [tool catalog](https://docs.attio.com/mcp/overview)) is built for interactive browser chat. `attio-mcp` is built for local, self-hosted, and automated agent workflows. Verified against Attio's published MCP docs on `2026-12-05`:
 
-![Official Attio MCP vs attio-mcp comparison](./docs/assets/comparison-card.png)
+| Capability                                      | Official Attio MCP          | `attio-mcp`                                                                                                                                                                                                                     |
+| ----------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hosted by Attio (browser OAuth)                 | Yes                         | No (self-hosted Cloudflare Worker)                                                                                                                                                                                              |
+| Local stdio & API-key automation                | No                          | Yes                                                                                                                                                                                                                             |
+| Records, notes, tasks & list create/read/update | Yes                         | Yes                                                                                                                                                                                                                             |
+| Dry-run merge preview & `plan_fingerprint` gate | No (direct `merge-records`) | Yes (`deals`, `people`, `companies`)                                                                                                                                                                                            |
+| Batch writes & ambiguity-safe upserts           | No batch writes             | Yes (`records_batch`, `records_upsert`)                                                                                                                                                                                         |
+| Record, note & list-entry deletes               | Tasks only                  | Yes (`records_delete`, `list_entries_remove`)                                                                                                                                                                                   |
+| Meetings, call recordings & transcripts         | Yes                         | Yes (read-only)                                                                                                                                                                                                                 |
+| Threads & comments                              | Read & write                | Read-only (`threads_list/get`, `comments_get`)                                                                                                                                                                                  |
+| Activities, saved views & Particle SQL (Ultra)  | Yes                         | Not yet (tracked in [#1374](https://github.com/kesslerio/attio-mcp-server/issues/1374), [#1375](https://github.com/kesslerio/attio-mcp-server/issues/1375), [#1379](https://github.com/kesslerio/attio-mcp-server/issues/1379)) |
+| Full email bodies, semantic search & teams      | Yes (private Attio APIs)    | No (not in public REST v2)                                                                                                                                                                                                      |
 
 - Confirmation-checked writes: `records_merge` defaults to `dry_run: true` with `plan_fingerprint` confirmation and per-object safety rules; `records_upsert` stops on ambiguous matches; `records_batch` and `records_delete` run directly; uncertain writes never auto-retry.
 - Structured output and offline discovery: every tool returns Zod-validated `structuredContent` alongside a short readable summary, JSON output schemas, MCP safety annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`), and an optional text opt-out (`MCP_TEXT_RESULTS=false`). Clients can inspect available tools without calling Attio.
@@ -41,14 +52,16 @@ Attio's hosted MCP (`mcp.attio.com`) targets interactive browser chat over 1:1 e
 ### Example workflows
 
 1. Dedupe duplicate people or companies without losing synced activity.
-   A RevOps agent finds two duplicate person records (one from a form, one from email enrichment). Calling `records_merge` with `resource_type: "people"` returns a dry-run field plan flagging `email_addresses` uniqueness and `company` mismatches, plus a `plan_fingerprint`. After review, passing `dry_run: false`, `confirm: true`, and `plan_fingerprint` runs Attio's native merge atomically so synced emails and calendar meetings survive.
-
-   ![Safe duplicate contact merge preview](./docs/assets/safe-merge.png)
-
+   A RevOps agent finds two duplicate person records (one from a form, one from email enrichment). Calling `records_merge` with `resource_type: "people"` returns a dry-run field plan flagging `email_addresses` uniqueness and `company` mismatches, plus `plan.fingerprint`. After review, passing `dry_run: false`, `confirm: true`, `override_linked_mismatch: true` (when a linked company differs), and `plan_fingerprint` runs Attio's native merge so synced emails and calendar meetings survive.
 2. Idempotent lead enrichment from a webhook or coding agent.
-   An enrichment script calls `records_upsert` matched on `email_addresses` or `domains`. If nothing matches, it creates a record. If one record matches, it updates only changed fields (returning `noop` when nothing changed). If two match, it stops and returns both candidate IDs.
+   An enrichment worker calls `records_upsert` matched on `email_addresses` or `domains`:
 
-   ![Idempotent webhook lead enrichment log](./docs/assets/webhook-enrichment.png)
+   | Match result              | Outcome   | Behavior                                           |
+   | ------------------------- | --------- | -------------------------------------------------- |
+   | 0 matches                 | `created` | Creates a new record (when creation is allowed)    |
+   | 1 match, fields changed   | `updated` | Patches only changed fields                        |
+   | 1 match, fields identical | `noop`    | Skips the write (0 mutations on sequential replay) |
+   | 2+ matches                | `error`   | Stops without writing and returns candidate IDs    |
 
 3. Deal prep and note updates in one session.
    Before a renewal call, an agent calls `workspace_identity_get` to confirm the active workspace, reads record discussions with `threads_list` and `threads_get`, opens a copied Attio call link with `call_transcripts_get`, fetches the full discovery note with `notes_get`, and updates it in markdown with `notes_update`.
@@ -105,11 +118,11 @@ Full mode (`ATTIO_MCP_TOOL_MODE=full`, default) exposes 57 tools grouped by reso
 flowchart TD
     CALL1["1. records_merge<br/>dry_run: true (default)"] --> OBJ{"Object in<br/>deals, people, companies?"}
     OBJ -- No --> REJECT_OBJ["Fail closed<br/>unsupported object type"]
-    OBJ -- Yes --> PLAN["Compute field diff,<br/>dangerous-fill flags,<br/>and plan_fingerprint"]
-    PLAN --> CALL2["2. records_merge<br/>dry_run: false, confirm: true,<br/>plan_fingerprint"]
+    OBJ -- Yes --> PLAN["Compute field diff,<br/>dangerous-fill / mismatch flags,<br/>and plan.fingerprint"]
+    PLAN --> CALL2["2. records_merge<br/>dry_run: false, confirm: true,<br/>plan_fingerprint (+ override if linked mismatch)"]
     CALL2 --> REDIFF{"Re-diff matches<br/>plan_fingerprint?"}
     REDIFF -- No --> REJECT_STALE["Fail closed<br/>stale fingerprint"]
-    REDIFF -- Yes --> MERGE["POST /v2/objects/{object}/records/merge<br/>atomic native merge"]
+    REDIFF -- Yes --> MERGE["POST /v2/objects/{object}/records/merge<br/>returns new_record_id (synced activity kept)"]
 ```
 
 ### Tool naming and migration aliases
