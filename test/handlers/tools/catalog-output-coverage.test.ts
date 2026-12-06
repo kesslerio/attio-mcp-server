@@ -89,6 +89,14 @@ const ACTIVITY_SURFACE = [
   'activity_records_upsert',
 ];
 
+const VIEW_SURFACE = [
+  'views_list',
+  'views_get',
+  'views_create',
+  'views_update',
+  'views_delete',
+];
+
 const INVENTORY = [
   ...UNIVERSAL_SURFACE,
   ...LIST_SURFACE,
@@ -96,6 +104,7 @@ const INVENTORY = [
   ...MEMBER_SURFACE,
   ...BRIEFING_SURFACE,
   ...ACTIVITY_SURFACE,
+  ...VIEW_SURFACE,
 ];
 
 const STATIC_SURFACE = ['aaa-health-check', 'diagnostics_get'];
