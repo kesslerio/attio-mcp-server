@@ -97,6 +97,49 @@ export interface SearchEmailBodiesParams {
 }
 
 /**
+ * Strips HTML markup (including script/style element contents) using a linear
+ * character scanner rather than regexes to avoid malformed-tag bypasses and
+ * catastrophic backtracking.
+ */
+function stripHtmlToPlaintext(html: string): string {
+  const out: string[] = [];
+  const lower = html.toLowerCase();
+  let i = 0;
+  let skipUntilTag: 'script' | 'style' | null = null;
+
+  while (i < html.length) {
+    if (skipUntilTag !== null) {
+      const closeIdx = lower.indexOf(`</${skipUntilTag}`, i);
+      if (closeIdx === -1) break;
+      const gtIdx = html.indexOf('>', closeIdx);
+      if (gtIdx === -1) break;
+      i = gtIdx + 1;
+      skipUntilTag = null;
+      out.push(' ');
+      continue;
+    }
+
+    if (html[i] === '<') {
+      const gtIdx = html.indexOf('>', i + 1);
+      if (gtIdx === -1) break;
+      const tagBody = lower.slice(i + 1, gtIdx).trim();
+      const tagName = tagBody.split(/[\s/>]/, 1)[0];
+      if (tagName === 'script' || tagName === 'style') {
+        skipUntilTag = tagName;
+      }
+      out.push(' ');
+      i = gtIdx + 1;
+      continue;
+    }
+
+    out.push(html[i]);
+    i += 1;
+  }
+
+  return out.join('');
+}
+
+/**
  * Sanitizes raw plaintext or HTML email bodies into bounded plaintext.
  * Strips script/style blocks and HTML tags without retaining active markup.
  */
@@ -109,10 +152,7 @@ export function sanitizeEmailBody(
     typeof bodyText === 'string' && bodyText.trim().length > 0
       ? bodyText
       : typeof bodyHtml === 'string'
-        ? bodyHtml
-            .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
-            .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
-            .replace(/<[^>]+>/g, ' ')
+        ? stripHtmlToPlaintext(bodyHtml)
         : '';
 
   raw = raw
