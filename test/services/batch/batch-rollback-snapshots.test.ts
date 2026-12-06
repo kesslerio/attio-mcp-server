@@ -28,7 +28,7 @@ describe('Opt-in encrypted batch rollback snapshots (#1385)', () => {
   it('encrypts snapshots per tenant, enforces TTL expiry, and rejects tampered or cross-tenant snapshot_ids', async () => {
     const t0 = 1_765_000_000_000;
     const { snapshot_id } = await runWithClientContext(
-      { apiKey: 'tenant-A-key' },
+      { ATTIO_API_KEY: 'tenant-A-key' },
       async () =>
         createBatchSnapshot(
           {
@@ -48,7 +48,7 @@ describe('Opt-in encrypted batch rollback snapshots (#1385)', () => {
     expect(snapshot_id.startsWith('bs1.')).toBe(true);
 
     // Same tenant before expiry succeeds
-    await runWithClientContext({ apiKey: 'tenant-A-key' }, async () => {
+    await runWithClientContext({ ATTIO_API_KEY: 'tenant-A-key' }, async () => {
       const read = readBatchSnapshot(snapshot_id, { nowMs: t0 + 500 });
       expect(read.payload.entries[0]?.previous_values).toEqual({
         name: [{ value: 'Old Acme' }],
@@ -56,21 +56,21 @@ describe('Opt-in encrypted batch rollback snapshots (#1385)', () => {
     });
 
     // Cross-tenant fails closed
-    await runWithClientContext({ apiKey: 'tenant-B-key' }, async () => {
+    await runWithClientContext({ ATTIO_API_KEY: 'tenant-B-key' }, async () => {
       expect(() => readBatchSnapshot(snapshot_id, { nowMs: t0 + 500 })).toThrow(
         BatchSnapshotError
       );
     });
 
     // Tampered snapshot_id fails closed
-    await runWithClientContext({ apiKey: 'tenant-A-key' }, async () => {
+    await runWithClientContext({ ATTIO_API_KEY: 'tenant-A-key' }, async () => {
       expect(() =>
         readBatchSnapshot(`${snapshot_id}tampered`, { nowMs: t0 + 500 })
       ).toThrow(BatchSnapshotError);
     });
 
     // Expired snapshot fails closed
-    await runWithClientContext({ apiKey: 'tenant-A-key' }, async () => {
+    await runWithClientContext({ ATTIO_API_KEY: 'tenant-A-key' }, async () => {
       expect(() =>
         readBatchSnapshot(snapshot_id, { nowMs: t0 + 2000 })
       ).toThrow(/expired/i);
@@ -119,7 +119,7 @@ describe('Opt-in encrypted batch rollback snapshots (#1385)', () => {
       .mockResolvedValue({ id: { record_id: recordIdA }, values: {} } as never);
 
     const batchRes = (await runWithClientContext(
-      { apiKey: 'tenant-1' },
+      { ATTIO_API_KEY: 'tenant-1' },
       async () =>
         batchOperationsConfig.handler({
           resource_type: 'companies',
@@ -154,7 +154,7 @@ describe('Opt-in encrypted batch rollback snapshots (#1385)', () => {
       } as never);
 
     const preview = await runWithClientContext(
-      { apiKey: 'tenant-1' },
+      { ATTIO_API_KEY: 'tenant-1' },
       async () =>
         batchRollbackConfig.handler({
           snapshot_id: batchRes.snapshot_id!,
@@ -171,7 +171,7 @@ describe('Opt-in encrypted batch rollback snapshots (#1385)', () => {
 
     // Rejects dry_run=false without confirm=true
     await expect(
-      runWithClientContext({ apiKey: 'tenant-1' }, async () =>
+      runWithClientContext({ ATTIO_API_KEY: 'tenant-1' }, async () =>
         batchRollbackConfig.handler({
           snapshot_id: batchRes.snapshot_id!,
           dry_run: false,
@@ -181,7 +181,7 @@ describe('Opt-in encrypted batch rollback snapshots (#1385)', () => {
 
     // Apply rollback
     const applied = await runWithClientContext(
-      { apiKey: 'tenant-1' },
+      { ATTIO_API_KEY: 'tenant-1' },
       async () =>
         batchRollbackConfig.handler({
           snapshot_id: batchRes.snapshot_id!,

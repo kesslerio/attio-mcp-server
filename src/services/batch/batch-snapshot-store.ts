@@ -6,7 +6,7 @@ import {
   randomBytes,
   timingSafeEqual,
 } from 'node:crypto';
-import { getClientContext } from '@/api/client-context.js';
+import { credentialScopeFingerprint } from '@/handlers/tools/result-cursor.js';
 import type { UniversalResourceType } from '@/handlers/tool-configs/universal/types.js';
 
 export const DEFAULT_SNAPSHOT_TTL_MS = 60 * 60 * 1000; // 1 hour
@@ -92,25 +92,10 @@ function deriveKeys(): { encKey: Buffer; macKey: Buffer } {
 
 /**
  * Computes a keyed, non-reversible fingerprint of the active requesting
- * principal using HMAC-SHA256 with the derived MAC key so snapshots are
- * strictly tenant-bound.
+ * principal by delegating to the shared cursor credential scope fingerprint.
  */
-export function resolveCurrentPrincipalHash(macKey?: Buffer): string {
-  const key = macKey ?? deriveKeys().macKey;
-  const ctx = getClientContext();
-  const rawCredential =
-    (typeof ctx?.apiKey === 'string' && ctx.apiKey) ||
-    (typeof ctx?.accessToken === 'string' && ctx.accessToken) ||
-    (typeof ctx?.token === 'string' && ctx.token) ||
-    process.env.ATTIO_ACCESS_TOKEN ||
-    process.env.ATTIO_API_KEY ||
-    'anonymous-local-principal';
-  return (
-    createHmac('sha256', key)
-      // codeql[js/insufficient-password-hash] Keyed HMAC-SHA256 tenant scope fingerprint for snapshot ownership, not password storage; raw credentials are never stored or logged.
-      .update(`principal:${rawCredential}`, 'utf8')
-      .digest('hex')
-  );
+export function resolveCurrentPrincipalHash(): string {
+  return credentialScopeFingerprint();
 }
 
 function signSnapshotId(id: string, macKey: Buffer): string {
@@ -170,7 +155,7 @@ export function createBatchSnapshot(
   const id = randomBytes(16).toString('hex');
   const expiresAtMs = nowMs + ttlMs;
   const { encKey, macKey } = deriveKeys();
-  const principalHash = resolveCurrentPrincipalHash(macKey);
+  const principalHash = resolveCurrentPrincipalHash();
 
   const fullPayload: BatchSnapshotPayload = {
     ...payload,
@@ -229,7 +214,7 @@ export function readBatchSnapshot(
     );
   }
 
-  const currentPrincipal = resolveCurrentPrincipalHash(macKey);
+  const currentPrincipal = resolveCurrentPrincipalHash();
   const a = Buffer.from(stored.principal_hash, 'utf8');
   const b = Buffer.from(currentPrincipal, 'utf8');
   if (a.length !== b.length || !timingSafeEqual(a, b)) {
