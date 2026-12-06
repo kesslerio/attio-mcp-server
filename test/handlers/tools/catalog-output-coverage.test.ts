@@ -102,6 +102,7 @@ const EMAIL_SURFACE = [
   'emails_search_bodies',
   'emails_get_body',
 ];
+const FILE_SURFACE = ['files_list', 'files_get', 'files_get_download'];
 
 const INVENTORY = [
   ...UNIVERSAL_SURFACE,
@@ -112,6 +113,7 @@ const INVENTORY = [
   ...ACTIVITY_SURFACE,
   ...VIEW_SURFACE,
   ...EMAIL_SURFACE,
+  ...FILE_SURFACE,
 ];
 
 const STATIC_SURFACE = ['aaa-health-check', 'diagnostics_get'];

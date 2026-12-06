@@ -151,6 +151,10 @@ export const TOOL_NAME_MIGRATION = [
   { canonical: 'emails_list_metadata' },
   { canonical: 'emails_search_bodies' },
   { canonical: 'emails_get_body' },
+  // Read-only file lookup tools (Issue #1153): no prior default name.
+  { canonical: 'files_list' },
+  { canonical: 'files_get' },
+  { canonical: 'files_get_download' },
 ] as const satisfies readonly ToolNameMigrationEntry[];
 
 /**
@@ -283,6 +287,9 @@ export const TOOL_NAMES = {
   EMAILS_LIST_METADATA: canonicalName('emails_list_metadata'),
   EMAILS_SEARCH_BODIES: canonicalName('emails_search_bodies'),
   EMAILS_GET_BODY: canonicalName('emails_get_body'),
+  FILES_LIST: canonicalName('files_list'),
+  FILES_GET: canonicalName('files_get'),
+  FILES_GET_DOWNLOAD: canonicalName('files_get_download'),
 } as const;
 
 export type ToolName = (typeof TOOL_NAMES)[keyof typeof TOOL_NAMES];

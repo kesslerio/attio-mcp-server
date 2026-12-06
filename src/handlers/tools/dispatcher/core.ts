@@ -12,6 +12,7 @@ import { ObjectReadError } from '@/api/operations/objects.js';
 import { ActivityOperationError } from '@/api/operations/activities.js';
 import { ViewOperationError } from '@/api/operations/views.js';
 import { EmailBodyAdapterError } from '@/services/emails/email-body-adapter.js';
+import { FileReadError } from '@/api/operations/files.js';
 import { ThreadReadError } from '@/api/operations/threads.js';
 import { BriefingReadError } from '@/services/briefings/types.js';
 
@@ -151,7 +152,8 @@ export async function executeToolRequest(request: CallToolRequest) {
         resourceType !== 'BRIEFINGS' &&
         resourceType !== 'ACTIVITIES' &&
         resourceType !== 'VIEWS' &&
-        resourceType !== 'EMAILS'
+        resourceType !== 'EMAILS' &&
+        resourceType !== 'FILES'
     );
 
     let result;
@@ -164,7 +166,8 @@ export async function executeToolRequest(request: CallToolRequest) {
       resourceType === 'BRIEFINGS' ||
       resourceType === 'ACTIVITIES' ||
       resourceType === 'VIEWS' ||
-      resourceType === 'EMAILS'
+      resourceType === 'EMAILS' ||
+      resourceType === 'FILES'
     ) {
       // Shallow-clone to avoid mutating the caller's object (e.g. shared params in Promise.all)
       const rawArgs = (request.params.arguments ?? {}) as Record<
@@ -431,6 +434,7 @@ export async function executeToolRequest(request: CallToolRequest) {
               error instanceof ActivityOperationError ||
               error instanceof ViewOperationError ||
               error instanceof EmailBodyAdapterError ||
+              error instanceof FileReadError ||
               error instanceof BriefingReadError
                 ? error.message
                 : undefined,
