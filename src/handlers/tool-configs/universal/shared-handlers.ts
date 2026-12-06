@@ -294,9 +294,34 @@ export async function handleUniversalUpdateNote(
   params: UniversalUpdateNoteParams
 ): Promise<JsonObject> {
   const { note_id, title, content, format } = params;
+  const mode =
+    (params as { mode?: 'replace' | 'append' | 'prepend' }).mode ?? 'replace';
+
+  let effectiveContent = content;
+  if (
+    effectiveContent !== undefined &&
+    (mode === 'append' || mode === 'prepend')
+  ) {
+    const existing = await handleUniversalGetNote({ note_id });
+    const existingBody =
+      (format === 'markdown'
+        ? (existing.content_markdown as string | null)
+        : (existing.content_plaintext as string | null)) ??
+      (existing.content as string | null) ??
+      '';
+    const trimmedExisting =
+      typeof existingBody === 'string' ? existingBody.trim() : '';
+    if (trimmedExisting.length > 0) {
+      effectiveContent =
+        mode === 'append'
+          ? `${trimmedExisting}\n\n${effectiveContent}`
+          : `${effectiveContent}\n\n${trimmedExisting}`;
+    }
+  }
+
   const rawResult = await updateNote(note_id, {
     ...(title !== undefined ? { title } : {}),
-    ...(content !== undefined ? { content } : {}),
+    ...(effectiveContent !== undefined ? { content: effectiveContent } : {}),
     ...(format !== undefined ? { format } : {}),
   });
   return normalizeNote(unwrapAttio<JsonObject>(rawResult));

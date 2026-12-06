@@ -28,6 +28,7 @@ type ToolConfigResult = {
     | 'VIEWS'
     | 'EMAILS'
     | 'FILES'
+    | 'POWER_USER'
     | 'UNIVERSAL';
   toolConfig: ToolConfig;
   toolType: string;
@@ -93,6 +94,11 @@ import {
   fileToolDefinitions,
 } from '@/handlers/tool-configs/files.js';
 
+import {
+  powerUserToolConfigs,
+  powerUserToolDefinitions,
+} from '@/handlers/tool-configs/power-user.js';
+
 // Import universal tool configurations for consolidated operations
 import {
   universalToolConfigs,
@@ -137,6 +143,7 @@ export const TOOL_CONFIGS: Record<string, Record<string, ToolConfig>> = {
   VIEWS: viewToolConfigs,
   EMAILS: emailToolConfigs,
   FILES: fileToolConfigs,
+  POWER_USER: powerUserToolConfigs,
 };
 
 /**
@@ -157,6 +164,7 @@ export const TOOL_DEFINITIONS: Record<string, RegisteredToolDefinitions> = {
   VIEWS: viewToolDefinitions,
   EMAILS: emailToolDefinitions,
   FILES: fileToolDefinitions,
+  POWER_USER: powerUserToolDefinitions,
 };
 
 /**
@@ -233,6 +241,7 @@ export function findToolConfig(
     'VIEWS',
     'EMAILS',
     'FILES',
+    'POWER_USER',
   ] as const) {
     const resourceConfig = TOOL_CONFIGS[resourceType];
     if (!resourceConfig) {

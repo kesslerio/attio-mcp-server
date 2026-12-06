@@ -281,6 +281,8 @@ export async function handleUpdateListEntryOperation(
   const listId = request.params.arguments?.listId as string;
   const entryId = request.params.arguments?.entryId as string;
   const attributes = request.params.arguments?.attributes;
+  const overwriteMultiselect =
+    request.params.arguments?.overwrite_multiselect === true;
 
   if (!listId) {
     return createErrorResult(
@@ -310,7 +312,12 @@ export async function handleUpdateListEntryOperation(
   }
 
   try {
-    const result = await toolConfig.handler(listId, entryId, attributes);
+    const result = await toolConfig.handler(
+      listId,
+      entryId,
+      attributes,
+      overwriteMultiselect
+    );
     return listToolResult(toolConfig, request, result);
   } catch (error: unknown) {
     // Encoding failures belong to the shared boundary, not to local prose.

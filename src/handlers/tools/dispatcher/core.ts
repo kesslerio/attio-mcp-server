@@ -13,6 +13,7 @@ import { ActivityOperationError } from '@/api/operations/activities.js';
 import { ViewOperationError } from '@/api/operations/views.js';
 import { EmailBodyAdapterError } from '@/services/emails/email-body-adapter.js';
 import { FileReadError } from '@/api/operations/files.js';
+import { PowerUserOperationError } from '@/api/operations/power-user.js';
 import { ThreadReadError } from '@/api/operations/threads.js';
 import { BriefingReadError } from '@/services/briefings/types.js';
 
@@ -153,7 +154,8 @@ export async function executeToolRequest(request: CallToolRequest) {
         resourceType !== 'ACTIVITIES' &&
         resourceType !== 'VIEWS' &&
         resourceType !== 'EMAILS' &&
-        resourceType !== 'FILES'
+        resourceType !== 'FILES' &&
+        resourceType !== 'POWER_USER'
     );
 
     let result;
@@ -167,7 +169,8 @@ export async function executeToolRequest(request: CallToolRequest) {
       resourceType === 'ACTIVITIES' ||
       resourceType === 'VIEWS' ||
       resourceType === 'EMAILS' ||
-      resourceType === 'FILES'
+      resourceType === 'FILES' ||
+      resourceType === 'POWER_USER'
     ) {
       // Shallow-clone to avoid mutating the caller's object (e.g. shared params in Promise.all)
       const rawArgs = (request.params.arguments ?? {}) as Record<
@@ -435,6 +438,7 @@ export async function executeToolRequest(request: CallToolRequest) {
               error instanceof ViewOperationError ||
               error instanceof EmailBodyAdapterError ||
               error instanceof FileReadError ||
+              error instanceof PowerUserOperationError ||
               error instanceof BriefingReadError
                 ? error.message
                 : undefined,
