@@ -7,14 +7,15 @@ import { UniversalValidationError } from '@/handlers/tool-configs/universal/erro
 import { getLazyAttioClient } from '@/api/lazy-client.js';
 import {
   getListEntries as getGenericListEntries,
+  getListEntry as getGenericListEntry,
   addRecordToList as addGenericRecordToList,
+  upsertListEntry as upsertGenericListEntry,
   updateListEntry as updateGenericListEntry,
   removeRecordFromList as removeGenericRecordFromList,
   ListEntryFilters,
   type RetryConfig,
 } from '@/api/operations/index.js';
 import type { AttioListEntry } from '@/types/attio.js';
-import { ResourceType } from '@/types/attio.js';
 import { ListEntryValues, hasErrorResponse } from '@/types/list-types.js';
 import { createScopedLogger } from '@/utils/logger.js';
 import { extract } from '@/objects/lists/shared.js';
@@ -22,9 +23,65 @@ import { extract } from '@/objects/lists/shared.js';
 interface ListEntryCreatePayload {
   data: {
     parent_record_id: string;
-    parent_object: ResourceType;
+    parent_object: string;
     entry_values?: ListEntryValues;
   };
+}
+
+const VALID_OBJECT_SLUG_PATTERN = /^[a-zA-Z0-9_-]{1,128}$/;
+
+function validateObjectType(objectType: string): string {
+  if (!objectType || typeof objectType !== 'string' || !objectType.trim()) {
+    throw new UniversalValidationError(
+      'Object type is required: Must be a non-empty string (e.g., "companies", "people", "deals", or a custom object slug)'
+    );
+  }
+  const normalized = objectType.trim();
+  if (!VALID_OBJECT_SLUG_PATTERN.test(normalized)) {
+    throw new UniversalValidationError(
+      `Invalid object type: "${objectType}". Provide a valid Attio object slug or UUID (letters, numbers, underscores, hyphens).`
+    );
+  }
+  return normalized;
+}
+
+/**
+ * Gets a single list entry by ID.
+ */
+export async function getListEntry(
+  listId: string,
+  entryId: string,
+  retryConfig?: Partial<RetryConfig>
+): Promise<AttioListEntry> {
+  return getGenericListEntry(listId, entryId, retryConfig);
+}
+
+/**
+ * Atomically upserts a list entry by parent record (`PUT /v2/lists/{list}/entries`).
+ */
+export async function upsertListEntry(
+  listId: string,
+  recordId: string,
+  objectType: string,
+  entryValues?: ListEntryValues
+): Promise<AttioListEntry> {
+  if (!listId || typeof listId !== 'string' || !listId.trim()) {
+    throw new UniversalValidationError(
+      'Invalid list ID: Must be a non-empty string'
+    );
+  }
+  if (!recordId || typeof recordId !== 'string' || !recordId.trim()) {
+    throw new UniversalValidationError(
+      'Invalid record ID: Must be a non-empty string'
+    );
+  }
+  const normalizedObjectType = validateObjectType(objectType);
+  return upsertGenericListEntry(
+    listId.trim(),
+    recordId.trim(),
+    normalizedObjectType,
+    entryValues
+  );
 }
 
 /**
@@ -61,26 +118,13 @@ export async function addRecordToList(
     );
   }
 
-  if (!objectType || typeof objectType !== 'string') {
-    throw new UniversalValidationError(
-      'Object type is required: Must be a non-empty string (e.g., "companies", "people")'
-    );
-  }
-
-  if (!Object.values(ResourceType).includes(objectType as ResourceType)) {
-    const validTypes = Object.values(ResourceType).join(', ');
-    throw new UniversalValidationError(
-      `Invalid object type: "${objectType}". Must be one of: ${validTypes}`
-    );
-  }
-
-  const resourceType = objectType as ResourceType;
+  const normalizedObjectType = validateObjectType(objectType);
 
   try {
     return await addGenericRecordToList(
       listId,
       recordId,
-      resourceType,
+      normalizedObjectType,
       initialValues
     );
   } catch (error: unknown) {
@@ -103,7 +147,7 @@ export async function addRecordToList(
     const payload: ListEntryCreatePayload = {
       data: {
         parent_record_id: recordId,
-        parent_object: resourceType,
+        parent_object: normalizedObjectType,
       },
     };
 

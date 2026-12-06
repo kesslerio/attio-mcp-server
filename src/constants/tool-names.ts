@@ -124,6 +124,8 @@ export const TOOL_NAME_MIGRATION = [
   { canonical: 'objects_list' },
   { canonical: 'objects_get' },
   { canonical: 'lists_get_attributes' },
+  { canonical: 'list_entries_get' },
+  { canonical: 'list_entries_upsert' },
   // Compound read-only briefing tools (Issue #1382): no prior default name.
   { canonical: 'account_brief' },
   { canonical: 'deal_brief' },
@@ -205,6 +207,8 @@ export const TOOL_NAMES = {
   RECORDS_GET_LIST_MEMBERSHIPS: canonicalName('records_get_list_memberships'),
   LISTS_GET: canonicalName('lists_get'),
   LISTS_GET_ATTRIBUTES: canonicalName('lists_get_attributes'),
+  LIST_ENTRIES_GET: canonicalName('list_entries_get'),
+  LIST_ENTRIES_UPSERT: canonicalName('list_entries_upsert'),
   LIST_ENTRIES_LIST: canonicalName('list_entries_list'),
   LIST_ENTRIES_FILTER: canonicalName('list_entries_filter'),
   LIST_ENTRIES_FILTER_ADVANCED: canonicalName('list_entries_filter_advanced'),

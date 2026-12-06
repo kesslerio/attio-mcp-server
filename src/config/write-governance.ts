@@ -433,6 +433,13 @@ function extractMutatedFieldTargets(
           fields: extractKeysFromPayloadObject(args.initialValues),
         },
       ];
+    case TOOL_NAMES.LIST_ENTRIES_UPSERT:
+      return [
+        {
+          resourceType: 'lists',
+          fields: extractKeysFromPayloadObject(args.entryValues),
+        },
+      ];
 
     case TOOL_NAMES.LIST_ENTRIES_MANAGE: {
       const fields = [

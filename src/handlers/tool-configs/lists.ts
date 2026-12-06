@@ -10,9 +10,11 @@ import {
   getListDetails,
   getListAttributes,
   getListEntries,
+  getListEntry,
   filterListEntries,
   advancedFilterListEntries,
   addRecordToList,
+  upsertListEntry,
   removeRecordFromList,
   updateListEntry,
   getRecordListMemberships,
@@ -62,6 +64,8 @@ import {
   formatListCreate,
   formatListDetails,
   formatListEntriesPage,
+  formatListEntryGet,
+  formatListEntryUpsert,
   formatListEntryAdd,
   formatListEntryManage,
   formatListEntryRemove,
@@ -212,6 +216,58 @@ export const listsToolConfigs = {
     structuredOutput: normalizeListEntryCollection,
     handler: advancedFilterListEntries,
     formatResult: formatFilteredListEntries,
+  } as ToolConfig,
+  getListEntry: {
+    name: 'list_entries_get',
+    ...listEntryResultContract,
+    structuredOutput: normalizeListEntry,
+    handler: async (listId: string, entryId: string) => {
+      if (!listId || typeof listId !== 'string' || !listId.trim()) {
+        throw Object.assign(new Error('Invalid listId: must be non-empty'), {
+          code: 'VALIDATION_ERROR',
+        });
+      }
+      if (!isValidUUID(entryId)) {
+        throw Object.assign(
+          new Error(`Invalid entryId: must be a UUID. Got: ${entryId}`),
+          { code: 'VALIDATION_ERROR' }
+        );
+      }
+      return await getListEntry(listId.trim(), entryId);
+    },
+    idParams: ['listId', 'entryId'],
+    formatResult: formatListEntryGet,
+  } as ToolConfig,
+  upsertListEntry: {
+    name: 'list_entries_upsert',
+    ...listEntryResultContract,
+    structuredOutput: normalizeListEntry,
+    handler: async (
+      listId: string,
+      recordId: string,
+      objectType: string,
+      entryValues?: Record<string, unknown>
+    ) => {
+      if (!listId || typeof listId !== 'string' || !listId.trim()) {
+        throw Object.assign(new Error('Invalid listId: must be non-empty'), {
+          code: 'VALIDATION_ERROR',
+        });
+      }
+      if (!isValidUUID(recordId)) {
+        throw Object.assign(
+          new Error(`Invalid recordId: must be a UUID. Got: ${recordId}`),
+          { code: 'VALIDATION_ERROR' }
+        );
+      }
+      return await upsertListEntry(
+        listId.trim(),
+        recordId,
+        objectType,
+        entryValues
+      );
+    },
+    idParams: ['listId', 'recordId'],
+    formatResult: formatListEntryUpsert,
   } as ToolConfig,
   addRecordToList: {
     name: 'list_entries_add',
@@ -818,14 +874,112 @@ export const listsToolDefinitions = [
     },
   }),
   defineOperationTool({
-    name: 'list_entries_add',
+    name: 'list_entries_get',
     facts: {
       operation: {
-        customObjectSlugs: false,
+        customObjectSlugs: true,
+        authRequired: true,
+        pagination: { kind: 'none', supported: false, cap: null },
+        action: 'read',
+        resourceTypes: ['lists'],
+        readOnly: true,
+        destructive: false,
+        idempotent: true,
+      },
+      guidance: {
+        capability:
+          'Read a single list entry by entry UUID via GET /v2/lists/{list}/entries/{entry_id}.',
+        boundaries: 'modify list entries or return multiple entries.',
+        constraints:
+          'Requires listId (list slug or UUID) and entryId (entry UUID, not parent record UUID).',
+        recovery:
+          'Use list_entries_list or list_entries_filter to find valid entry UUIDs.',
+        alternatives: ['list_entries_list', 'list_entries_filter'],
+      },
+    },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        listId: {
+          type: 'string',
+          description: 'List API slug or UUID',
+          example: '550e8400-e29b-41d4-a716-446655440000',
+        },
+        entryId: {
+          type: 'string',
+          description: 'UUID of the list entry to fetch',
+          example: '770e8400-e29b-41d4-a716-446655440002',
+        },
+      },
+      required: ['listId', 'entryId'],
+      additionalProperties: false,
+    },
+  }),
+  defineOperationTool({
+    name: 'list_entries_upsert',
+    facts: {
+      operation: {
+        customObjectSlugs: true,
         authRequired: true,
         pagination: { kind: 'none', supported: false, cap: null },
         action: 'write',
-        resourceTypes: ['lists', 'companies', 'people'],
+        resourceTypes: ['lists', 'companies', 'people', 'deals'],
+        readOnly: false,
+        destructive: false,
+        idempotent: true,
+      },
+      guidance: {
+        capability:
+          'Atomically create or update a list entry by parent record via PUT /v2/lists/{list}/entries.',
+        boundaries:
+          'create the underlying parent record or delete list entries.',
+        constraints:
+          'Requires listId (list slug or UUID), recordId (parent record UUID), and objectType (companies, people, deals, or custom object slug). Never auto-retried on uncertain failure.',
+        recovery:
+          'Verify list_entry:read-write scope and parent record UUID; inspect with list_entries_list before retrying after an uncertain error.',
+        alternatives: ['list_entries_manage', 'list_entries_update'],
+      },
+    },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        listId: {
+          type: 'string',
+          description: 'List API slug or UUID',
+          example: '550e8400-e29b-41d4-a716-446655440000',
+        },
+        recordId: {
+          type: 'string',
+          description: 'UUID of the parent record to upsert in the list',
+          example: '660e8400-e29b-41d4-a716-446655440001',
+        },
+        objectType: {
+          type: 'string',
+          description:
+            'Parent object API slug or UUID (e.g., "companies", "people", "deals", or a custom object slug)',
+          example: 'deals',
+        },
+        entryValues: {
+          type: 'object',
+          description:
+            'Attribute values to set on the list entry (e.g., {"stage": "Qualified"})',
+          additionalProperties: true,
+          example: { stage: 'Qualified' },
+        },
+      },
+      required: ['listId', 'recordId', 'objectType'],
+      additionalProperties: false,
+    },
+  }),
+  defineOperationTool({
+    name: 'list_entries_add',
+    facts: {
+      operation: {
+        customObjectSlugs: true,
+        authRequired: true,
+        pagination: { kind: 'none', supported: false, cap: null },
+        action: 'write',
+        resourceTypes: ['lists', 'companies', 'people', 'deals'],
         readOnly: false,
         destructive: false,
         idempotent: true,
@@ -837,7 +991,11 @@ export const listsToolDefinitions = [
         constraints:
           'May require explicit user approval from the host. Requires list UUID, record UUID, and object type; the record must exist first.',
         recovery: 'Create the record, then add it to the list.',
-        alternatives: ['list_entries_manage', 'records_create'],
+        alternatives: [
+          'list_entries_manage',
+          'list_entries_upsert',
+          'records_create',
+        ],
       },
     },
     inputSchema: {
@@ -855,8 +1013,8 @@ export const listsToolDefinitions = [
         },
         objectType: {
           type: 'string',
-          description: 'Type of record (e.g., "companies", "people")',
-          enum: ['companies', 'people'],
+          description:
+            'Parent object API slug or UUID (e.g., "companies", "people", "deals", or a custom object slug)',
           example: 'companies',
         },
         initialValues: {
@@ -967,11 +1125,11 @@ export const listsToolDefinitions = [
     name: 'list_entries_manage',
     facts: {
       operation: {
-        customObjectSlugs: false,
+        customObjectSlugs: true,
         authRequired: true,
         pagination: { kind: 'none', supported: false, cap: null },
         action: 'write',
-        resourceTypes: ['lists', 'companies', 'people'],
+        resourceTypes: ['lists', 'companies', 'people', 'deals'],
         readOnly: false,
         destructive: true,
         idempotent: false,
@@ -984,7 +1142,11 @@ export const listsToolDefinitions = [
         constraints:
           'Mode is inferred from the parameters given; supply parameters for exactly one mode.',
         recovery: 'Re-read the list entries to confirm which mode applied.',
-        alternatives: ['list_entries_add', 'list_entries_remove'],
+        alternatives: [
+          'list_entries_upsert',
+          'list_entries_add',
+          'list_entries_remove',
+        ],
       },
     },
 
@@ -1004,8 +1166,9 @@ export const listsToolDefinitions = [
         },
         objectType: {
           type: 'string',
-          enum: ['companies', 'people'],
-          description: 'Mode 1: Type of record to add',
+          description:
+            'Mode 1: Parent object API slug or UUID (e.g., "companies", "people", "deals", or a custom object slug)',
+          example: 'deals',
         },
         initialValues: {
           type: 'object',

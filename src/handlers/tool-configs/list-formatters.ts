@@ -534,6 +534,58 @@ export function formatFilteredListEntries(
   );
 }
 
+/** Format `list_entries_get` results. */
+export function formatListEntryGet(
+  result: AttioListEntry | null | undefined,
+  args?: FormatArgs
+): string {
+  return safeFormat('list_entries_get', 'Error formatting list entry', () => {
+    if (!result || !isRecord(result)) {
+      return 'List entry not found.';
+    }
+    const entryId = getEntryId(result, args);
+    const listId = getEntryListId(result, args);
+    const parent = formatParentRecord(result, args);
+    const values = formatFieldPairs(getEntryValues(result));
+
+    const lines = ['List entry details:', `- Entry ID: ${entryId}`];
+    if (listId) lines.push(`- List ID: ${listId}`);
+    if (parent) lines.push(`- Parent Record: ${parent}`);
+    if (values) lines.push(`- Values: ${values}`);
+    return lines.join('\n');
+  });
+}
+
+/** Format `list_entries_upsert` results. */
+export function formatListEntryUpsert(
+  result: AttioListEntry | null | undefined,
+  args?: FormatArgs
+): string {
+  return safeFormat(
+    'list_entries_upsert',
+    'Error formatting upserted list entry',
+    () => {
+      if (!result || !isRecord(result)) {
+        return 'List entry was not upserted.';
+      }
+      const entryId = getEntryId(result, args);
+      const listId = getEntryListId(result, args);
+      const parent = formatParentRecord(result, args);
+      const values =
+        formatFieldPairs(getEntryValues(result)) ||
+        formatFieldPairs(
+          isRecord(args?.entryValues) ? args.entryValues : undefined
+        );
+
+      const lines = ['Upserted list entry:', `- Entry ID: ${entryId}`];
+      if (listId) lines.push(`- List ID: ${listId}`);
+      if (parent) lines.push(`- Parent Record: ${parent}`);
+      if (values) lines.push(`- Values: ${values}`);
+      return lines.join('\n');
+    }
+  );
+}
+
 /** Format `list_entries_add` results. */
 export function formatListEntryAdd(
   result: AttioListEntry | null | undefined,

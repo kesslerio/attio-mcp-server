@@ -245,6 +245,86 @@ export async function getListEntries(
 }
 
 /**
+ * Retrieves a single list entry by ID (`GET /v2/lists/{list}/entries/{entry_id}`).
+ */
+export async function getListEntry(
+  listId: string,
+  entryId: string,
+  retryConfig?: Partial<RetryConfig>
+): Promise<AttioListEntry> {
+  if (!listId || typeof listId !== 'string' || !listId.trim()) {
+    throw new UniversalValidationError(
+      'Invalid list ID: Must be a non-empty string'
+    );
+  }
+  if (!entryId || typeof entryId !== 'string' || !entryId.trim()) {
+    throw new UniversalValidationError(
+      'Invalid entry ID: Must be a non-empty string'
+    );
+  }
+
+  const api = getLazyAttioClient();
+  const path = `/lists/${encodeURIComponent(listId.trim())}/entries/${encodeURIComponent(entryId.trim())}`;
+
+  const response = await callWithRetry(
+    () => api.get<AttioSingleResponse<AttioListEntry>>(path),
+    retryConfig,
+    { uncertainMutation: false }
+  );
+
+  const raw = response.data?.data || response.data;
+  const processed = processListEntries([raw as AttioListEntry]);
+  return processed[0] ?? (raw as AttioListEntry);
+}
+
+/**
+ * Atomically upserts a list entry by parent record (`PUT /v2/lists/{list}/entries`).
+ * Never auto-retried on uncertain failure (P1).
+ */
+export async function upsertListEntry(
+  listId: string,
+  recordId: string,
+  objectType: string,
+  entryValues?: Record<string, unknown>
+): Promise<AttioListEntry> {
+  if (!listId || typeof listId !== 'string' || !listId.trim()) {
+    throw new UniversalValidationError(
+      'Invalid list ID: Must be a non-empty string'
+    );
+  }
+  if (!recordId || typeof recordId !== 'string' || !recordId.trim()) {
+    throw new UniversalValidationError(
+      'Invalid record ID: Must be a non-empty string'
+    );
+  }
+  if (!objectType || typeof objectType !== 'string' || !objectType.trim()) {
+    throw new UniversalValidationError(
+      'Object type is required: Must be a non-empty string (e.g., "companies", "people", "deals", or a custom object slug)'
+    );
+  }
+
+  const api = getLazyAttioClient();
+  const path = `/lists/${encodeURIComponent(listId.trim())}/entries`;
+  const payload = {
+    data: {
+      parent_record_id: recordId.trim(),
+      parent_object: objectType.trim(),
+      entry_values: entryValues || {},
+    },
+  };
+
+  const response = await api.put<AttioSingleResponse<AttioListEntry>>(
+    path,
+    payload
+  );
+  return decodeMutationResult(async () => {
+    const raw = response?.data?.data || response?.data;
+    const processed = processListEntries([raw as AttioListEntry]);
+    return processed[0] ?? (raw as AttioListEntry);
+  });
+}
+
+/**
  * Adds a record to a list
  *
  * @param listId - The ID of the list

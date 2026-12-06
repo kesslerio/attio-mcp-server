@@ -540,7 +540,7 @@ describe('structured tool protocol', () => {
 
   it.each([
     ['list_entries_add', { recordId: 42, objectType: 'companies' }],
-    ['list_entries_add', { recordId: 'record-id', objectType: 'unsupported' }],
+    ['list_entries_add', { recordId: 'record-id', objectType: '../invalid' }],
     ['list_entries_update', { entryId: 42, attributes: {} }],
     ['list_entries_update', { entryId: 'entry-id', attributes: [] }],
     ['list_entries_remove', { entryId: 42 }],
@@ -550,7 +550,7 @@ describe('structured tool protocol', () => {
     ],
     [
       'list_entries_manage',
-      { recordId: 'record-id', objectType: 'unsupported' },
+      { recordId: 'record-id', objectType: '../invalid' },
     ],
     ['list_entries_manage', { entryId: 42, attributes: {} }],
     ['list_entries_manage', { entryId: 'entry-id', attributes: [] }],
