@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Opt-in encrypted before-state rollback snapshots for `records_batch` (`snapshot: true`) and `records_batch_rollback`** — off by default; when `snapshot: true` is passed to `records_batch` updates, captures prior field values encrypted per tenant with AES-256-GCM + HKDF-SHA256 (1-hour TTL) and returns a signed `snapshot_id`. `records_batch_rollback` previews restore diffs in `dry_run: true` mode, requires `confirm: true` to restore, never auto-retries uncertain writes, and fails closed on cross-tenant, tampered, or expired snapshots (#1385)
 - **Custom object support in `records_merge` with generic dry-run conflict planner** — extends `records_merge` beyond `deals`, `people`, and `companies` to accept custom workspace object slugs using a conservative generic conflict planner that flags every differing non-empty attribute and empty-primary fill for explicit `keep_from_leftover`/`skip_leftover_attributes` decisions while preserving `dry_run: true` default, `confirm: true` + `plan_fingerprint` re-diff gating, native `POST /v2/objects/{object}/records/merge`, and fail-closed refusal on non-object resources (`tasks`, `lists`, `notes`, `records`) (#1384)
 
 ## [2.3.0] - 2026-12-06

@@ -9,6 +9,10 @@ import { searchByRelationshipConfig } from '@/handlers/tool-configs/universal/op
 import { searchByContentConfig } from '@/handlers/tool-configs/universal/operations/content-search.js';
 import { searchByTimeframeConfig } from '@/handlers/tool-configs/universal/operations/timeframe-search.js';
 import { batchOperationsConfig } from '@/handlers/tool-configs/universal/operations/batch-operations.js';
+import {
+  batchRollbackConfig,
+  batchRollbackDefinition,
+} from '@/handlers/tool-configs/universal/operations/batch-rollback.js';
 
 import {
   advancedSearchSchema,
@@ -24,6 +28,7 @@ export const advancedOperationsToolConfigs = {
   records_search_by_content: searchByContentConfig,
   records_search_by_timeframe: searchByTimeframeConfig,
   records_batch: batchOperationsConfig,
+  records_batch_rollback: batchRollbackConfig,
 };
 
 export const advancedOperationsToolDefinitions = {
@@ -168,6 +173,7 @@ export const advancedOperationsToolDefinitions = {
     },
     inputSchema: batchOperationsSchema,
   }),
+  records_batch_rollback: batchRollbackDefinition,
 };
 
 export {
@@ -176,4 +182,5 @@ export {
   searchByContentConfig,
   searchByTimeframeConfig,
   batchOperationsConfig,
+  batchRollbackConfig,
 };

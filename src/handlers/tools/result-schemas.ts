@@ -293,6 +293,8 @@ export const batchResultContract = resultContract(
       successful: z.number().int().nonnegative(),
       failed: z.number().int().nonnegative(),
     }),
+    snapshot_id: z.string().optional(),
+    snapshot_expires_at: z.string().optional(),
   })
 );
 /**
