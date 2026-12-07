@@ -245,7 +245,7 @@
     "esbuild": "0.28.2",
     "eslint": "^10.2.0",
     "eslint-formatter-compact": "^9.0.1",
-    "glob": "^13.0.6",
+    "glob": "^14.0.6",
     "husky": "^9.1.7",
     "lint-staged": "^17.6.0",
     "mcp-test-client": "^1.0.1",

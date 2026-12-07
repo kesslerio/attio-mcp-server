@@ -173,6 +173,22 @@ jobs:
       - name: Authenticate with GitHub OIDC
         run: ./mcp-publisher login github-oidc
 
+      - name: Wait for npm package version to propagate
+        env:
+          PACKAGE_VERSION: ${{ needs.publish-npm.outputs.package_version }}
+        run: |
+          echo "Waiting for attio-mcp@${PACKAGE_VERSION} on registry.npmjs.org..."
+          for attempt in $(seq 1 18); do
+            STATUS=$(curl -sS -o /dev/null -w "%{http_code}" "https://registry.npmjs.org/attio-mcp/${PACKAGE_VERSION}?t=$(date +%s)")
+            if [ "$STATUS" = "200" ]; then
+              echo "✓ attio-mcp@${PACKAGE_VERSION} is live on npm (attempt ${attempt})"
+              exit 0
+            fi
+            echo "Attempt ${attempt}/18: HTTP ${STATUS}, retrying in 10s..."
+            sleep 10
+          done
+          echo "::warning::Timed out waiting for npm propagation; attempting MCP Registry publish anyway."
+
       - name: Publish to MCP Registry
         run: ./mcp-publisher publish
 
