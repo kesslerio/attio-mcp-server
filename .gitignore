@@ -23,7 +23,6 @@ CLAUDE.md
 # Build output
 dist/
 test-dist/
-.smithery/
 
 # Skill generator output
 output/

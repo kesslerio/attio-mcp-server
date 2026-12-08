@@ -93,26 +93,6 @@ Or in your Claude Desktop configuration:
 }
 ```
 
-### 4. For Local Smithery CLI / Runtime Config
-
-> **Note**: The hosted Smithery listing (`@kesslerio/attio-mcp-server`) is currently retired/unavailable (HTTP 404). For hosted remote OAuth, use the [Cloudflare Worker deployment](../../examples/cloudflare-mcp-server/README.md).
-
-When configuring via local Smithery CLI runtime context, you can use either:
-
-```json
-{
-  "ATTIO_API_KEY": "your_api_key"
-}
-```
-
-Or:
-
-```json
-{
-  "ATTIO_ACCESS_TOKEN": "your_oauth_token"
-}
-```
-
 ## Local OAuth Helper (Optional)
 
 For local development and testing, you can use our OAuth helper script:
@@ -175,7 +155,7 @@ When both `ATTIO_API_KEY` and `ATTIO_ACCESS_TOKEN` are set, the server uses this
 2. `ATTIO_ACCESS_TOKEN` (config)
 3. `ATTIO_API_KEY` (environment)
 4. `ATTIO_ACCESS_TOKEN` (environment)
-5. Context configuration (Smithery)
+5. Context configuration (HTTP / Worker runtime)
 
 ## Troubleshooting
 

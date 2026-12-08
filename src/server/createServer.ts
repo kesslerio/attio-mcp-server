@@ -46,7 +46,7 @@ export interface ServerContext {
 }
 
 /**
- * Configuration schema for Smithery/Playground auto-discovery
+ * Configuration schema for MCP server auto-discovery
  * This allows scanners to build a test configuration without guessing.
  */
 export const configSchema = z.object({
@@ -104,7 +104,7 @@ export const SERVER_CACHE_HINTS = {
 /**
  * Creates an MCP server instance
  *
- * @param context - Optional context for configuration (used by Smithery)
+ * @param context - Optional context for configuration (e.g. HTTP or Worker runtimes)
  * @returns Configured MCP server instance
  */
 export function createServer(context?: ServerContext) {
@@ -147,7 +147,7 @@ export function createServer(context?: ServerContext) {
       hasGetWorkspaceId: typeof typedContext.getWorkspaceId === 'function',
       cursorKeyMode: ctx.cursorKeyMode ?? 'ephemeral',
       hasCursorKeyring: Boolean(ctx.cursorKeyring),
-      mode: context ? 'smithery' : 'stdio',
+      mode: context ? 'context' : 'stdio',
       timestamp: new Date().toISOString(),
     });
   }

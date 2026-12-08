@@ -4,8 +4,8 @@
  * CLI entrypoint for Attio MCP Server
  *
  * This file is ONLY executed as a standalone binary, never imported.
- * It contains CLI argument parsing and process.exit() calls that would
- * interfere with Smithery's metadata extraction if run during imports.
+ * It contains CLI argument parsing and process.exit() calls that should not
+ * run during module imports.
  */
 
 import { fileURLToPath } from 'url';
@@ -34,7 +34,6 @@ const isMain = currentFile === argvFile;
 if (!isMain) {
   // If someone imports this file, do nothing.
   // Never parse argv or exit on import.
-  // This prevents side-effects during Smithery's metadata extraction.
   /* no-op - safe to import but does nothing */
 } else {
   // ---- CLI logic below (only runs when executed directly) ----

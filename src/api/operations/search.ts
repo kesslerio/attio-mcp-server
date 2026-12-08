@@ -87,13 +87,10 @@ function getTenantScope(): string {
     ATTIO_API_KEY?: string;
     ATTIO_ACCESS_TOKEN?: string;
     workspaceId?: string;
-    smitheryUserId?: string;
   } | null;
 
   const workspaceId =
     typeof context?.workspaceId === 'string' ? context.workspaceId : '';
-  const smitheryUserId =
-    typeof context?.smitheryUserId === 'string' ? context.smitheryUserId : '';
   const credential =
     typeof context?.ATTIO_ACCESS_TOKEN === 'string'
       ? context.ATTIO_ACCESS_TOKEN
@@ -106,7 +103,7 @@ function getTenantScope(): string {
       )
     : '';
 
-  return `${workspaceId}:${smitheryUserId}:${credentialHash}`;
+  return `${workspaceId}:${credentialHash}`;
 }
 
 function normalizeDomainValue(value: string): string {

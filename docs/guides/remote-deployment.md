@@ -9,8 +9,6 @@ This guide covers deploying the Attio MCP Server for remote access from Claude.a
 | [Cloudflare Workers](#cloudflare-workers) | Self-hosted, teams     | Medium     | Free tier           |
 | [Docker](#docker-production)              | On-premise, enterprise | Medium     | Your infrastructure |
 
-> **Note on Smithery**: Smithery changed their deployment model to require external hosting, and the former hosted `@kesslerio/attio-mcp-server` endpoint (`server.smithery.ai/@kesslerio/attio-mcp-server/mcp`) is retired (HTTP 404). For remote access from Claude.ai, ChatGPT, or mobile apps, deploy via [Cloudflare Workers](#cloudflare-workers) or [Docker](#docker-production). For local Smithery CLI / Playground testing, see [docs/deployment/smithery-cli-setup.md](../deployment/smithery-cli-setup.md).
-
 ---
 
 ## Cloudflare Workers

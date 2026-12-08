@@ -1052,7 +1052,7 @@ This comprehensive troubleshooting guide provides systematic approaches to ident
 >
 > See [Remote Deployment Guide](../guides/remote-deployment.md) for setup instructions.
 
-When running E2E tests against remote MCP endpoints (Smithery deployments or self-hosted Cloudflare Workers), different debugging approaches are required compared to local testing.
+When running E2E tests against remote MCP endpoints (self-hosted Cloudflare Workers or Docker), different debugging approaches are required compared to local testing.
 
 ### Environment Setup for Remote Testing
 
@@ -1069,80 +1069,6 @@ export TASKS_DEBUG=true
 # Run remote E2E tests
 npm run test:e2e -- --pattern smoke-test-suite
 ```
-
-### Smithery-Specific Debugging
-
-#### Scanner Failures
-
-**Symptom**: Tools not appearing in Smithery dashboard after deployment.
-
-```
-Error: Scanner failed to enumerate tools
-Discovery timeout after 30s
-```
-
-**Diagnosis**:
-
-```bash
-# Validate smithery.yaml
-npx @smithery/cli build --dry-run
-
-# Check configSchema export
-node -e "import('./dist/smithery.js').then(m => console.log(Object.keys(m)))"
-
-# Expected output should include: configSchema, default (or createServer)
-```
-
-**Common Fixes**:
-
-1. Ensure `configSchema` is exported from `src/smithery.ts`
-2. Check that all tools have proper `inputSchema` definitions
-3. Verify no top-level `oneOf`/`allOf`/`anyOf` in schemas (project policy)
-
-#### OAuth Token Issues
-
-**Symptom**: 401 errors when connecting through Smithery.
-
-```
-Error: OAuth token expired or invalid
-Authorization failed: Token refresh required
-```
-
-**Diagnosis**:
-
-```bash
-# Check token validity
-curl -H "Authorization: Bearer $MCP_REMOTE_AUTH_TOKEN" \
-  https://api.attio.com/v2/self
-
-# Expected: 200 with workspace info
-# 401 indicates token refresh needed
-```
-
-**Resolution**:
-
-```bash
-# Refresh OAuth token
-npm run oauth:refresh
-
-# Or re-authorize
-npm run oauth:setup
-```
-
-#### Session Persistence Problems
-
-**Symptom**: Tools work initially but fail after some time.
-
-```
-Error: Session expired
-Context: Previous tool calls succeeded, current call fails
-```
-
-**Diagnosis**:
-
-1. Check Smithery session timeout settings
-2. Verify WebSocket connection is maintained
-3. Look for network interruptions in browser DevTools
 
 ### Cloudflare Worker Debugging
 
@@ -1279,7 +1205,7 @@ curl https://your-worker.workers.dev/.well-known/oauth-authorization-server | jq
 | --------------------- | ------------------ | ---------------------------- |
 | Timeout               | Test configuration | Network latency, cold starts |
 | Auth errors           | Missing `.env` var | OAuth token expired          |
-| Missing tools         | Build not run      | Smithery scanner cache       |
+| Missing tools         | Build not run      | Stale Worker deployment      |
 | Slow responses        | Debug logging      | Cold start (first request)   |
 | Intermittent failures | Test flakiness     | Network issues, rate limits  |
 | Memory errors         | Large test data    | Worker memory limits (128MB) |
@@ -1342,4 +1268,3 @@ Before running remote E2E tests:
 - [Remote Deployment Guide](../guides/remote-deployment.md)
 - [Cloudflare Worker Example](../../examples/cloudflare-mcp-server/README.md)
 - [OAuth Authentication Guide](../guides/oauth-authentication.md)
-- [Smithery Documentation](https://smithery.ai/docs)
