@@ -10,15 +10,15 @@ vi.mock('@/api/client-context.js', () => ({
 }));
 
 import {
-  smitheryDiagnosticsConfig,
-  smitheryDiagnosticsToolDefinition,
-  type SmitheryDiagnosticsPayload,
-} from '@/handlers/tool-configs/universal/smithery-diagnostics.js';
+  serverDiagnosticsConfig,
+  serverDiagnosticsToolDefinition,
+  type ServerDiagnosticsPayload,
+} from '@/handlers/tool-configs/universal/server-diagnostics.js';
 import { buildStructuredToolResult } from '@/handlers/tools/result-contract.js';
 
 const payload = (
-  overrides: Partial<SmitheryDiagnosticsPayload> = {}
-): SmitheryDiagnosticsPayload => ({
+  overrides: Partial<ServerDiagnosticsPayload> = {}
+): ServerDiagnosticsPayload => ({
   timestamp: '2026-04-08T00:00:00.000Z',
   runtime: {
     platform: 'node',
@@ -40,7 +40,7 @@ const payload = (
   ...overrides,
 });
 
-describe('smithery-diagnostics', () => {
+describe('server-diagnostics', () => {
   const originalEnv = {
     ATTIO_API_KEY: process.env.ATTIO_API_KEY,
     ATTIO_WORKSPACE_ID: process.env.ATTIO_WORKSPACE_ID,
@@ -86,7 +86,7 @@ describe('smithery-diagnostics', () => {
 
   it('returns only non-sensitive runtime and context diagnostics', async () => {
     const payloadResult =
-      (await smitheryDiagnosticsConfig.handler()) as SmitheryDiagnosticsPayload;
+      (await serverDiagnosticsConfig.handler()) as ServerDiagnosticsPayload;
 
     expect(payloadResult.timestamp).toMatch(
       /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
@@ -131,12 +131,12 @@ describe('smithery-diagnostics', () => {
   });
 
   it('publishes a schema-valid envelope with no Attio credentials required', async () => {
-    const raw = (await smitheryDiagnosticsConfig.handler()) as Record<
+    const raw = (await serverDiagnosticsConfig.handler()) as Record<
       string,
       unknown
     >;
     const result = buildStructuredToolResult(
-      smitheryDiagnosticsConfig,
+      serverDiagnosticsConfig,
       raw,
       {}
     );
@@ -144,7 +144,7 @@ describe('smithery-diagnostics', () => {
     expect(result.isError).toBe(false);
     expect(
       new AjvJsonSchemaValidator().getValidator(
-        smitheryDiagnosticsConfig.outputSchema!
+        serverDiagnosticsConfig.outputSchema!
       )(result.structuredContent).valid
     ).toBe(true);
     // content[0] is the serialized envelope, so the machine channel never lies.
@@ -157,7 +157,7 @@ describe('smithery-diagnostics', () => {
   });
 
   it('formats a neutral runtime summary without auth-state wording', () => {
-    const formatted = smitheryDiagnosticsConfig.formatResult(payload());
+    const formatted = serverDiagnosticsConfig.formatResult(payload());
 
     expect(formatted).toBe(
       'Server Diagnostics | Runtime: node | Node: v22.0.0 | Context: weakmap | Workspace: configured'
@@ -170,7 +170,7 @@ describe('smithery-diagnostics', () => {
   });
 
   it('falls back to missing context and workspace wording without auth details', () => {
-    const formatted = smitheryDiagnosticsConfig.formatResult(
+    const formatted = serverDiagnosticsConfig.formatResult(
       payload({
         environment: {
           hasAttioWorkspaceId: false,
@@ -193,7 +193,7 @@ describe('smithery-diagnostics', () => {
   });
 
   it('formats the fallback storage branch explicitly', () => {
-    const formatted = smitheryDiagnosticsConfig.formatResult(
+    const formatted = serverDiagnosticsConfig.formatResult(
       payload({
         context: {
           hasContext: true,
@@ -209,24 +209,24 @@ describe('smithery-diagnostics', () => {
   });
 
   it('reports missing diagnostic data instead of inventing prose', () => {
-    expect(smitheryDiagnosticsConfig.formatResult({})).toBe(
+    expect(serverDiagnosticsConfig.formatResult({})).toBe(
       '⚠️ No diagnostic data available'
     );
     expect(
-      smitheryDiagnosticsConfig.formatResult({
+      serverDiagnosticsConfig.formatResult({
         runtime: payload().runtime,
       })
     ).toBe('⚠️ No diagnostic data available');
   });
 
   it('renders sanitized runtime guidance in the public tool description', () => {
-    expect(smitheryDiagnosticsToolDefinition.description).toContain(
+    expect(serverDiagnosticsToolDefinition.description).toContain(
       'Read sanitized runtime and context-storage diagnostics for the server.'
     );
-    expect(smitheryDiagnosticsToolDefinition.description).toContain(
+    expect(serverDiagnosticsToolDefinition.description).toContain(
       'Compare across deployments to isolate configuration drift.'
     );
-    expect(smitheryDiagnosticsToolDefinition.description).not.toMatch(
+    expect(serverDiagnosticsToolDefinition.description).not.toMatch(
       /authentication issues/i
     );
   });

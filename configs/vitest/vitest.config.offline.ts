@@ -8,7 +8,6 @@ export default defineConfig({
     exclude: [
       'node_modules/**',
       'test/integration/**',
-      'test/manual/**',
       'test/e2e/**',
       // Spawns the built dist/cli.js, so it asserts against a compiled artifact.
       // This lane has no build step, so running it here can test a stale bundle

@@ -32,9 +32,9 @@ import {
   healthResultContract,
 } from '@/handlers/tools/result-schemas.js';
 import {
-  smitheryDiagnosticsToolDefinition,
-  smitheryDiagnosticsConfig,
-} from '@/handlers/tool-configs/universal/smithery-diagnostics.js';
+  serverDiagnosticsToolDefinition,
+  serverDiagnosticsConfig,
+} from '@/handlers/tool-configs/universal/server-diagnostics.js';
 import {
   capabilitiesGetToolDefinition,
   capabilitiesGetConfig,
@@ -127,7 +127,7 @@ export * from '@/handlers/tool-configs/universal/shared-handlers.js';
 export const universalToolConfigs = {
   // Ensure health-check is listed first alphabetically for best-guess scanners
   'aaa-health-check': healthCheckConfig,
-  diagnostics_get: smitheryDiagnosticsConfig,
+  diagnostics_get: serverDiagnosticsConfig,
   capabilities_get: capabilitiesGetConfig,
   ...coreOperationsToolConfigs,
   ...advancedOperationsToolConfigs,
@@ -141,7 +141,7 @@ export const universalToolConfigs = {
 export const universalToolDefinitions = {
   // Ensure health-check is listed first alphabetically for best-guess scanners
   'aaa-health-check': healthCheckToolDefinition,
-  diagnostics_get: smitheryDiagnosticsToolDefinition,
+  diagnostics_get: serverDiagnosticsToolDefinition,
   capabilities_get: capabilitiesGetToolDefinition,
   ...coreOperationsToolDefinitions,
   ...advancedOperationsToolDefinitions,

@@ -396,14 +396,12 @@ Set `MCP_DISABLE_TOOL_ALIASES=true` and run your application. It must keep worki
 
 ## Need Help?
 
-- **Documentation**: See `test/legacy/README.md` for test examples
 - **Tool Aliases**: See [Migration 1](#migration-1-resource-first-tool-names) for supported prior-default names
 - **Issues**: Report migration issues at https://github.com/kesslerio/attio-mcp-server/issues
 
 ## Related Documentation
 
 - [Universal Tool API Reference](../README.md#universal-tools)
-- [Legacy Test Files](../test/legacy/README.md)
 - [Tool Configuration](../src/handlers/tool-configs/universal/index.ts)
 
 ---
