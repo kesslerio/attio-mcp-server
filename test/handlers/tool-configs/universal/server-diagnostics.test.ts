@@ -135,11 +135,7 @@ describe('server-diagnostics', () => {
       string,
       unknown
     >;
-    const result = buildStructuredToolResult(
-      serverDiagnosticsConfig,
-      raw,
-      {}
-    );
+    const result = buildStructuredToolResult(serverDiagnosticsConfig, raw, {});
 
     expect(result.isError).toBe(false);
     expect(
