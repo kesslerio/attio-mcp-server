@@ -1,10 +1,10 @@
 # Documentation Hub
 
-Index of user, deployment, and developer documentation for the Attio MCP Server (v2.1).
+Index of user, deployment, and developer documentation for the Attio MCP Server (v2.4).
 
 ## Getting Started
 
-1. **[Main README](../README.md)** - Overview, 57-tool catalog summary, installation tiers, and quick start
+1. **[Main README](../README.md)** - Overview, 93-tool catalog summary, installation tiers, and quick start
 2. **[Getting Started](getting-started.md)** - Local setup and configuration walkthrough
 3. **[User Guide](user-guide.md)** - Common CRM workflows and query patterns
 4. **[Claude Desktop Configuration](claude-desktop-config.md)** - Desktop client setup
@@ -12,7 +12,7 @@ Index of user, deployment, and developer documentation for the Attio MCP Server 
 
 ## Tool & API Reference
 
-- **[Attio Tools Reference](tools/attio-tools-reference.md)** - Overview of the 57 canonical v2 tools (records, scoped writes, notes, lists, meetings/calls, threads/comments, workspace identity, discovery)
+- **[Attio Tools Reference](tools/attio-tools-reference.md)** - Overview of the canonical v2 tools (records, scoped writes, notes, lists, meetings/calls, threads/comments, activities, views, files, emails, SQL, briefings, discovery)
 - **[Universal Tools API Reference](universal-tools/api-reference.md)** - Supported search inputs, collection continuation (U5), capability discovery (`capabilities_get`), record merge policies, and parameter validation
 - **[Migration Guide](MIGRATION-GUIDE.md)** - v2 resource-first tool naming map, call-only aliases, and legacy tool removal
 - **[Lists Tools Guide](mcp-tools/lists-tools.md)** - List configuration, access controls, agent-readable summaries, and entry operations
@@ -25,7 +25,7 @@ Index of user, deployment, and developer documentation for the Attio MCP Server 
 - **[Cloudflare Worker Remote Deployment](../examples/cloudflare-mcp-server/README.md)** - Self-hosted Worker with `@modelcontextprotocol/server` `createMcpHandler`, `@cloudflare/workers-oauth-provider`, exact `Origin` validation, and shared `CURSOR_KEYRING`
 - **[ChatGPT Developer Mode](chatgpt-developer-mode.md)** - Remote connector setup, safety annotations, and approval flows
 - **[OAuth Authentication Guide](guides/oauth-authentication.md)** - Attio OAuth setup, PKCE flow, and token refresh
-- **[Docker Guide](deployment/docker-guide.md)** and **[Security Guide](deployment/security-guide.md)** - Container deployment and hardening
+- **[Docker Guide](deployment/docker-guide.md)**, **[Docker Security Guide](deployment/security-guide.md)**, and **[Write Governance & Limits](deployment/security.md)** - Container deployment, hardening, `MCP_READ_ONLY_MODE`, and `MCP_PROTECTED_FIELDS`
 
 ## Configuration
 
