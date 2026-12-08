@@ -31,6 +31,7 @@
     "lint:src": "bunx eslint --cache --cache-location .eslintcache -f compact --max-warnings=1000 \"src/**/*.ts\"",
     "lint:test": "bunx eslint --cache --cache-location .eslintcache -f compact --max-warnings=800 \"test/**/*.ts\"",
     "lint:guard": "node scripts/ci/lint-warning-guard.cjs",
+    "lint:dead-code": "node scripts/ci/knip-guard.cjs",
     "lint:fix": "wireit",
     "format": "bunx prettier --write --config .prettierrc \"src/**/*.ts\" \"test/**/*.ts\"",
     "check:format": "bunx prettier --check --config .prettierrc \"src/**/*.ts\" \"test/**/*.ts\"",
@@ -202,17 +203,15 @@
     "@leeoniya/ufuzzy": "^1.0.14",
     "axios": "^1.12.0",
     "chalk": "^6.0.1",
-    "cors": "^2.8.5",
     "dotenv": "^18.0.9",
     "express": "^5.1.0",
     "fast-safe-stringify": "^2.1.1",
+    "fflate": "^0.8.2",
     "handlebars": "^4.7.8",
     "libphonenumber-js": "^1.12.30",
     "lru-cache": "^11.2.2",
     "ora": "^9.0.0",
-    "safe-stable-stringify": "^2.5.0",
     "sanitize-html": "^2.17.0",
-    "user": "^0.0.0",
     "yargs": "^18.0.0",
     "zod": "^4.3.6",
     "@modelcontextprotocol/server": "2.4.0",
@@ -226,11 +225,11 @@
   "license": "Apache-2.0",
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@types/cors": "^2.8.19",
+    "@modelcontextprotocol/client": "2.3.1",
+    "@modelcontextprotocol/sdk": "1.32.0",
     "@types/express": "^5.0.3",
     "@types/jest": "^30.0.0",
     "@types/sanitize-html": "^2.16.0",
-    "@types/string-similarity": "^4.0.2",
     "@types/yargs": "^17.0.33",
     "@typescript-eslint/eslint-plugin": "^8.58.1",
     "@typescript-eslint/parser": "^8.58.1",
@@ -242,6 +241,7 @@
     "eslint-formatter-compact": "^9.0.1",
     "glob": "^14.0.6",
     "husky": "^9.1.7",
+    "knip": "6.53.0",
     "lint-staged": "^17.6.0",
     "mcp-test-client": "^1.0.1",
     "miniflare": "4.20260730.0",
@@ -252,9 +252,7 @@
     "tsx": "^4.19.2",
     "typescript": "^6.0.2",
     "vitest": "^4.0.18",
-    "wireit": "^0.14.12",
-    "@modelcontextprotocol/client": "2.3.1",
-    "@modelcontextprotocol/sdk": "1.32.0"
+    "wireit": "^0.14.12"
   },
   "lint-staged": {
     "*.{ts,tsx,js,jsx,mjs,cjs}": [
@@ -327,6 +325,7 @@
         "syncpack:check",
         "check:format",
         "lint:check",
+        "lint:dead-code",
         "lint:tools",
         "typecheck"
       ]

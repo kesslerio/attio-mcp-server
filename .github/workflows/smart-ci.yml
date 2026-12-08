@@ -128,6 +128,9 @@ jobs:
       - name: Enforce no new src warnings
         run: bun run lint:guard
 
+      - name: Check dead code and unused exports (knip)
+        run: bun run lint:dead-code
+
       - name: Run type checker
         run: bun run typecheck
 

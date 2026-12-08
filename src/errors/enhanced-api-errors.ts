@@ -49,9 +49,6 @@ export interface EnhancedApiErrorContext {
   serverData?: Record<string, unknown>;
 }
 
-/** @deprecated Use EnhancedApiErrorContext instead */
-export type ErrorContext = EnhancedApiErrorContext;
-
 /**
  * Enhanced API Error class that provides contextual error messages
  *

@@ -138,17 +138,6 @@ export class TaskUpdateStrategy implements UpdateStrategy {
     taskId: string,
     updateData: Record<string, unknown>
   ): Promise<AttioRecord> {
-    if (
-      shouldUseMockData() ||
-      process.env.VITEST === 'true' ||
-      process.env.NODE_ENV === 'test'
-    ) {
-      const { MockService } = await import('../../MockService.js');
-      return (await MockService.updateTask(
-        taskId,
-        updateData
-      )) as unknown as AttioRecord;
-    }
     const service = getCreateService();
     return (await service.updateTask(
       taskId,

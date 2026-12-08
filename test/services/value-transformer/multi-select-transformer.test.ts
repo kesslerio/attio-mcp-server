@@ -7,10 +7,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   transformMultiSelectValue,
-  isMultiSelectType,
   isMultiSelectTypeName,
   isMultiSelectAttribute,
-  needsArrayWrapping,
   needsArrayWrappingForAttribute,
 } from '@/services/value-transformer/multi-select-transformer';
 import { UniversalResourceType } from '@/handlers/tool-configs/universal/types';
@@ -51,54 +49,6 @@ describe('multi-select-transformer', () => {
     title: 'Priority',
     is_multiselect: false,
   };
-
-  describe('isMultiSelectType', () => {
-    it('should return true for multi_select type', () => {
-      expect(isMultiSelectType('multi_select')).toBe(true);
-    });
-
-    it('should return true for multi-select type (hyphenated)', () => {
-      expect(isMultiSelectType('multi-select')).toBe(true);
-    });
-
-    it('should return true for multiselect type (no separator)', () => {
-      expect(isMultiSelectType('multiselect')).toBe(true);
-    });
-
-    it('should return false for select type', () => {
-      expect(isMultiSelectType('select')).toBe(false);
-    });
-
-    it('should return false for text type', () => {
-      expect(isMultiSelectType('text')).toBe(false);
-    });
-
-    it('should return false for status type', () => {
-      expect(isMultiSelectType('status')).toBe(false);
-    });
-  });
-
-  describe('needsArrayWrapping', () => {
-    it('should return true for string value on multi_select', () => {
-      expect(needsArrayWrapping('Technology', 'multi_select')).toBe(true);
-    });
-
-    it('should return false for array value on multi_select', () => {
-      expect(needsArrayWrapping(['Technology'], 'multi_select')).toBe(false);
-    });
-
-    it('should return false for null value', () => {
-      expect(needsArrayWrapping(null, 'multi_select')).toBe(false);
-    });
-
-    it('should return false for undefined value', () => {
-      expect(needsArrayWrapping(undefined, 'multi_select')).toBe(false);
-    });
-
-    it('should return false for non-multi-select type', () => {
-      expect(needsArrayWrapping('Technology', 'text')).toBe(false);
-    });
-  });
 
   describe('transformMultiSelectValue', () => {
     it('should skip transformation for non-multi-select attributes', async () => {

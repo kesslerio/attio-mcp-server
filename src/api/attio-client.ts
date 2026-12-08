@@ -162,7 +162,7 @@ export function createAttioClient(
 /**
  * LEGACY: Centralized authenticated Attio client builder
  *
- * @deprecated Use createAttioClient() instead for unified interface
+ * @deprecated Removal: v3.0.0. Reason: semver public API and cleanup-script compatibility; use createAttioClient() instead.
  * Guarantees proper Authorization header and fails fast if API key is missing
  */
 export function buildAttioClient(opts?: {
@@ -197,7 +197,7 @@ export function buildAttioClient(opts?: {
 /**
  * LEGACY: Creates and configures an Axios instance for the Attio API
  *
- * @deprecated Use createAttioClient(config) instead for unified interface
+ * @deprecated Removal: v3.0.0. Reason: semver public API compatibility for string-key callers; use createAttioClient(config) instead.
  * @param apiKey - The Attio API key
  * @returns Configured Axios instance
  */
@@ -414,7 +414,7 @@ export async function getStatusOptions(
 /**
  * Initializes the global API client with the provided API key
  *
- * @deprecated Use createAttioClient() with ClientCache instead
+ * @deprecated Removal: v3.0.0. Reason: semver public API compatibility; use createAttioClient() with ClientCache instead.
  * @param apiKey - The Attio API key
  */
 export function initializeAttioClient(apiKey: string): AxiosInstance {
@@ -427,7 +427,7 @@ export function initializeAttioClient(apiKey: string): AxiosInstance {
 /**
  * Gets the global API client instance - SIMPLIFIED using unified architecture
  *
- * @deprecated Use createAttioClient() or getLazyAttioClient() instead
+ * @deprecated Removal: v3.0.0. Reason: semver public API and test-harness compatibility; use createAttioClient() or getLazyAttioClient() instead.
  * @returns The Axios instance for the Attio API
  * @throws If the API client hasn't been initialized and no API key is available
  */

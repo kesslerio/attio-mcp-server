@@ -1,0 +1,51 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": [
+        "src/index.ts",
+        "src/cli.ts",
+        "src/http.ts",
+        "src/cli/discover.ts",
+        "examples/cloudflare-mcp-server/worker.ts"
+      ],
+      "project": [
+        "src/**/*.ts"
+      ],
+      "ignore": [
+        "src/templates/**",
+        "scripts/**",
+        "test/**"
+      ],
+      "ignoreDependencies": [
+        "@cloudflare/workers-oauth-provider",
+        "@modelcontextprotocol/client",
+        "@modelcontextprotocol/sdk",
+        "@vitest/coverage-v8",
+        "@vitest/ui",
+        "dotenv-cli",
+        "esbuild",
+        "eslint-formatter-compact",
+        "glob",
+        "husky",
+        "lint-staged",
+        "mcp-test-client",
+        "miniflare",
+        "shx",
+        "syncpack",
+        "tsc-alias",
+        "tsx",
+        "wireit"
+      ]
+    },
+    "packages/core": {
+      "entry": [
+        "src/index.ts"
+      ],
+      "project": [
+        "src/**/*.ts"
+      ]
+    }
+  },
+  "ignoreExportsUsedInFile": true
+}

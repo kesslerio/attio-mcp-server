@@ -68,7 +68,6 @@ vi.mock('@handlers/tool-configs/universal/core/error-utils.js', async () => {
     handleUpdateError: vi.fn(actual.handleUpdateError),
     handleDeleteError: vi.fn(actual.handleDeleteError),
     handleSearchError: vi.fn(actual.handleSearchError),
-    handleCoreOperationError: vi.fn(actual.handleCoreOperationError),
   };
 });
 

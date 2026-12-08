@@ -314,22 +314,6 @@ export interface EnhancedAttioRecord extends AttioRecord {
 export type UniversalRecord = AttioRecord | AttioList;
 
 /**
- * @deprecated Use UniversalRecord instead
- * AttioListRecord: Transitional type that extends AttioRecord (requires values)
- *
- * This type contradicts the list-native format goal and will be removed.
- * Use UniversalRecord for code that needs to handle both records and lists.
- *
- * @see Issue #1068 - Fix universal tools list format
- * @see src/services/search/strategies/ListSearchStrategy.ts
- */
-export type AttioListRecord = AttioRecord & {
-  id: AttioRecord['id'] & {
-    list_id: string;
-  };
-};
-
-/**
  * Interface for a batch request item
  */
 export interface BatchRequestItem<T> {
