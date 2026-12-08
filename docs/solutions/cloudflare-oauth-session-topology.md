@@ -1,7 +1,7 @@
 ---
 title: 'Cloudflare Worker OAuth Session Topology, Deployment Target, and Connector Recovery'
 date: 2026-09-11
-last_updated: 2026-12-05
+last_updated: 2026-12-07
 module: cloudflare-mcp-server
 problem_type: integration_issue
 component: authentication
@@ -57,14 +57,14 @@ After deploying Worker OAuth or session fixes, **fully remove and re-add** the c
 
 ### 3. Production Deployment Target and Secrets
 
-- **Cloudflare account**: Deploy `attio-mcp-server` to `Martin@kessler.io`'s Cloudflare account (`d3701c379b286c754fd4085d3f44ea8a`), not `Shape Labs Inc`.
-- **Gitignored config**: The real `examples/cloudflare-mcp-server/wrangler.toml` is gitignored and binds KV namespace `e728aadab16e4b2f8cde4770fdba6b25`.
-- **Required secrets**: `ATTIO_CLIENT_ID`, `ATTIO_CLIENT_SECRET`, `WORKER_URL`, and `CURSOR_KEYRING` (required for cross-replica HTTP pagination; missing or invalid `CURSOR_KEYRING` returns HTTP `503` on `/mcp`). Keep `TOKEN_ENCRYPTION_KEY` set only while reading legacy `TOKEN_STORE` sessions before the cutoff.
+- **Cloudflare account**: Deploy `attio-mcp-server` to `Martin@kessler.io`'s Cloudflare account (`d3701c379b286c754fd4085d3f44ea8a`) using `~/.local/bin/wrangler-personal`, not `Shape Labs Inc`.
+- **Gitignored config**: The real `examples/cloudflare-mcp-server/wrangler.toml` is gitignored and binds both `OAUTH_KV` and `TOKEN_STORE` to KV namespace `eab235e49cf842a78e0d12ffdde18f0b`.
+- **Required secrets**: `ATTIO_CLIENT_ID`, `ATTIO_CLIENT_SECRET`, `WORKER_URL`, and `CURSOR_KEYRING` (required for cross-replica HTTP pagination; missing or invalid `CURSOR_KEYRING` returns HTTP `503` on `/mcp`, and `WORKER_URL` **must** be set as a secret — not only `[vars]` — so `resolveWorkerCursorKeyring(env.CURSOR_KEYRING, env.WORKER_URL)` stays valid across `wrangler secret put` updates). Keep `TOKEN_ENCRYPTION_KEY` set only while reading legacy `TOKEN_STORE` sessions before the cutoff.
 - **Deploy workflow**:
   1. Build root package: `bun run build`
-  2. Deploy from Worker directory: `cd examples/cloudflare-mcp-server && npx wrangler deploy`
-  3. Verify `/health` reports `has_cursor_keyring: true` and `has_oauth_kv: true`.
-- **Credentials and security**: Cloudflare deploy tokens and OAuth secrets live in the 1Password Clawd vault ("Attio MCP Credentials"). Never commit secret values or tokens into repository files. Report security vulnerabilities via private GitHub Security Advisories per `SECURITY.md`.
+  2. Deploy from Worker directory: `cd examples/cloudflare-mcp-server && ~/.local/bin/wrangler-personal deploy`
+  3. Verify `/health` reports `has_cursor_keyring: true`, `has_oauth_kv: true`, `has_client_id: true`, and `has_client_secret: true`.
+- **Credentials and security**: OAuth credentials, MCP endpoint notes, and `CURSOR_KEYRING` live in the 1Password `Agents` vault (`Attio Cloudflare Worker OAuth (attio-mcp-server)` / `4lg2fdg6rx7zejce3jvmgdkghe` and `Attio Cloudflare Worker CURSOR_KEYRING (attio-mcp-server)` / `lj6m66cttxecgjlhld3q2dsbha`). Never commit secret values or tokens into repository files. Report security vulnerabilities via private GitHub Security Advisories per `SECURITY.md`.
 
 ## Why This Works
 
