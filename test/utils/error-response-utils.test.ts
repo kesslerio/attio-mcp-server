@@ -14,7 +14,7 @@ import {
   formatEnhancedErrorResponse,
   createErrorResponse,
   ValidationErrorCode,
-} from '../../../src/utils/error-response-utils.js';
+} from '@/utils/error-response-utils.js';
 
 describe('error-response-utils', () => {
   describe('createFieldValidationError', () => {

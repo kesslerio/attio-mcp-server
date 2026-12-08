@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { mapFieldName } from '../../../../src/handlers/tool-configs/universal/field-mapper.js';
-import { UniversalResourceType } from '../../../../src/handlers/tool-configs/universal/types.js';
+import { mapFieldName } from '@/handlers/tool-configs/universal/field-mapper.js';
+import { UniversalResourceType } from '@/handlers/tool-configs/universal/types.js';
 
 describe('Deals field mapping aliases', () => {
   it('maps deal owner display names and variations to owner', async () => {

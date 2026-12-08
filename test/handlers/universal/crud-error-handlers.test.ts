@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { handleCreateError } from '../../../../src/handlers/tool-configs/universal/core/crud-error-handlers.js';
-import { UniversalResourceType } from '../../../../src/handlers/tool-configs/universal/types.js';
-import { AttributeOptionsService } from '../../../../src/services/metadata/index.js';
+import { handleCreateError } from '@/handlers/tool-configs/universal/core/crud-error-handlers.js';
+import { UniversalResourceType } from '@/handlers/tool-configs/universal/types.js';
+import { AttributeOptionsService } from '@/services/metadata/index.js';
 
 describe('CRUD error handlers', () => {
   beforeEach(() => {

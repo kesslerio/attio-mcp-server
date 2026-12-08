@@ -12,7 +12,7 @@ vi.mock('@/utils/config-loader.js', () => ({
 import {
   InputSanitizer,
   validateUniversalToolParams,
-} from '../../../../../../src/handlers/tool-configs/universal/validators/schema-validator.js';
+} from '@/handlers/tool-configs/universal/validators/schema-validator.js';
 import { loadMappingConfig } from '@/utils/config-loader.js';
 
 describe('InputSanitizer', () => {

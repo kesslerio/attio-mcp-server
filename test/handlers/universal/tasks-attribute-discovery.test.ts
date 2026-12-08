@@ -9,8 +9,8 @@ import { describe, it, expect } from 'vitest';
 import {
   handleUniversalGetAttributes,
   handleUniversalDiscoverAttributes,
-} from '../../../../src/handlers/tool-configs/universal/shared-handlers.js';
-import { UniversalResourceType } from '../../../../src/handlers/tool-configs/universal/types.js';
+} from '@/handlers/tool-configs/universal/shared-handlers.js';
+import { UniversalResourceType } from '@/handlers/tool-configs/universal/types.js';
 
 describe('Tasks Attribute Discovery Fix - Issue #417', () => {
   it('should discover task attributes without calling /objects/tasks/attributes', async () => {

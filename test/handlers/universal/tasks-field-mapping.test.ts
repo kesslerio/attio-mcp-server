@@ -10,8 +10,8 @@ import {
   mapRecordFields,
   validateFields,
   getFieldSuggestions,
-} from '../../../../src/handlers/tool-configs/universal/field-mapper.js';
-import { UniversalResourceType } from '../../../../src/handlers/tool-configs/universal/types.js';
+} from '@/handlers/tool-configs/universal/field-mapper.js';
+import { UniversalResourceType } from '@/handlers/tool-configs/universal/types.js';
 
 describe('Tasks Field Mapping Fix - Issue #417', () => {
   it('should map common task field variations to correct field names', async () => {

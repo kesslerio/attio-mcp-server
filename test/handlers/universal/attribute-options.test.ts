@@ -1,34 +1,34 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-vi.mock('../../../../src/services/metadata/index.js', () => ({
+vi.mock('@/services/metadata/index.js', () => ({
   AttributeOptionsService: {
     getOptions: vi.fn(),
     getListOptions: vi.fn(),
   },
 }));
 
-vi.mock('../../../../src/services/UniversalMetadataService.js', () => ({
+vi.mock('@/services/UniversalMetadataService.js', () => ({
   UniversalMetadataService: {
     discoverAttributes: vi.fn(),
     discoverAttributesForResourceType: vi.fn(),
   },
 }));
 
-vi.mock('../../../../src/objects/lists.js', () => ({
+vi.mock('@/objects/lists.js', () => ({
   getListAttributes: vi.fn(),
   getListDetails: vi.fn(),
 }));
 
-import * as sharedHandlers from '../../../../src/handlers/tool-configs/universal/shared-handlers.js';
+import * as sharedHandlers from '@/handlers/tool-configs/universal/shared-handlers.js';
 import {
   getAttributeOptionsConfig,
   getAttributeOptionsDefinition,
-} from '../../../../src/handlers/tool-configs/universal/core/metadata-operations.js';
-import { validateUniversalToolParams } from '../../../../src/handlers/tool-configs/universal/schemas.js';
-import { UniversalResourceType } from '../../../../src/handlers/tool-configs/universal/types.js';
-import { AttributeOptionsService } from '../../../../src/services/metadata/index.js';
-import { UniversalMetadataService } from '../../../../src/services/UniversalMetadataService.js';
-import { getListAttributes } from '../../../../src/objects/lists.js';
+} from '@/handlers/tool-configs/universal/core/metadata-operations.js';
+import { validateUniversalToolParams } from '@/handlers/tool-configs/universal/schemas.js';
+import { UniversalResourceType } from '@/handlers/tool-configs/universal/types.js';
+import { AttributeOptionsService } from '@/services/metadata/index.js';
+import { UniversalMetadataService } from '@/services/UniversalMetadataService.js';
+import { getListAttributes } from '@/objects/lists.js';
 
 describe('Attribute options handling', () => {
   beforeEach(() => {

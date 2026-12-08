@@ -318,7 +318,7 @@ describe('MCP E2E: Phone Number Normalization (Issue #798)', () => {
     // NOTE: Direct phone_numbers array updates are not supported by Attio's API
     // (requires fetching existing entries with IDs and updating by ID).
     // Warning suppression for cosmetic changes is tested at the unit level
-    // in test/unit/normalizers/phone-number-normalization.test.ts
+    // in test/normalizers/phone-number-normalization.test.ts
 
     it('should allow updating other fields while preserving phone structure', async () => {
       const testName = 'phone_update_preserve_structure';

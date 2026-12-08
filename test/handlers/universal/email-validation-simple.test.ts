@@ -3,7 +3,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { isValidEmail } from '../../../../src/utils/validation/email-validation.js';
+import { isValidEmail } from '@/utils/validation/email-validation.js';
 
 describe('Email Validation Function', () => {
   describe('Invalid Email Rejection', () => {
