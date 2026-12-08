@@ -32,9 +32,11 @@ port = 8787
 # compatibility with pre-consolidation TOKEN_STORE sessions. Set to "0" to
 # disable legacy session reads immediately.
 # LEGACY_SESSION_COMPAT_UNTIL = "2027-06-30T00:00:00Z"
-# Optional MCP-boundary write governance (Issue #1383):
+# Optional MCP-boundary write governance (Issue #1383, #1424):
 # Set MCP_READ_ONLY_MODE = "true" to expose and allow only read-only tools.
 # MCP_READ_ONLY_MODE = "false"
+# Set MCP_DISABLE_DELETES = "true" to hide and block all destructive delete operations.
+# MCP_DISABLE_DELETES = "false"
 # Comma-separated global or object-scoped protected field slugs.
 # MCP_PROTECTED_FIELDS = "owner,companies.owner,deals.arr,people.consent_to_contact"
 

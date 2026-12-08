@@ -16,7 +16,23 @@
 import { getClientContext } from '@/api/client-context.js';
 import { TOOL_NAMES } from '@/constants/tool-names.js';
 
-export type WriteGovernanceDenialReason = 'read_only_mode' | 'protected_field';
+export type WriteGovernanceDenialReason =
+  | 'read_only_mode'
+  | 'deletes_disabled'
+  | 'protected_field';
+
+/**
+ * Canonical dedicated delete/remove tools hidden from discovery and blocked at
+ * dispatch when `MCP_DISABLE_DELETES` is enabled.
+ */
+export const DELETE_ONLY_TOOL_NAMES: ReadonlySet<string> = new Set([
+  TOOL_NAMES.DELETE_RECORD,
+  TOOL_NAMES.LIST_ENTRIES_REMOVE,
+  TOOL_NAMES.COMMENTS_DELETE,
+  TOOL_NAMES.VIEWS_DELETE,
+  TOOL_NAMES.MEETINGS_DELETE,
+  TOOL_NAMES.CALL_RECORDINGS_DELETE,
+]);
 
 export interface ProtectedFieldRule {
   /** Canonical normalized rule string (e.g. `owner` or `companies.owner`). */
@@ -129,6 +145,30 @@ export function isReadOnlyMode(): boolean {
     }
   }
   return parseReadOnlyFlag(process.env.MCP_READ_ONLY_MODE);
+}
+
+/**
+ * Returns true when `MCP_DISABLE_DELETES` is enabled for the active request
+ * context or process environment.
+ */
+export function isDeletesDisabled(): boolean {
+  const ctx = getClientContext();
+  if (ctx) {
+    if (ctx.disableDeletes !== undefined) {
+      return parseReadOnlyFlag(ctx.disableDeletes);
+    }
+    if (ctx.MCP_DISABLE_DELETES !== undefined) {
+      return parseReadOnlyFlag(ctx.MCP_DISABLE_DELETES);
+    }
+  }
+  return parseReadOnlyFlag(process.env.MCP_DISABLE_DELETES);
+}
+
+/**
+ * Returns true when `canonicalToolName` is a dedicated destructive delete tool.
+ */
+export function isDeleteOnlyTool(canonicalToolName: string): boolean {
+  return DELETE_ONLY_TOOL_NAMES.has(canonicalToolName);
 }
 
 function resolveRawProtectedFields(): string | readonly string[] | undefined {
@@ -506,6 +546,86 @@ export function createReadOnlyModeError(
     suggestion:
       'Use read-only tools only, or unset MCP_READ_ONLY_MODE in the server configuration to allow mutations.',
   });
+}
+
+/**
+ * Create a structured policy-denial error for a blocked delete tool or delete
+ * sub-operation when `MCP_DISABLE_DELETES` is enabled.
+ */
+export function createDeletesDisabledError(
+  canonicalToolName: string,
+  invokedAs?: string,
+  detail?: string
+): WriteGovernanceError {
+  const aliasNote =
+    invokedAs && invokedAs !== canonicalToolName
+      ? ` (invoked via alias "${invokedAs}")`
+      : '';
+  const detailSuffix = detail ? ` (${detail})` : '';
+  return new WriteGovernanceError({
+    message: `Delete blocked by MCP governance policy: tool "${canonicalToolName}"${aliasNote}${detailSuffix} is disabled because MCP_DISABLE_DELETES is enabled.`,
+    reason: 'deletes_disabled',
+    toolName: canonicalToolName,
+    invokedAs,
+    suggestion:
+      'Use non-destructive read/create/update operations only, or unset MCP_DISABLE_DELETES in the server configuration to allow deletes.',
+  });
+}
+
+/**
+ * Enforce `MCP_DISABLE_DELETES` for a canonical tool invocation, including
+ * delete sub-operations inside multi-operation tools (`records_batch` and
+ * `list_entries_manage`). Throws `WriteGovernanceError` before any upstream
+ * Attio request is made.
+ */
+export function assertDeletesAllowed(
+  canonicalToolName: string,
+  args: Record<string, unknown>,
+  invokedAs?: string
+): void {
+  if (!isDeletesDisabled()) {
+    return;
+  }
+
+  if (isDeleteOnlyTool(canonicalToolName)) {
+    throw createDeletesDisabledError(canonicalToolName, invokedAs);
+  }
+
+  if (canonicalToolName === TOOL_NAMES.BATCH_RECORDS) {
+    const topOpType = asNonEmptyString(args.operation_type)?.toLowerCase();
+    if (topOpType === 'delete') {
+      throw createDeletesDisabledError(
+        canonicalToolName,
+        invokedAs,
+        'operation_type="delete"'
+      );
+    }
+    if (Array.isArray(args.operations)) {
+      const deleteIndex = args.operations.findIndex(
+        (op) =>
+          isPlainObject(op) &&
+          asNonEmptyString(op.operation)?.toLowerCase() === 'delete'
+      );
+      if (deleteIndex !== -1) {
+        throw createDeletesDisabledError(
+          canonicalToolName,
+          invokedAs,
+          `operations[${deleteIndex}].operation="delete"`
+        );
+      }
+    }
+  }
+
+  if (canonicalToolName === TOOL_NAMES.LIST_ENTRIES_MANAGE) {
+    const action = asNonEmptyString(args.action)?.toLowerCase();
+    if (action === 'remove') {
+      throw createDeletesDisabledError(
+        canonicalToolName,
+        invokedAs,
+        'action="remove"'
+      );
+    }
+  }
 }
 
 /**

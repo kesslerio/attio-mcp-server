@@ -1,9 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  assertDeletesAllowed,
   assertProtectedFieldsAllowed,
+  DELETE_ONLY_TOOL_NAMES,
   findMatchingProtectedRule,
   findProtectedFieldViolations,
   getProtectedFieldRules,
+  isDeleteOnlyTool,
+  isDeletesDisabled,
   isReadOnlyMode,
   parseProtectedFields,
   WriteGovernanceError,
@@ -564,5 +568,156 @@ describe('MCP_PROTECTED_FIELDS dispatcher enforcement', () => {
 
     expect(result.isError).toBe(false);
     expect(upsertSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('MCP_DISABLE_DELETES guardrail and openWorldHint annotations (#1424)', () => {
+  const ORIGINAL_DISABLE_DELETES = process.env.MCP_DISABLE_DELETES;
+
+  afterEach(() => {
+    restoreEnv('MCP_DISABLE_DELETES', ORIGINAL_DISABLE_DELETES);
+    restoreEnv('MCP_READ_ONLY_MODE', ORIGINAL_READ_ONLY);
+    restoreEnv('ATTIO_MCP_TOOL_MODE', ORIGINAL_TOOL_MODE);
+    vi.restoreAllMocks();
+  });
+
+  it('hides all dedicated delete tools from discovery and publishes disable_deletes=true in capabilities', () => {
+    delete process.env.MCP_READ_ONLY_MODE;
+    delete process.env.ATTIO_MCP_TOOL_MODE;
+    process.env.MCP_DISABLE_DELETES = 'true';
+
+    expect(isDeletesDisabled()).toBe(true);
+    const advertised = getToolsListPayload().tools;
+    const names = new Set(advertised.map((tool) => tool.name));
+
+    for (const deleteTool of DELETE_ONLY_TOOL_NAMES) {
+      expect(isDeleteOnlyTool(deleteTool)).toBe(true);
+      expect(names.has(deleteTool)).toBe(false);
+    }
+    // Non-delete writes remain available
+    expect(names.has('records_create')).toBe(true);
+    expect(names.has('records_update')).toBe(true);
+    expect(names.has('records_batch')).toBe(true);
+
+    const manifest = getCapabilityManifest();
+    expect(manifest.mode).toBe('full');
+    expect(manifest.disable_deletes).toBe(true);
+    expect(manifest.toolCount).toBe(advertised.length);
+  });
+
+  it('reads disableDeletes from request-local ClientContext without mutating process.env', async () => {
+    delete process.env.MCP_DISABLE_DELETES;
+    expect(isDeletesDisabled()).toBe(false);
+
+    await runWithClientContext({ disableDeletes: true }, async () => {
+      expect(isDeletesDisabled()).toBe(true);
+      const manifest = getCapabilityManifest();
+      expect(manifest.disable_deletes).toBe(true);
+      expect(manifest.tools.some((t) => t.name === 'records_delete')).toBe(
+        false
+      );
+    });
+
+    expect(isDeletesDisabled()).toBe(false);
+  });
+
+  it('blocks dedicated delete tools and v1 delete aliases with PERMISSION_DENIED at dispatch', async () => {
+    process.env.MCP_DISABLE_DELETES = '1';
+
+    for (const toolName of [
+      'records_delete',
+      'delete_record',
+      'list_entries_remove',
+      'remove-record-from-list',
+      'comments_delete',
+      'views_delete',
+      'meetings_delete',
+      'call_recordings_delete',
+    ]) {
+      const result = await executeToolRequest({
+        method: 'tools/call',
+        params: {
+          name: toolName,
+          arguments: { resource_type: 'tasks', record_id: 'task-1' },
+        },
+      });
+      expect(result.isError).toBe(true);
+      const parsed = executionErrorSchema.parse(result.structuredContent);
+      expect(parsed.error.code).toBe('PERMISSION_DENIED');
+      expect(parsed.error.retryable).toBe(false);
+      expect(parsed.error.message).toContain('MCP_DISABLE_DELETES');
+    }
+  });
+
+  it('blocks delete sub-operations inside records_batch and list_entries_manage', async () => {
+    process.env.MCP_DISABLE_DELETES = 'true';
+
+    expect(() =>
+      assertDeletesAllowed('records_batch', {
+        resource_type: 'companies',
+        operations: [
+          { operation: 'update', record_data: { id: 'c1', name: 'Acme' } },
+          { operation: 'delete', record_id: 'c2' },
+        ],
+      })
+    ).toThrow(WriteGovernanceError);
+
+    expect(() =>
+      assertDeletesAllowed('records_batch', {
+        resource_type: 'companies',
+        operation_type: 'delete',
+        record_ids: ['c1'],
+      })
+    ).toThrow(WriteGovernanceError);
+
+    expect(() =>
+      assertDeletesAllowed('list_entries_manage', {
+        action: 'remove',
+        listId: 'list-1',
+        entryId: 'entry-1',
+      })
+    ).toThrow(WriteGovernanceError);
+
+    // Non-delete batch/manage actions remain allowed
+    expect(() =>
+      assertDeletesAllowed('records_batch', {
+        resource_type: 'companies',
+        operations: [{ operation: 'create', record_data: { name: 'Acme' } }],
+      })
+    ).not.toThrow();
+    expect(() =>
+      assertDeletesAllowed('list_entries_manage', {
+        action: 'add',
+        listId: 'list-1',
+        recordId: 'rec-1',
+      })
+    ).not.toThrow();
+  });
+
+  it('emits openWorldHint=false on static local tools and openWorldHint=true on Attio API tools', () => {
+    delete process.env.MCP_DISABLE_DELETES;
+    delete process.env.MCP_READ_ONLY_MODE;
+    delete process.env.ATTIO_MCP_TOOL_MODE;
+
+    const advertised = getToolsListPayload().tools;
+    const byName = new Map(advertised.map((t) => [t.name, t]));
+
+    for (const localTool of [
+      'capabilities_get',
+      'diagnostics_get',
+      'aaa-health-check',
+    ]) {
+      expect(byName.get(localTool)?.annotations?.openWorldHint).toBe(false);
+    }
+
+    for (const remoteTool of [
+      'records_search',
+      'records_create',
+      'records_delete',
+      'lists_list',
+      'notes_create',
+    ]) {
+      expect(byName.get(remoteTool)?.annotations?.openWorldHint).toBe(true);
+    }
   });
 });

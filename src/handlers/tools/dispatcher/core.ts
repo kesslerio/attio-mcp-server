@@ -45,8 +45,12 @@ import {
 } from '@/handlers/tools/result-contract.js';
 import { isSearchOnlyMode, isToolAllowed } from '@/config/tool-mode.js';
 import {
+  assertDeletesAllowed,
   assertProtectedFieldsAllowed,
+  createDeletesDisabledError,
   createReadOnlyModeError,
+  isDeleteOnlyTool,
+  isDeletesDisabled,
   isReadOnlyMode,
   WriteGovernanceError,
 } from '@/config/write-governance.js';
@@ -123,6 +127,13 @@ export async function executeToolRequest(request: CallToolRequest) {
       if (isReadOnlyMode() && !readOnly && !isSearchOnlyMode()) {
         throw createReadOnlyModeError(toolInfo.toolConfig.name, toolName);
       }
+      if (
+        isDeletesDisabled() &&
+        isDeleteOnlyTool(toolInfo.toolConfig.name) &&
+        !isSearchOnlyMode()
+      ) {
+        throw createDeletesDisabledError(toolInfo.toolConfig.name, toolName);
+      }
       throw Object.assign(
         new Error('Tool is not permitted in the current mode'),
         { status: 403 }
@@ -133,6 +144,7 @@ export async function executeToolRequest(request: CallToolRequest) {
       string,
       unknown
     >;
+    assertDeletesAllowed(toolInfo.toolConfig.name, rawArgsForPolicy, toolName);
     assertProtectedFieldsAllowed(
       toolInfo.toolConfig.name,
       rawArgsForPolicy,

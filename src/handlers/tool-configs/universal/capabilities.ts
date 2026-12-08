@@ -13,7 +13,10 @@ import {
   type CapabilityGuidance,
 } from '@/handlers/tools/standards/index.js';
 import { isSearchOnlyMode } from '@/config/tool-mode.js';
-import { isReadOnlyMode } from '@/config/write-governance.js';
+import {
+  isDeletesDisabled,
+  isReadOnlyMode,
+} from '@/config/write-governance.js';
 import { capabilitiesResultContract } from '@/handlers/tools/result-schemas.js';
 import {
   defineOperationTool,
@@ -61,6 +64,7 @@ export interface CapabilityEntry {
 export interface CapabilityManifest {
   schemaVersion: number;
   mode: CapabilityManifestMode;
+  disable_deletes: boolean;
   toolCount: number;
   authorization: {
     enforcedAt: 'call-time';
@@ -120,6 +124,7 @@ export function buildCapabilityManifest(
       : isReadOnlyMode()
         ? 'read-only'
         : 'full',
+    disable_deletes: isDeletesDisabled(),
     toolCount: entries.length,
     authorization: {
       enforcedAt: 'call-time',

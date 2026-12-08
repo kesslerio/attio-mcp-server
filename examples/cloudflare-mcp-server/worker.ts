@@ -193,6 +193,7 @@ function getOAuthProvider(
           allowedOrigins: env.ALLOWED_ORIGINS,
           cursorKeyring,
           readOnlyMode: env.MCP_READ_ONLY_MODE,
+          disableDeletes: env.MCP_DISABLE_DELETES,
           protectedFields: env.MCP_PROTECTED_FIELDS,
         });
         return mcpHandler.handleHttpRequest(request);

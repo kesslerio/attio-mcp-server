@@ -64,6 +64,7 @@ export const serverDiagnosticsToolDefinition = defineOperationTool({
     properties: {},
     additionalProperties: false,
   },
+  annotations: { openWorldHint: false },
 });
 
 /**

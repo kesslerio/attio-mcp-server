@@ -37,6 +37,12 @@ export interface ServerContext {
    */
   readOnlyMode?: boolean | string;
   /**
+   * Optional MCP-boundary delete block (`MCP_DISABLE_DELETES`).
+   * Hides destructive delete tools from discovery and blocks all delete
+   * operations (including batch/manage delete actions) at dispatch.
+   */
+  disableDeletes?: boolean | string;
+  /**
    * Optional MCP-boundary protected field rules (`MCP_PROTECTED_FIELDS`).
    * Supports comma-separated global slugs (`owner`) and object-scoped slugs
    * (`companies.owner,deals.arr`).
@@ -65,6 +71,12 @@ export const configSchema = z.object({
     .optional()
     .describe(
       'When true, restrict discovery and dispatch to read-only tools only'
+    ),
+  MCP_DISABLE_DELETES: z
+    .union([z.boolean(), z.string()])
+    .optional()
+    .describe(
+      'When true, hide destructive delete tools and block all delete operations at dispatch'
     ),
   MCP_PROTECTED_FIELDS: z
     .string()

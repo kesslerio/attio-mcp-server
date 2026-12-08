@@ -12,7 +12,11 @@
  */
 
 import { SEARCH_ONLY_CANONICAL_TOOL_NAMES } from '@/constants/tool-names.js';
-import { isReadOnlyMode } from '@/config/write-governance.js';
+import {
+  isDeleteOnlyTool,
+  isDeletesDisabled,
+  isReadOnlyMode,
+} from '@/config/write-governance.js';
 
 const SEARCH_ONLY_ENV_VALUE = 'search';
 
@@ -51,6 +55,9 @@ export function isToolAllowed(
   if (isReadOnlyMode() && options.readOnly !== true) {
     return false;
   }
+  if (isDeletesDisabled() && isDeleteOnlyTool(toolName)) {
+    return false;
+  }
   return true;
 }
 
@@ -65,7 +72,7 @@ export function filterAllowedTools<
     facts?: { operation?: { readOnly?: boolean } };
   },
 >(tools: T[]): T[] {
-  if (!isSearchOnlyMode() && !isReadOnlyMode()) {
+  if (!isSearchOnlyMode() && !isReadOnlyMode() && !isDeletesDisabled()) {
     return tools;
   }
   return tools.filter((tool) =>
