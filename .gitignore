@@ -86,3 +86,7 @@ mcp-publisher
 
 .ai/
 .worktrees/
+
+# Python bytecode
+__pycache__/
+*.pyc

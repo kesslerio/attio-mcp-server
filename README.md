@@ -400,7 +400,7 @@ bun run test:single test/server/sdk-compatibility.test.ts
 bun run test:sdk:worker
 ```
 
-See [docs/testing.md](./docs/testing.md) and [CONTRIB.md](./CONTRIB.md) for testing and contribution guidelines.
+See [docs/testing.md](./docs/testing.md) and [CONTRIBUTING.md](./CONTRIBUTING.md) for testing and contribution guidelines.
 
 ## License
 

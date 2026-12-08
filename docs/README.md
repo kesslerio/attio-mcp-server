@@ -39,7 +39,7 @@ Index of user, deployment, and developer documentation for the Attio MCP Server 
 - **[Developer Guide](universal-tools/developer-guide.md)** - Structured result contracts, output schemas, and architecture boundaries
 - **[Testing Guide](testing.md)** - Unit, offline, integration, E2E, and MCP test commands
 - **[Integration CI Selection](testing/integration-ci.md)** - Live Attio CI prerequisites and scopes
-- **[Contributing Guidelines](../CONTRIB.md)** - PR standards, commit format, and quality gates
+- **[Contributing Guidelines](../CONTRIBUTING.md)** - PR standards, commit format, and quality gates
 
 ---
 
