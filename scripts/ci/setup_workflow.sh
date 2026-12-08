@@ -28,8 +28,8 @@ echo "Creating workflow validation aliases..."
 if ! grep -q "workflow-validate" "$HOME/.gitconfig" 2>/dev/null; then
   cat >> "$HOME/.gitconfig" << EOF
 [alias]
-    workflow-validate = !$ROOT_DIR/build/validate_workflow.py --pre-commit
-    issue-validate = !$ROOT_DIR/build/validate_workflow.py --issue-close
+    workflow-validate = !$ROOT_DIR/scripts/ci/validate_workflow.py --pre-commit
+    issue-validate = !$ROOT_DIR/scripts/ci/validate_workflow.py --issue-close
 EOF
   echo "✅ Git aliases added to ~/.gitconfig"
 else

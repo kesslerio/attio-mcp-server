@@ -17,7 +17,7 @@ if echo "$*" | grep -q "\-\-delete"; then
 fi
 
 echo "🔍 Validating branch name..."
-./build/validate_workflow.py --validate-branch || {
+./scripts/ci/validate_workflow.py --validate-branch || {
   echo "❌ Branch validation failed"
   exit 1
 }

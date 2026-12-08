@@ -9,7 +9,6 @@ export default [
       'node_modules/**',
       'coverage/**',
       'coverage-e2e/**',
-      'build/**',
       'scripts/**',
       'scripts/fix/**',
       'test/**/*.js',
