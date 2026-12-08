@@ -184,7 +184,7 @@ export async function createWorkerHarness(): Promise<WorkerHarness> {
         ],
         scriptPath,
         compatibilityDate: '2026-07-30',
-        compatibilityFlags: ['nodejs_compat'],
+        compatibilityFlags: ['nodejs_compat', 'global_fetch_strictly_public'],
         kvNamespaces: ['TOKEN_STORE'],
         bindings: {
           TOKEN_ENCRYPTION_KEY: encryptionKey,

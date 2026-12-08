@@ -120,6 +120,7 @@ describe('Cloudflare Worker consolidated OAuth provider parity (#1319)', () => {
       authorization_endpoint: `${baseUrl}/oauth/authorize`,
       token_endpoint: `${baseUrl}/oauth/token`,
       registration_endpoint: `${baseUrl}/oauth/register`,
+      client_id_metadata_document_supported: true,
       response_types_supported: ['code'],
       code_challenge_methods_supported: ['S256'],
       authorization_response_iss_parameter_supported: true,
