@@ -1,7 +1,7 @@
 /**
  * Shared types for people module
  */
-import { isValidEmail } from '../../utils/validation/email-validation.js';
+import { isValidEmail } from '@/utils/validation/email-validation.js';
 import { InvalidPersonDataError } from './errors.js';
 
 /**

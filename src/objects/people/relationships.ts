@@ -1,18 +1,18 @@
 /**
  * Relationship queries for People
  */
-import { getLazyAttioClient } from '../../api/lazy-client.js';
+import { getLazyAttioClient } from '@/api/lazy-client.js';
 import {
   advancedSearchObject,
   ListEntryFilters,
-} from '../../api/operations/index.js';
-import { ResourceType, Person } from '../../types/attio.js';
-import { isValidId, isValidListId } from '../../utils/validation.js';
+} from '@/api/operations/index.js';
+import { ResourceType, Person } from '@/types/attio.js';
+import { isValidId, isValidListId } from '@/utils/validation.js';
 import {
   createPeopleByCompanyListFilter,
   createRecordsByNotesFilter,
-} from '../../utils/relationship-utils.js';
-import { FilterValidationError } from '../../errors/api-errors.js';
+} from '@/utils/relationship-utils.js';
+import { FilterValidationError } from '@/errors/api-errors.js';
 
 /**
  * Searches for people associated with a specific company

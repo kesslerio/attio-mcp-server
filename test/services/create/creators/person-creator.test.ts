@@ -39,10 +39,6 @@ vi.mock('@services/create/extractor', () => ({
   normalizeRecordForOutput: vi.fn((record: any) => record),
 }));
 
-vi.mock('@test-support/mock-alias', () => ({
-  registerMockAliasIfPresent: vi.fn(),
-}));
-
 vi.mock('@utils/type-extraction', () => ({
   safeExtractRecordId: vi.fn(() => 'test-id'),
 }));

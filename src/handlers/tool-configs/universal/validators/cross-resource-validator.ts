@@ -4,7 +4,7 @@ import {
   HttpStatusCode,
   UniversalValidationError,
 } from '../errors/validation-errors.js';
-import { getLazyAttioClient } from '../../../../api/lazy-client.js';
+import { getLazyAttioClient } from '@/api/lazy-client.js';
 
 function asNonEmptyString(value: unknown): string | undefined {
   if (typeof value !== 'string') {

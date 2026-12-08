@@ -7,7 +7,7 @@
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { AttioCreateService } from '@/services/create/attio-create.service.js';
-import { MockCreateService } from '@/services/create/mock-create.service.js';
+import { MockCreateService } from '@test/utils/mock-factories/mock-create.service.js';
 import type { CreateService } from '@/services/create/types.js';
 
 describe('Create Services Contract', () => {

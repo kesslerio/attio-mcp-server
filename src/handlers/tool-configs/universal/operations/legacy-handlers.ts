@@ -22,13 +22,23 @@ import {
 import { extractRecordId } from '@/handlers/tool-configs/universal/operations/operations-array.js';
 import { BATCH_CONFIG } from '@/config/batch-constants.js';
 
-const {
-  DEFAULT_CHUNK_SIZE,
-  DEFAULT_MAX_BATCH,
-  TEST_DELAY_MS,
-  SEARCH_CHUNK_SIZE,
-  SEARCH_TEST_DELAY_MS,
-} = BATCH_CONFIG;
+const { DEFAULT_CHUNK_SIZE, DEFAULT_MAX_BATCH, SEARCH_CHUNK_SIZE } =
+  BATCH_CONFIG;
+
+type BatchDelayOptions = {
+  operationDelayMs?: number;
+  searchDelayMs?: number;
+};
+
+let batchDelayOptions: BatchDelayOptions = {
+  operationDelayMs: 0,
+  searchDelayMs: 0,
+};
+
+/** @public */
+export function configureLegacyBatchDelays(options: BatchDelayOptions): void {
+  batchDelayOptions = { ...batchDelayOptions, ...options };
+}
 
 type LegacyBatchParams = {
   resourceType: UniversalResourceType;
@@ -95,7 +105,7 @@ async function executeCreateBatch(
     throw new Error(validation.error);
   }
 
-  const delayMs = process.env.NODE_ENV === 'test' ? TEST_DELAY_MS : 0;
+  const delayMs = batchDelayOptions.operationDelayMs ?? 0;
 
   const operations = await processRecordChunks(
     records,
@@ -155,7 +165,7 @@ async function executeUpdateBatch(
     throw new Error(validation.error);
   }
 
-  const delayMs = process.env.NODE_ENV === 'test' ? TEST_DELAY_MS : 0;
+  const delayMs = batchDelayOptions.operationDelayMs ?? 0;
 
   const operations = await processRecordChunks(
     records,
@@ -210,7 +220,7 @@ async function executeDeleteBatch(
     );
   }
 
-  const delayMs = process.env.NODE_ENV === 'test' ? TEST_DELAY_MS : 0;
+  const delayMs = batchDelayOptions.operationDelayMs ?? 0;
 
   const operations = await processIdChunks(
     recordIds,
@@ -271,7 +281,7 @@ async function executeGetBatch(
     throw new Error(validation.error);
   }
 
-  const delayMs = process.env.NODE_ENV === 'test' ? TEST_DELAY_MS : 0;
+  const delayMs = batchDelayOptions.operationDelayMs ?? 0;
 
   const operations = await processIdChunks(
     recordIds,
@@ -350,7 +360,7 @@ async function executeSearchBatch(
       throw new Error(validation.error);
     }
 
-    const delayMs = process.env.NODE_ENV === 'test' ? SEARCH_TEST_DELAY_MS : 0;
+    const delayMs = batchDelayOptions.searchDelayMs ?? 0;
 
     const aggregated: UniversalBatchSearchResult[] = [];
     for (let i = 0; i < queries.length; i += SEARCH_CHUNK_SIZE) {

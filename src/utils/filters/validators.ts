@@ -14,11 +14,8 @@
  */
 
 // External dependencies
-import {
-  DateRangePreset,
-  normalizeFilterCondition,
-} from '../../types/attio.js';
-import { FilterValidationError } from '../../errors/api-errors.js';
+import { DateRangePreset, normalizeFilterCondition } from '@/types/attio.js';
+import { FilterValidationError } from '@/errors/api-errors.js';
 import { isValidISODateString } from '../date-utils.js';
 
 // Internal module dependencies

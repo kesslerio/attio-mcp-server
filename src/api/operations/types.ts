@@ -8,8 +8,8 @@ import {
   BatchItemResult as BatchItemResultType,
   BatchResponse as BatchResponseType,
   BatchConfig as BatchConfigType,
-} from '../../types/attio.js';
-import { FilterValue } from '../../types/api-operations.js';
+} from '@/types/attio.js';
+import { FilterValue } from '@/types/api-operations.js';
 
 // Re-export batch types for convenience
 export type BatchRequestItem<T> = BatchRequestItemType<T>;

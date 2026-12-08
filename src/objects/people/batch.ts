@@ -6,10 +6,10 @@ import {
   batchGetObjectDetails,
   BatchConfig,
   BatchResponse,
-} from '../../api/operations/index.js';
-import { ResourceType, Person } from '../../types/attio.js';
-import { FilterValidationError } from '../../errors/api-errors.js';
-import { isValidId } from '../../utils/validation.js';
+} from '@/api/operations/index.js';
+import { ResourceType, Person } from '@/types/attio.js';
+import { FilterValidationError } from '@/errors/api-errors.js';
+import { isValidId } from '@/utils/validation.js';
 import { searchPeople } from './search.js';
 import { getPersonDetails } from './basic.js';
 

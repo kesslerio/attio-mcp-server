@@ -1,9 +1,9 @@
-import type { AttioRecord } from '../../../types/attio.js';
+import type { AttioRecord } from '@/types/attio.js';
 import type {
   CreateStrategy,
   CreateStrategyParams,
 } from './BaseCreateStrategy.js';
-import { createObjectRecord } from '../../../objects/records/index.js';
+import { createObjectRecord } from '@/objects/records/index.js';
 
 export class RecordCreateStrategy implements CreateStrategy {
   async create(params: CreateStrategyParams): Promise<AttioRecord> {

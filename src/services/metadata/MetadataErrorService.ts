@@ -1,4 +1,4 @@
-import type { UniversalResourceType } from '../../handlers/tool-configs/universal/types.js';
+import type { UniversalResourceType } from '@/handlers/tool-configs/universal/types.js';
 import type { MetadataErrorService } from './types.js';
 
 export class DefaultMetadataErrorService implements MetadataErrorService {

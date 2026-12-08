@@ -22,12 +22,6 @@ import {
   deleteObjectWithValidation,
 } from '@/objects/base-operations.js';
 import { findPersonReference } from '@utils/person-lookup.js';
-import {
-  setMockCompany,
-  createMockCompanyWithApiStructure,
-  updateMockCompany,
-  getMockCompany,
-} from '@utils/mock-state.js';
 import { CompanyFieldValue } from '@shared-types/tool-types.js';
 
 /**
@@ -68,135 +62,36 @@ export async function listCompanies(limit: number = 20): Promise<Company[]> {
 export async function getCompanyDetails(
   companyIdOrUri: string
 ): Promise<Company> {
-  // IMMEDIATE MOCK DETECTION for E2E tests - Check shared state first
-  if (
-    (process.env.E2E_MODE === 'true' || process.env.NODE_ENV === 'test') &&
-    (companyIdOrUri.includes('comp_') ||
-      companyIdOrUri.includes('test-') ||
-      companyIdOrUri.includes('mock'))
-  ) {
-    // First, check if we have this company in shared mock state
-    const sharedMockCompany = getMockCompany(companyIdOrUri);
-    if (sharedMockCompany) {
-      if (
-        process.env.NODE_ENV === 'development' ||
-        process.env.E2E_MODE === 'true'
-      ) {
-        const { createScopedLogger } = await import('@utils/logger.js');
-        createScopedLogger('companies.basic', 'getCompanyDetails').debug(
-          'Returning company from shared mock state',
-          {
-            companyId: companyIdOrUri,
-            values: sharedMockCompany.values,
-          }
-        );
-      }
-      return sharedMockCompany;
-    }
-
-    // Fallback to static mock if not found in shared state
-    const mockCompany = createMockCompanyWithApiStructure(companyIdOrUri, {
-      name: `Mock Company ${companyIdOrUri}`,
-      categories: 'Software & Technology',
-    });
-
-    if (
-      process.env.NODE_ENV === 'development' ||
-      process.env.E2E_MODE === 'true'
-    ) {
-      const { createScopedLogger } = await import('@utils/logger.js');
-      createScopedLogger('companies.basic', 'getCompanyDetails').debug(
-        'Returning static mock company (not found in shared state)',
-        {
-          companyId: companyIdOrUri,
-          values: mockCompany.values,
-        }
-      );
-    }
-
-    return mockCompany;
-  }
-
   let companyId: string;
 
-  try {
-    // Determine if the input is a URI or a direct ID
-    const isUri = companyIdOrUri.startsWith('attio://');
+  // Determine if the input is a URI or a direct ID
+  const isUri = companyIdOrUri.startsWith('attio://');
 
-    if (isUri) {
-      try {
-        const [resourceType, id] =
-          companyIdOrUri.match(/^attio:\/\/([^/]+)\/(.+)$/)?.slice(1) || [];
+  if (isUri) {
+    try {
+      const [resourceType, id] =
+        companyIdOrUri.match(/^attio:\/\/([^/]+)\/(.+)$/)?.slice(1) || [];
 
-        if (resourceType !== ResourceType.COMPANIES) {
-          throw new Error(
-            `Invalid resource type in URI: Expected 'companies', got '${resourceType}'`
-          );
-        }
-
-        companyId = id;
-      } catch {
-        const parts = companyIdOrUri.split('/');
-        companyId = parts[parts.length - 1];
-      }
-    } else {
-      companyId = companyIdOrUri;
-    }
-
-    if (!companyId || companyId.trim() === '') {
-      throw new Error(`Invalid company ID: ${companyIdOrUri}`);
-    }
-
-    const result = await getObjectDetails<Company>(
-      ResourceType.COMPANIES,
-      companyId
-    );
-
-    // Return mock if result is empty in test environments
-    if (
-      (process.env.E2E_MODE === 'true' || process.env.NODE_ENV === 'test') &&
-      (!result ||
-        typeof result !== 'object' ||
-        Object.keys(result).length === 0 ||
-        !result.values)
-    ) {
-      // Check shared state first
-      const sharedMockCompany = getMockCompany(companyId);
-      if (sharedMockCompany) {
-        return sharedMockCompany;
+      if (resourceType !== ResourceType.COMPANIES) {
+        throw new Error(
+          `Invalid resource type in URI: Expected 'companies', got '${resourceType}'`
+        );
       }
 
-      // Fallback to static mock
-      return createMockCompanyWithApiStructure(companyId, {
-        name: `Mock Company ${companyId}`,
-        categories: 'Software & Technology',
-      });
+      companyId = id;
+    } catch {
+      const parts = companyIdOrUri.split('/');
+      companyId = parts[parts.length - 1];
     }
-
-    return result;
-  } catch (error: unknown) {
-    // Return mock for test environments when API fails
-    if (
-      (process.env.E2E_MODE === 'true' || process.env.NODE_ENV === 'test') &&
-      (companyIdOrUri.includes('comp_') ||
-        companyIdOrUri.includes('test-') ||
-        companyIdOrUri.includes('mock'))
-    ) {
-      // Check shared state first
-      const sharedMockCompany = getMockCompany(companyIdOrUri);
-      if (sharedMockCompany) {
-        return sharedMockCompany;
-      }
-
-      // Fallback to static mock
-      return createMockCompanyWithApiStructure(companyIdOrUri, {
-        name: `Mock Company ${companyIdOrUri}`,
-        categories: 'Software & Technology',
-      });
-    }
-
-    throw error;
+  } else {
+    companyId = companyIdOrUri;
   }
+
+  if (!companyId || companyId.trim() === '') {
+    throw new Error(`Invalid company ID: ${companyIdOrUri}`);
+  }
+
+  return await getObjectDetails<Company>(ResourceType.COMPANIES, companyId);
 }
 
 /**
@@ -337,44 +232,6 @@ export async function createCompany(
               );
             }
             result = foundCompany; // Replace the empty result with the found company
-          } else if (
-            process.env.E2E_MODE === 'true' ||
-            process.env.NODE_ENV === 'test'
-          ) {
-            // For testing: Create a mock company result when API returns empty
-            // This allows integration tests to proceed when Attio API is not working properly
-            const mockCompanyId = `comp_${Date.now()}_${Math.random()
-              .toString(36)
-              .substr(2, 9)}`;
-
-            // Create mock with proper Attio API structure
-            const mockAttributes = {
-              name: nameValue,
-              ...Object.fromEntries(
-                Object.entries(attributes)
-                  .filter(([key]) => key !== 'name')
-                  .map(([key, value]) => [key, String(value)])
-              ),
-            };
-
-            result = createMockCompanyWithApiStructure(
-              mockCompanyId,
-              mockAttributes
-            );
-
-            // Store in shared mock state for other functions to access
-            setMockCompany(mockCompanyId, result);
-
-            if (
-              process.env.NODE_ENV === 'development' ||
-              process.env.E2E_MODE === 'true'
-            ) {
-              const { createScopedLogger } = await import('@utils/logger.js');
-              createScopedLogger('companies.basic', 'createCompany').debug(
-                'Created mock company result for testing',
-                { result }
-              );
-            }
           }
         } catch (queryError) {
           if (
@@ -387,81 +244,6 @@ export async function createCompany(
               queryError instanceof Error ? queryError : undefined
             );
           }
-          // Try creating mock even if query fails in test environments
-          if (
-            (process.env.E2E_MODE === 'true' ||
-              process.env.NODE_ENV === 'test') &&
-            nameValue
-          ) {
-            const mockCompanyId = `comp_fallback_${Date.now()}_${Math.random()
-              .toString(36)
-              .substr(2, 9)}`;
-
-            const mockAttributes = {
-              name: nameValue,
-              ...Object.fromEntries(
-                Object.entries(attributes)
-                  .filter(([key]) => key !== 'name')
-                  .map(([key, value]) => [key, String(value)])
-              ),
-            };
-
-            result = createMockCompanyWithApiStructure(
-              mockCompanyId,
-              mockAttributes
-            );
-
-            // Store in shared mock state
-            setMockCompany(mockCompanyId, result);
-
-            if (
-              process.env.NODE_ENV === 'development' ||
-              process.env.E2E_MODE === 'true'
-            ) {
-              const { createScopedLogger } = await import('@utils/logger.js');
-              createScopedLogger('companies.basic', 'createCompany').warn(
-                'Created emergency mock company result after query failure',
-                { result }
-              );
-            }
-          }
-        }
-      } else if (
-        process.env.E2E_MODE === 'true' ||
-        process.env.NODE_ENV === 'test'
-      ) {
-        // If no name is provided but we're in test mode, create a mock anyway
-        const mockCompanyId = `comp_noname_${Date.now()}_${Math.random()
-          .toString(36)
-          .substr(2, 9)}`;
-
-        const mockAttributes = {
-          name: 'Test Company (No Name Provided)',
-          ...Object.fromEntries(
-            Object.entries(attributes).map(([key, value]) => [
-              key,
-              String(value),
-            ])
-          ),
-        };
-
-        result = createMockCompanyWithApiStructure(
-          mockCompanyId,
-          mockAttributes
-        );
-
-        // Store in shared mock state
-        setMockCompany(mockCompanyId, result);
-
-        if (
-          process.env.NODE_ENV === 'development' ||
-          process.env.E2E_MODE === 'true'
-        ) {
-          const { createScopedLogger } = await import('@utils/logger.js');
-          createScopedLogger('companies.basic', 'createCompany').warn(
-            'Created mock company result without name for testing',
-            { result }
-          );
         }
       }
 
@@ -507,39 +289,13 @@ export async function createCompany(
         );
       }
 
-      // Last resort: Create a mock structure if we're in test mode
-      if (process.env.E2E_MODE === 'true' || process.env.NODE_ENV === 'test') {
-        const emergencyMockId = `comp_emergency_${Date.now()}_${Math.random()
-          .toString(36)
-          .substr(2, 9)}`;
-        result = {
-          ...result,
-          id: {
-            workspace_id: 'test-workspace',
-            object_id: 'companies',
-            record_id: emergencyMockId,
-          },
-        } as Company;
-
-        if (
-          process.env.NODE_ENV === 'development' ||
-          process.env.E2E_MODE === 'true'
-        ) {
-          const { createScopedLogger } = await import('@utils/logger.js');
-          createScopedLogger('companies.basic', 'createCompany').warn(
-            'EMERGENCY: Created last-resort mock ID structure',
-            { result }
-          );
-        }
-      } else {
-        throw new CompanyOperationError(
-          'create',
-          undefined,
-          `CRITICAL: Company record still missing ID structure after all fallback attempts. Response: ${JSON.stringify(
-            result
-          )}`
-        );
-      }
+      throw new CompanyOperationError(
+        'create',
+        undefined,
+        `CRITICAL: Company record still missing ID structure after all fallback attempts. Response: ${JSON.stringify(
+          result
+        )}`
+      );
     }
 
     if (
@@ -618,60 +374,6 @@ export async function updateCompany(
         )
     );
   } catch (error: unknown) {
-    // Handle mock company updates in test environments using shared state
-    if (
-      (process.env.E2E_MODE === 'true' || process.env.NODE_ENV === 'test') &&
-      (companyId.includes('comp_') ||
-        companyId.includes('test-') ||
-        companyId.includes('mock'))
-    ) {
-      // Try to update existing mock company in shared state
-      const updatedMockCompany = updateMockCompany(companyId, attributes);
-
-      if (updatedMockCompany) {
-        if (
-          process.env.NODE_ENV === 'development' ||
-          process.env.E2E_MODE === 'true'
-        ) {
-          const { createScopedLogger } = await import('@utils/logger.js');
-          createScopedLogger('companies.basic', 'updateCompany').debug(
-            'Updated mock company in shared state',
-            {
-              companyId,
-              updatedAttributes: attributes,
-              result: updatedMockCompany,
-            }
-          );
-        }
-        return updatedMockCompany;
-      } else {
-        // If company doesn't exist in shared state, create a new mock
-        const mockUpdatedCompany = createMockCompanyWithApiStructure(
-          companyId,
-          {
-            name: `Mock Company ${companyId}`,
-            ...attributes,
-          }
-        );
-
-        // Store it in shared state for future calls
-        setMockCompany(companyId, mockUpdatedCompany);
-
-        if (
-          process.env.NODE_ENV === 'development' ||
-          process.env.E2E_MODE === 'true'
-        ) {
-          const { createScopedLogger } = await import('@utils/logger.js');
-          createScopedLogger('companies.basic', 'updateCompany').debug(
-            'Created new mock company in shared state (not found)',
-            { mockUpdatedCompany }
-          );
-        }
-
-        return mockUpdatedCompany;
-      }
-    }
-
     if (error instanceof InvalidCompanyDataError) {
       throw error;
     }

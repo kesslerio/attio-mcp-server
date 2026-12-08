@@ -1,4 +1,4 @@
-import type { UniversalResourceType } from '../../handlers/tool-configs/universal/types.js';
+import type { UniversalResourceType } from '@/handlers/tool-configs/universal/types.js';
 
 export interface MetadataResult extends Record<string, unknown> {
   attributes?: unknown[];

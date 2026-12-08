@@ -2,9 +2,9 @@
  * People attributes and related operations
  * Contains functions for getting people information with different levels of detail
  */
-import { AttioRecord } from '../../types/attio.js';
-import { createScopedLogger } from '../../utils/logger.js';
-import { getRecord } from '../../api/operations/crud.js';
+import { AttioRecord } from '@/types/attio.js';
+import { createScopedLogger } from '@/utils/logger.js';
+import { getRecord } from '@/api/operations/crud.js';
 
 // Standard fields that are NOT custom (based on actual Attio API)
 const standardFields = new Set([

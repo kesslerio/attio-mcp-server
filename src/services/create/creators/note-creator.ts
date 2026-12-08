@@ -5,11 +5,10 @@
  * object and normalizing the response format.
  */
 
-import type { AttioRecord, JsonObject } from '../../../types/attio.js';
+import type { AttioRecord, JsonObject } from '@/types/attio.js';
 import type { ResourceCreatorContext } from './types.js';
 import { BaseCreator } from './base-creator.js';
-import { resolveMockId } from '../../../test-support/test-data-registry.js';
-import { isValidUUID } from '../../../utils/validation/uuid-validation.js';
+import { isValidUUID } from '@/utils/validation/uuid-validation.js';
 import { normalizeRecordForOutput } from '../extractor.js';
 
 /**
@@ -61,12 +60,11 @@ export class NoteCreator extends BaseCreator {
    */
   private async ensureDependencies(): Promise<void> {
     if (!this.noteModule) {
-      this.noteModule =
-        (await import('../../../objects/notes.js')) as NoteModule;
+      this.noteModule = (await import('@/objects/notes.js')) as NoteModule;
     }
     if (!this.responseUtilsModule) {
       this.responseUtilsModule =
-        (await import('../../../utils/attio-response.js')) as ResponseUtilsModule;
+        (await import('@/utils/attio-response.js')) as ResponseUtilsModule;
     }
   }
 
@@ -85,9 +83,8 @@ export class NoteCreator extends BaseCreator {
     // Validate note input format
     const noteInput = this.validateNoteInput(input);
 
-    // Resolve parent record ID (handles mock aliases in E2E)
     const rawParentId = noteInput.record_id;
-    const parent_record_id = resolveMockId(rawParentId);
+    const parent_record_id = rawParentId || null;
 
     if (!parent_record_id || !isValidUUID(parent_record_id)) {
       throw this.createEnhancedError(

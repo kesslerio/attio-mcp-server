@@ -1,10 +1,10 @@
-import type { AttioRecord } from '../../../types/attio.js';
-import { updateCompany } from '../../../objects/companies/index.js';
-import { getFieldSuggestions } from '../../../handlers/tool-configs/universal/field-mapper.js';
+import type { AttioRecord } from '@/types/attio.js';
+import { updateCompany } from '@/objects/companies/index.js';
+import { getFieldSuggestions } from '@/handlers/tool-configs/universal/field-mapper.js';
 import {
   UniversalValidationError,
   ErrorType,
-} from '../../../handlers/tool-configs/universal/schemas.js';
+} from '@/handlers/tool-configs/universal/schemas.js';
 import type { UpdateStrategy } from './BaseUpdateStrategy.js';
 
 /**

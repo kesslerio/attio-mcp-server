@@ -6,8 +6,8 @@ import {
   BatchRequestItem,
   BatchResponse,
   executeBatchOperations,
-} from '../../api/operations/index.js';
-import type { AttioList, AttioListEntry } from '../../types/attio.js';
+} from '@/api/operations/index.js';
+import type { AttioList, AttioListEntry } from '@/types/attio.js';
 import { getListDetails } from './base.js';
 import { getListEntries } from './entries.js';
 

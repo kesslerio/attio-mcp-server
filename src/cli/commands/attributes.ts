@@ -8,8 +8,8 @@ import {
   loadMappingConfig,
   writeMappingConfig,
   MappingConfig,
-} from '../../utils/config-loader.js';
-import { handleAxiosError } from '../../utils/error-utilities.js';
+} from '@/utils/config-loader.js';
+import { handleAxiosError } from '@/utils/error-utilities.js';
 
 /**
  * Interface for command arguments

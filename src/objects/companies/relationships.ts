@@ -6,17 +6,17 @@ import {
   Company,
   AttioList,
   AttioListEntry,
-} from '../../types/attio.js';
-import { ListEntryFilters } from '../../api/operations/index.js';
-import { FilterValidationError } from '../../errors/api-errors.js';
-import { validateNumericParam } from '../../utils/filters/index.js';
-import { getLazyAttioClient } from '../../api/lazy-client.js';
+} from '@/types/attio.js';
+import { ListEntryFilters } from '@/api/operations/index.js';
+import { FilterValidationError } from '@/errors/api-errors.js';
+import { validateNumericParam } from '@/utils/filters/index.js';
+import { getLazyAttioClient } from '@/api/lazy-client.js';
 import { getListDetails } from '../lists.js';
 import {
   createCompaniesByPeopleFilter,
   createCompaniesByPeopleListFilter,
   createRecordsByNotesFilter,
-} from '../../utils/relationship-utils.js';
+} from '@/utils/relationship-utils.js';
 import { advancedSearchCompanies } from './search.js';
 
 /**

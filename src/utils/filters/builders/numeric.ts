@@ -3,7 +3,7 @@
  */
 
 // External imports
-import { FilterValidationError } from '../../../errors/api-errors.js';
+import { FilterValidationError } from '@/errors/api-errors.js';
 
 // Internal imports
 import {

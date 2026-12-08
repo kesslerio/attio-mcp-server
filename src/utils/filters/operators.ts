@@ -9,7 +9,7 @@ import {
   FilterConditionType,
   FIELD_SPECIAL_HANDLING,
 } from './types.js';
-import { normalizeFilterCondition } from '../../types/attio.js';
+import { normalizeFilterCondition } from '@/types/attio.js';
 
 export function toAttioFilterOperator(condition: string): string {
   const normalized = normalizeFilterCondition(condition);

@@ -5,12 +5,12 @@
  * Generates synthetic data for testing environments.
  */
 
-import type { CreateService } from './types.js';
+import type { CreateService } from '@/services/create/types.js';
 import type { AttioRecord } from '@shared-types/attio.js';
 import type { E2EMeta, UnknownRecord } from '@shared-types/service-types.js';
 import { extractRecordId } from '@utils/validation/uuid-validation.js';
 import { isValidId } from '@utils/validation.js';
-import { generateMockId } from './extractor.js';
+import { generateMockId } from '@/services/create/extractor.js';
 
 /**
  * Pure mock implementation of CreateService

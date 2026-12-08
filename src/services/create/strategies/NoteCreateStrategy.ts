@@ -1,4 +1,4 @@
-import type { AttioRecord } from '../../../types/attio.js';
+import type { AttioRecord } from '@/types/attio.js';
 import type {
   CreateStrategy,
   CreateStrategyParams,
@@ -6,8 +6,8 @@ import type {
 import {
   UniversalValidationError,
   ErrorType,
-} from '../../../handlers/tool-configs/universal/schemas.js';
-import { createNote, normalizeNoteResponse } from '../../../objects/notes.js';
+} from '@/handlers/tool-configs/universal/schemas.js';
+import { createNote, normalizeNoteResponse } from '@/objects/notes.js';
 
 export class NoteCreateStrategy implements CreateStrategy {
   async create(params: CreateStrategyParams): Promise<AttioRecord> {

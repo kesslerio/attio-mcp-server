@@ -1,4 +1,4 @@
-import { UniversalResourceType } from '../../types.js';
+import { UniversalResourceType } from '@/handlers/tool-configs/universal/types.js';
 
 /**
  * Standard resource types for reference.

@@ -7,8 +7,8 @@
 
 import type { CreateService, CreateServiceFactory } from './types.js';
 import { AttioCreateService } from './attio-create.service.js';
-import { MockCreateService } from './mock-create.service.js';
-import { debug } from '../../utils/logger.js';
+import { getCreateServiceOverride } from './service-registry.js';
+import { debug } from '@/utils/logger.js';
 import { resolveAttioCredential } from '@/api/client-context.js';
 
 /**
@@ -52,8 +52,14 @@ export function getCreateService(): CreateService {
   const useMocks = shouldUseMockData();
 
   if (useMocks) {
-    debug('CreateServiceFactory', 'Selected MockCreateService');
-    return new MockCreateService();
+    const override = getCreateServiceOverride();
+    if (!override) {
+      throw new Error(
+        'Mock CreateService requested, but no test mock factory is registered. Register one via registerCreateServiceOverride() in test setup.'
+      );
+    }
+    debug('CreateServiceFactory', 'Selected registered mock CreateService');
+    return override();
   }
 
   // Fail fast if real API requested but the active principal has no credential

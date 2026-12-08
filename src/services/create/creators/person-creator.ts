@@ -18,9 +18,8 @@ import {
   debugRecordShape,
   normalizeRecordForOutput,
 } from '../extractor.js';
-import { registerMockAliasIfPresent } from '../../../test-support/mock-alias.js';
-import { createScopedLogger } from '../../../utils/logger.js';
-import { safeExtractRecordId } from '../../../utils/type-extraction.js';
+import { createScopedLogger } from '@/utils/logger.js';
+import { safeExtractRecordId } from '@/utils/type-extraction.js';
 
 /**
  * Person-specific resource creator
@@ -66,10 +65,6 @@ export class PersonCreator extends BaseCreator {
         response as unknown as JsonObject
       );
       this.finalizeRecord(rec, context);
-      const recordId = safeExtractRecordId(rec);
-      if (recordId) {
-        registerMockAliasIfPresent(input, recordId);
-      }
       const out = normalizeRecordForOutput(rec, 'people');
 
       // Optional debug to confirm the shape:

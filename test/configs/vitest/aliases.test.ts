@@ -24,7 +24,6 @@ describe('Path Aliases Configuration', () => {
       '@errors': 'src/errors',
       '@shared-types': 'src/types',
       '@utils': 'src/utils',
-      '@test-support': 'src/test-support',
       '@test': 'test',
     };
 
@@ -133,7 +132,6 @@ describe('Path Aliases Configuration', () => {
       '@errors',
       '@shared-types',
       '@utils',
-      '@test-support',
       '@test',
     ];
 

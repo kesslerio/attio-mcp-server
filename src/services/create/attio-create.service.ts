@@ -48,13 +48,13 @@ interface NoteModule {
 }
 
 import type { CreateService } from './types.js';
-import type { AttioRecord, AttioNote } from '../../types/attio.js';
+import type { AttioRecord, AttioNote } from '@/types/attio.js';
 import type {
   ResourceCreator,
   ResourceCreatorContext,
 } from './creators/types.js';
-import { getLazyAttioClient } from '../../api/lazy-client.js';
-import { debug, error as logError } from '../../utils/logger.js';
+import { getLazyAttioClient } from '@/api/lazy-client.js';
+import { debug, error as logError } from '@/utils/logger.js';
 import {
   CompanyCreator,
   PersonCreator,
@@ -127,14 +127,14 @@ export class AttioCreateService implements CreateService {
    */
   private async ensureDependencies(): Promise<void> {
     if (!this.taskModule) {
-      this.taskModule = (await import('../../objects/tasks.js')) as TaskModule;
+      this.taskModule = (await import('@/objects/tasks.js')) as TaskModule;
     }
     if (!this.converterModule) {
       this.converterModule =
         (await import('./data-normalizers.js')) as ConverterModule;
     }
     if (!this.noteModule) {
-      this.noteModule = (await import('../../objects/notes.js')) as NoteModule;
+      this.noteModule = (await import('@/objects/notes.js')) as NoteModule;
     }
   }
 

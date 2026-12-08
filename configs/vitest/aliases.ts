@@ -19,7 +19,6 @@ const aliasDirectories: Record<string, string> = {
   '@errors': 'src/errors',
   '@shared-types': 'src/types',
   '@utils': 'src/utils',
-  '@test-support': 'src/test-support',
   '@test': 'test',
 };
 

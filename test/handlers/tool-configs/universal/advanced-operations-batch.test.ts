@@ -484,29 +484,36 @@ describe('Universal Advanced Operations - Batch Tests', () => {
     });
 
     it('should add delays between batch chunks', async () => {
-      // This test ensures that delays are added between chunks for rate limiting
-      const mockHandleUniversalCreate = vi.mocked(
-        sharedHandlers.handleUniversalCreate
-      );
-      mockHandleUniversalCreate.mockResolvedValue({
-        id: { record_id: 'test' },
-        values: {},
-      });
+      const { configureLegacyBatchDelays } =
+        await import('@/handlers/tool-configs/universal/operations/legacy-handlers.js');
+      configureLegacyBatchDelays({ operationDelayMs: 60 });
+      try {
+        // This test ensures that delays are added between chunks for rate limiting
+        const mockHandleUniversalCreate = vi.mocked(
+          sharedHandlers.handleUniversalCreate
+        );
+        mockHandleUniversalCreate.mockResolvedValue({
+          id: { record_id: 'test' },
+          values: {},
+        });
 
-      // Create enough records to trigger multiple chunks (>5 concurrent)
-      const records = Array(12).fill({ name: 'Test' });
-      const params: BatchOperationsParams = {
-        resource_type: UniversalResourceType.COMPANIES,
-        operation_type: BatchOperationType.CREATE,
-        records,
-      };
+        // Create enough records to trigger multiple chunks (>5 concurrent)
+        const records = Array(12).fill({ name: 'Test' });
+        const params: BatchOperationsParams = {
+          resource_type: UniversalResourceType.COMPANIES,
+          operation_type: BatchOperationType.CREATE,
+          records,
+        };
 
-      const startTime = Date.now();
-      await batchOperationsConfig.handler(params);
-      const endTime = Date.now();
+        const startTime = Date.now();
+        await batchOperationsConfig.handler(params);
+        const endTime = Date.now();
 
-      // Should take some time due to batch delays
-      expect(endTime - startTime).toBeGreaterThan(50); // At least some delay for chunking
+        // Should take some time due to batch delays
+        expect(endTime - startTime).toBeGreaterThan(50); // At least some delay for chunking
+      } finally {
+        configureLegacyBatchDelays({ operationDelayMs: 0 });
+      }
     });
   });
 });

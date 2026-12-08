@@ -8,7 +8,7 @@ import {
   FilterValidationError,
   RelationshipFilterError,
   ListRelationshipError,
-} from '../../errors/api-errors.js';
+} from '@/errors/api-errors.js';
 
 // Internal module dependencies
 import {
@@ -20,7 +20,7 @@ import {
   ATTRIBUTES,
   RelationshipRateLimitError,
 } from './types.js';
-// import { isValidListId } from "../../validation.js";
+// import { isValidListId } from "@/validation.js";
 import { createEqualsFilter } from './builders.js';
 import {
   getCachedRelationshipFilter,

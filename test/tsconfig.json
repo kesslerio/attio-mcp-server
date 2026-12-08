@@ -24,8 +24,6 @@
       "@shared-types/*.js": ["src/types/*.ts"],
       "@utils/*": ["src/utils/*"],
       "@utils/*.js": ["src/utils/*.ts"],
-      "@test-support/*": ["src/test-support/*"],
-      "@test-support/*.js": ["src/test-support/*.ts"],
       "@test/*": ["test/*"],
       "@test/*.js": ["test/*.ts"]
     },

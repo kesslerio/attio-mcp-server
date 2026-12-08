@@ -8,10 +8,10 @@
 import {
   FilterValidationError,
   FilterErrorCategory,
-} from '../../errors/api-errors.js';
+} from '@/errors/api-errors.js';
 import { ListEntryFilter, ListEntryFilters } from './types.js';
-import { ValidatedListEntryFilters } from '../../api/operations/types.js';
-import { normalizeFilterCondition } from '../../types/attio.js';
+import { ValidatedListEntryFilters } from '@/api/operations/types.js';
+import { normalizeFilterCondition } from '@/types/attio.js';
 
 /**
  * Error message templates for consistent error formatting

@@ -3,7 +3,7 @@
  * Handles batch email duplicate checking for performance optimization
  */
 
-import { getLazyAttioClient } from '../../api/lazy-client.js';
+import { getLazyAttioClient } from '@/api/lazy-client.js';
 import { searchPeopleByEmail } from './search.js';
 
 /**

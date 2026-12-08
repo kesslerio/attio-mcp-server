@@ -2,8 +2,8 @@
  * Caching layer for filters, especially relationship-based filters
  * Provides an in-memory LRU cache for expensive filter operations
  */
-import { ListEntryFilters } from '../../api/operations/index.js';
-import { ResourceType, RelationshipType } from '../../types/attio.js';
+import { ListEntryFilters } from '@/api/operations/index.js';
+import { ResourceType, RelationshipType } from '@/types/attio.js';
 
 /**
  * Structure to represent a cache entry
