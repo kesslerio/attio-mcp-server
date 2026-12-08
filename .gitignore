@@ -1,6 +1,7 @@
 # IDE/Tool-specific files
 .windsurf
-.claude/
+.claude/*
+!.claude/skills/
 .DS_Store
 .git
 node_modules/

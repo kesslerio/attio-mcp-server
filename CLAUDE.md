@@ -32,8 +32,7 @@ bun run lint:check && bun run test
 
 ## TL;DR / Quick Start
 
-- **Pre‑commit/pre‑push**: see **Quality Gates** below (lint-staged on commit; typecheck + fast tests on push). No `--no-verify` unless justified.
-- **Run the right tests**: see the Test Matrix below (unit, integration, e2e, smoke, performance, affected, offline, ci-json).
+- **Quality Gates & Test Matrix**: follow `.claude/skills/verify-attio/SKILL.md` for the authoritative ordered verification procedure (typecheck, lint/coupling, dead-code, build, offline/golden, lifecycle, mutation ratchet, Worker parity, and live `ATTIO_API_KEY` integration/E2E gates). **Never bypass git hooks (`--no-verify`) except for genuine emergencies.**
 - **Logging**: structured `logger.*` only in `src/`; include `toolName,userId,requestId`; **no secrets/PII**.
 - **`formatResult`**: returns **string**; no env branching; wrap in `try/catch` + `createErrorResult`.
 - **Mocks**: use `/test/utils/mock-factories/`; for tasks (Issue #480) include `content` + `title`, preserve `task_id`.
@@ -70,46 +69,9 @@ RULE: Path aliases over relative imports | WHEN: Editing any file | DO: Use `@/`
 - Split work if a branch drifts past ~400 LOC or touches more than ~10 files; reviewers stay effective in the M/L range.
 - Avoid XXL (>1500 LOC or 41+ files) unless absolutely necessary.
 
-## Quality Gates — Distributed Validation Strategy (PR #624)
+## Quality Gates & Test Matrix
 
-**FAST PRE-COMMIT (≤10s)**: Uses lint-staged for staged files only via `bun run verify:staged`
-**PRE-PUSH VALIDATION**: TypeScript + fast tests before sharing code (≤30s)
-**CI COMPREHENSIVE**: Full validation suite with branch protection
-
-RULE: Pre-commit fast feedback | WHEN: Committing | DO: Husky runs `bun run verify:staged` (prettier + eslint --fix on staged files) | ELSE: Commit blocked
-RULE: Pre-push safety check | WHEN: Pushing code | DO: TypeScript validation + fast tests (bypass with `SKIP_PREPUSH=1` for emergencies) | ELSE: Push blocked
-RULE: Skip tests for deletions | WHEN: Branch deletion pushes | DO: Bypass pre-push validation | ELSE: Unnecessary test execution
-RULE: CI full validation | WHEN: PR created | DO: Complete test suite + build + lint with ESLint ≤1030 warnings | ELSE: PR blocked
-**🚨 NEVER BYPASS RULE**: NEVER use `--no-verify` to bypass hooks except for genuine emergencies | WHEN: Errors occur | DO: Fix the errors, not bypass the check | ELSE: CI FAILURE and broken builds
-
-**CI threshold**: ESLint warnings ≤ **1030** (block PRs if exceeded).
-
-## Test Matrix & Commands
-
-RULE: Use the right scope for the task.
-
-| **Type**    | **Command**                                                         | **Notes**                                    |
-| ----------- | ------------------------------------------------------------------- | -------------------------------------------- |
-| Unit        | `bun run test`                                                      | Fast, offline with mocks                     |
-| Integration | `bun run test:integration`                                          | Real Attio API (`ATTIO_API_KEY`)             |
-| E2E         | `bun run test:e2e`                                                  | End‑to‑end workflows                         |
-| Smoke       | `bun run test:smoke`                                                | <30s critical paths                          |
-| Performance | `bun run test:performance` / `:all` / `:tools`                      | CI budgets auto‑adjust                       |
-| Affected    | `bun run test:affected`                                             | Git‑based selection                          |
-| Offline     | `bun run test:offline`                                              | No API calls                                 |
-| CI JSON     | `bun run test:ci -- --reporter=json > vitest-report.json \|\| true` | For quality gates (requires `ATTIO_API_KEY`) |
-
-### CI vs OFFLINE TESTING (scope)
-
-- **`test:offline`**: Validates code logic correctness (10s timeout, mocks only, excludes E2E/integration)
-- **`test:ci`**: Validates production readiness (30s timeout, real APIs, E2E workflows, JSON output for quality gates)
-- **Key insight**: Code can pass offline but fail in production due to API changes, performance regressions, E2E workflow breaks
-
-### PERFORMANCE TESTING (commands)
-
-- `bun run test:performance` - Regression tests only
-- `bun run test:performance:all` - All performance tests (regression + tools)
-- `bun run test:performance:tools` - Tool-specific performance tests
+See `.claude/skills/verify-attio/SKILL.md` for the authoritative ordered verification procedure, release-blocking vs. advisory gates, and full test matrix (Pre-commit `bun run verify:staged` ≤10s; CI ESLint warnings ≤1030). **Never bypass git hooks (`--no-verify`) except for genuine emergencies.**
 
 ## Logging & `formatResult` (PR #483 enforcement)
 
