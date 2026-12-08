@@ -20,6 +20,10 @@ import {
   type ProgressNotifyFn,
   type ProgressToken,
 } from '@/utils/mcp-progress.js';
+import {
+  evaluateToolElicitationGate,
+  type ElicitationRequestExtra,
+} from '@/utils/mcp-elicitation.js';
 import { ServerContext } from '@/server/createServer.js';
 import { withGlobalContext } from '@/api/lazy-client.js';
 
@@ -207,97 +211,118 @@ export function registerToolHandlers(
   });
 
   // Handler for calling tools
-  server.setRequestHandler(
-    'tools/call',
-    async (request, extra): Promise<CallToolResult> =>
-      withLogContext(
-        {
-          requestId:
-            extra?.mcpReq.id === undefined
-              ? undefined
-              : String(extra.mcpReq.id),
-        },
-        async () => {
-          const toolName =
-            typeof request.params?.name === 'string'
-              ? request.params.name
-              : 'unknown_tool';
-          if (!findToolConfig(toolName, { enforceMode: false })) {
-            throw new ProtocolError(
-              ProtocolErrorCode.InvalidParams,
-              `Tool not found: ${toolName}`
-            );
-          }
-          const correlationId = initializeToolContext(toolName);
-
-          try {
-            // Normalize request to handle missing arguments wrapper (Issue #344)
-            // Cast is safe because we're handling the protocol mismatch
-            const normalizedRequest = normalizeToolRequest(
-              request as CallToolRequest | LooseCallToolRequest
-            );
-            const rawToken = (
-              request.params as { _meta?: { progressToken?: unknown } }
-            )?._meta?.progressToken;
-            const progressToken: ProgressToken | undefined =
-              typeof rawToken === 'string' || typeof rawToken === 'number'
-                ? rawToken
-                : undefined;
-            const notifyFn: ProgressNotifyFn | undefined =
-              typeof extra?.mcpReq?.notify === 'function'
-                ? (n) => extra.mcpReq.notify(n)
-                : undefined;
-
-            const execute = () =>
-              context
-                ? withGlobalContext(context, async () =>
-                    executeToolRequest(normalizedRequest)
-                  )
-                : executeToolRequest(normalizedRequest);
-
-            const result = (await runWithProgressContext(
-              progressToken,
-              notifyFn,
-              execute
-            )) as CallToolResult;
-            return result;
-          } catch (error: unknown) {
-            if (error instanceof ProtocolError) throw error;
-            warn(
-              'tool:normalization',
-              'Tool request failed before execution',
-              {
-                tool: toolName,
-                correlationId,
-                errorMessage:
-                  error instanceof Error ? error.message : String(error),
-              },
-              'call_tool',
-              OperationType.TOOL_EXECUTION
-            );
-
-            const { requestId, userId } = getLogContext();
-            return createSecureToolErrorResult(error, {
-              module: 'handlers.tools',
-              operation: `callTool:${toolName}`,
-              resourceType: toolName,
-              correlationId,
-              requestId,
-              userId,
-              errorType: 'normalization_error',
-              clientMessage:
-                error instanceof Error
-                  ? error.message
-                  : 'Tool request normalization failed',
-              fallbackMessage: 'Tool request normalization failed',
-              suggestion:
-                'Ensure the MCP request includes a tool name and wraps arguments inside the "arguments" object.',
-            });
-          } finally {
-            clearLogContext();
-          }
+  server.setRequestHandler('tools/call', async (request, extra) =>
+    withLogContext(
+      {
+        requestId:
+          extra?.mcpReq.id === undefined ? undefined : String(extra.mcpReq.id),
+      },
+      async () => {
+        const toolName =
+          typeof request.params?.name === 'string'
+            ? request.params.name
+            : 'unknown_tool';
+        if (!findToolConfig(toolName, { enforceMode: false })) {
+          throw new ProtocolError(
+            ProtocolErrorCode.InvalidParams,
+            `Tool not found: ${toolName}`
+          );
         }
-      )
+        const correlationId = initializeToolContext(toolName);
+
+        try {
+          // Normalize request to handle missing arguments wrapper (Issue #344)
+          // Cast is safe because we're handling the protocol mismatch
+          const normalizedRequest = normalizeToolRequest(
+            request as CallToolRequest | LooseCallToolRequest
+          );
+          const elicitationGate = evaluateToolElicitationGate({
+            toolName: normalizedRequest.params.name,
+            args: (normalizedRequest.params.arguments ?? {}) as Record<
+              string,
+              unknown
+            >,
+            extra: extra as unknown as ElicitationRequestExtra,
+            server,
+          });
+          if (elicitationGate.action === 'elicit') {
+            return elicitationGate.result;
+          }
+          if (elicitationGate.action === 'cancelled') {
+            return elicitationGate.result;
+          }
+          const effectiveRequest: CallToolRequest = elicitationGate.updatedArgs
+            ? {
+                ...normalizedRequest,
+                params: {
+                  ...normalizedRequest.params,
+                  arguments: elicitationGate.updatedArgs,
+                },
+              }
+            : normalizedRequest;
+
+          const rawToken = (
+            request.params as { _meta?: { progressToken?: unknown } }
+          )?._meta?.progressToken;
+          const progressToken: ProgressToken | undefined =
+            typeof rawToken === 'string' || typeof rawToken === 'number'
+              ? rawToken
+              : undefined;
+          const notifyFn: ProgressNotifyFn | undefined =
+            typeof extra?.mcpReq?.notify === 'function'
+              ? (n) => extra.mcpReq.notify(n)
+              : undefined;
+
+          const execute = () =>
+            context
+              ? withGlobalContext(context, async () =>
+                  executeToolRequest(effectiveRequest)
+                )
+              : executeToolRequest(effectiveRequest);
+
+          const result = (await runWithProgressContext(
+            progressToken,
+            notifyFn,
+            execute
+          )) as CallToolResult;
+          return result;
+        } catch (error: unknown) {
+          if (error instanceof ProtocolError) throw error;
+          warn(
+            'tool:normalization',
+            'Tool request failed before execution',
+            {
+              tool: toolName,
+              correlationId,
+              errorMessage:
+                error instanceof Error ? error.message : String(error),
+            },
+            'call_tool',
+            OperationType.TOOL_EXECUTION
+          );
+
+          const { requestId, userId } = getLogContext();
+          return createSecureToolErrorResult(error, {
+            module: 'handlers.tools',
+            operation: `callTool:${toolName}`,
+            resourceType: toolName,
+            correlationId,
+            requestId,
+            userId,
+            errorType: 'normalization_error',
+            clientMessage:
+              error instanceof Error
+                ? error.message
+                : 'Tool request normalization failed',
+            fallbackMessage: 'Tool request normalization failed',
+            suggestion:
+              'Ensure the MCP request includes a tool name and wraps arguments inside the "arguments" object.',
+          });
+        } finally {
+          clearLogContext();
+        }
+      }
+    )
   );
 }
 
