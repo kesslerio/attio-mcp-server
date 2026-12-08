@@ -235,7 +235,12 @@ describe('Cloudflare Worker 2026-07-28 HTTP wire contract', () => {
     const resourceUris = (
       resourcesBody.result?.resources as Array<{ uri: string }>
     ).map((resource) => resource.uri);
-    expect(resourceUris).toEqual(['attio://catalog/capabilities']);
+    expect(resourceUris).toEqual([
+      'attio://catalog/capabilities',
+      'ui://attio-mcp/briefing.html',
+      'ui://attio-mcp/merge-diff.html',
+      'ui://attio-mcp/report.html',
+    ]);
 
     const catalogReadRes = await postRpc(
       worker,

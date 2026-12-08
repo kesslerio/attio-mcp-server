@@ -114,6 +114,18 @@ describe('static resource discovery and catalog', () => {
         name: 'capabilities',
         mimeType: 'application/json',
       }),
+      expect.objectContaining({
+        uri: 'ui://attio-mcp/briefing.html',
+        mimeType: 'text/html;profile=mcp-app',
+      }),
+      expect.objectContaining({
+        uri: 'ui://attio-mcp/merge-diff.html',
+        mimeType: 'text/html;profile=mcp-app',
+      }),
+      expect.objectContaining({
+        uri: 'ui://attio-mcp/report.html',
+        mimeType: 'text/html;profile=mcp-app',
+      }),
     ]);
     expect(resourcesResult).not.toHaveProperty('nextCursor');
 

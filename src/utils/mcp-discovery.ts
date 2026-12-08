@@ -123,9 +123,14 @@ const STATIC_RESOURCE_TEMPLATES: readonly ResourceTemplateType[] = [
   },
 ];
 
+import { MCP_APP_RESOURCES } from '@/ui/index.js';
+
 export function getStaticResourcesPayload(): ResourcesListPayload {
   return {
-    resources: STATIC_RESOURCES.map((resource) => ({ ...resource })),
+    resources: [
+      ...STATIC_RESOURCES.map((resource) => ({ ...resource })),
+      ...MCP_APP_RESOURCES.map((resource) => ({ ...resource })),
+    ],
   };
 }
 
