@@ -195,6 +195,10 @@ function getOAuthProvider(
           readOnlyMode: env.MCP_READ_ONLY_MODE,
           disableDeletes: env.MCP_DISABLE_DELETES,
           protectedFields: env.MCP_PROTECTED_FIELDS,
+          aiBinding: env.AI,
+          embeddingsApiUrl: env.MCP_EMBEDDINGS_API_URL,
+          embeddingsApiKey: env.MCP_EMBEDDINGS_API_KEY,
+          embeddingsModel: env.MCP_EMBEDDINGS_MODEL,
         });
         return mcpHandler.handleHttpRequest(request);
       },

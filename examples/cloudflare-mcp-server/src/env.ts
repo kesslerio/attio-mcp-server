@@ -51,6 +51,20 @@ export interface Env {
   MCP_DISABLE_DELETES?: string;
   MCP_PROTECTED_FIELDS?: string;
 
+  // Optional semantic rerank for notes_search_content & transcripts_search (#1423):
+  // - AI: Cloudflare Workers AI binding (runs @cf/baai/bge-small-en-v1.5 at edge).
+  // - MCP_EMBEDDINGS_API_URL / MCP_EMBEDDINGS_API_KEY / MCP_EMBEDDINGS_MODEL:
+  //   OpenAI-compatible /v1/embeddings endpoint (OpenAI, OpenRouter, AI Gateway).
+  AI?: {
+    run(
+      model: string,
+      inputs: { text: string[] }
+    ): Promise<{ data?: number[][] } | number[][]>;
+  };
+  MCP_EMBEDDINGS_API_URL?: string;
+  MCP_EMBEDDINGS_API_KEY?: string;
+  MCP_EMBEDDINGS_MODEL?: string;
+
   // Injected at request time by @cloudflare/workers-oauth-provider
   OAUTH_PROVIDER?: OAuthHelpers;
 }
