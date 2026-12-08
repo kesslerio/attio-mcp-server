@@ -36,6 +36,7 @@ import {
   type TranscriptsSearchResultData,
 } from '@/services/search/content-search.js';
 import { webhookTools } from '@/handlers/tool-configs/webhooks.js';
+import { schemaWriteTools } from '@/handlers/tool-configs/schema-writes.js';
 import { TOOL_NAMES } from '@/constants/tool-names.js';
 import type { ToolConfig } from '@/handlers/tool-types.js';
 import { defineOperationTool } from '@/handlers/tools/operation-descriptor.js';
@@ -626,6 +627,7 @@ const powerUserTools = [
   callRecordingsCreateTool,
   callRecordingsDeleteTool,
   ...webhookTools,
+  ...schemaWriteTools,
 ];
 
 export const powerUserToolConfigs = Object.fromEntries(
