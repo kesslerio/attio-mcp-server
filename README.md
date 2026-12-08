@@ -87,7 +87,7 @@ flowchart TD
     CORE --> ATTIO[("Attio REST API v2")]
 ```
 
-## Tool catalog (v2.4)
+## Tool catalog (v2.5)
 
 Full mode (`ATTIO_MCP_TOOL_MODE=full`, default) exposes 107 tools grouped by resource. Search mode (`ATTIO_MCP_TOOL_MODE=search`) exposes 3 read-only tools (`search`, `fetch`, `aaa-health-check`). Every tool publishes MCP safety annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, and `openWorldHint` — `false` on credential-free static tools, `true` on Attio API tools). Setting `MCP_READ_ONLY_MODE=true` filters discovery and dispatch to read-only tools only, `MCP_DISABLE_DELETES=true` hides and blocks all destructive delete operations (including `records_delete` for companies/people/deals/tasks/custom objects, `list_entries_remove`, `comments_delete`, `views_delete`, `meetings_delete`, `call_recordings_delete`, plus delete actions inside `records_batch` and `list_entries_manage`), and `MCP_PROTECTED_FIELDS` blocks mutations to protected field slugs before any upstream request. Run `tools/list` or call `capabilities_get` for exact input and output schemas.
 
