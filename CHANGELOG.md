@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Optional hosted multi-tenant Cloudflare Worker deployment mode (`DEPLOYMENT_MODE=multi-tenant`)** — adds isolate-local per-tenant rate limiting (`TENANT_RATE_LIMIT_MAX_REQUESTS` / `TENANT_RATE_LIMIT_WINDOW_SECONDS`), per-tenant concurrency caps (`TENANT_MAX_CONCURRENT_REQUESTS`), request body-size guardrails (`MAX_REQUEST_BODY_BYTES`), `/ready` operational readiness endpoint, responsive light/dark OAuth consent UI, workerd rate-limit isolation tests, and multi-tenant operations/revocation runbook (#1387)
+
 ## [2.5.0] - 2026-12-08
 
 **TL;DR for Users**: Expands `attio-mcp` to **107 canonical tools** with client-side aggregate reporting for all Attio plans (`reports_run`), ranked note & call-transcript search with opt-in RRF semantic rerank (`notes_search_content`, `transcripts_search`), Attio Webhooks CRUD (`webhooks_*`), Schema & Attribute Write Management (`attributes_*`, `attribute_options_*`, `attribute_statuses_*`), `MCP_DISABLE_DELETES` guardrail, and full MCP `2026-07-28` interactive capabilities (MCP Apps `ui://` views styled like Attio, Elicitation confirmations, Progress Notifications, Argument Completions & SVG icon, and Cloudflare Worker OAuth CIMD).

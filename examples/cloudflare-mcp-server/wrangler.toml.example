@@ -39,6 +39,12 @@ port = 8787
 # MCP_DISABLE_DELETES = "false"
 # Comma-separated global or object-scoped protected field slugs.
 # MCP_PROTECTED_FIELDS = "owner,companies.owner,deals.arr,people.consent_to_contact"
+# Optional hosted multi-tenant deployment mode & abuse guardrails (Issue #1387):
+# DEPLOYMENT_MODE = "self-hosted" # or "multi-tenant"
+# TENANT_RATE_LIMIT_MAX_REQUESTS = "120"
+# TENANT_RATE_LIMIT_WINDOW_SECONDS = "60"
+# TENANT_MAX_CONCURRENT_REQUESTS = "10"
+# MAX_REQUEST_BODY_BYTES = "262144"
 # Optional semantic rerank for notes_search_content & transcripts_search (#1423):
 # [ai]
 # binding = "AI"
