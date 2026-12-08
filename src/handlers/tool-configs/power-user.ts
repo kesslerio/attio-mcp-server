@@ -499,7 +499,7 @@ const notesSearchContentTool = definePowerTool({
     'Paginates GET /v2/notes with score-aware 429 backoff up to max_notes (default 200, cap 500). Zero external calls unless MCP_EMBEDDINGS_API_URL or Workers AI binding is configured.',
   recovery:
     'Scope by parent_object, record_id, or date_from/date_to, or increase max_notes (up to 500) if truncated is true.',
-  alternatives: ['notes_list', 'notes_get', 'records_search_by_content'],
+  alternatives: ['notes_list', 'notes_get', 'records_fuzzy_search'],
   input: notesSearchContentInputSchema,
   example: {
     query: 'SOC 2 security review',
