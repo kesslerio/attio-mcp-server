@@ -21,7 +21,6 @@ export default defineConfig({
       'test/utils/**',
       'test/validators/**',
       'test/objects/**',
-      'test/manual/**',
     ],
     globals: true,
     testTimeout: 120000, // 2 minutes for E2E operations

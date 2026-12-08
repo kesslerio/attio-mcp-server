@@ -1,8 +1,7 @@
 /**
- * Smithery diagnostic tool for debugging config propagation (Issue #891)
+ * Server diagnostic tool for debugging runtime configuration and context storage.
  *
- * This tool exposes sanitized runtime information to help debug why
- * config parameters from Smithery UI aren't reaching the server runtime.
+ * Exposes sanitized runtime information without credentials or auth state.
  */
 import { defineOperationTool } from '@/handlers/tools/operation-descriptor.js';
 
@@ -12,7 +11,7 @@ import {
   diagnosticsResultContract,
 } from '@/handlers/tools/result-schemas.js';
 
-export interface SmitheryDiagnosticsPayload {
+export interface ServerDiagnosticsPayload {
   timestamp: string;
   runtime: {
     platform: string;
@@ -34,9 +33,9 @@ export interface SmitheryDiagnosticsPayload {
 }
 
 /**
- * Tool definition for Smithery diagnostics
+ * Tool definition for server diagnostics
  */
-export const smitheryDiagnosticsToolDefinition = defineOperationTool({
+export const serverDiagnosticsToolDefinition = defineOperationTool({
   name: 'diagnostics_get',
   facts: {
     operation: {
@@ -68,9 +67,9 @@ export const smitheryDiagnosticsToolDefinition = defineOperationTool({
 });
 
 /**
- * Handler for Smithery diagnostics tool
+ * Handler for server diagnostics tool
  */
-export const smitheryDiagnosticsConfig = {
+export const serverDiagnosticsConfig = {
   name: 'diagnostics_get',
   ...diagnosticsResultContract,
   structuredOutput: (payload: unknown): Record<string, unknown> => ({
@@ -78,7 +77,7 @@ export const smitheryDiagnosticsConfig = {
   }),
   handler: async () => {
     const contextStats = getContextStats();
-    const diagnostic: SmitheryDiagnosticsPayload = {
+    const diagnostic: ServerDiagnosticsPayload = {
       timestamp: new Date().toISOString(),
       runtime: {
         platform: 'node',
@@ -103,7 +102,7 @@ export const smitheryDiagnosticsConfig = {
     return diagnostic;
   },
   formatResult: (res: Record<string, unknown>): string => {
-    const data = res as unknown as SmitheryDiagnosticsPayload | undefined;
+    const data = res as unknown as ServerDiagnosticsPayload | undefined;
     if (!data?.runtime || !data?.environment || !data?.context) {
       return '⚠️ No diagnostic data available';
     }

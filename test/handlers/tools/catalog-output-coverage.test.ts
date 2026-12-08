@@ -9,7 +9,7 @@ import { findToolConfig } from '@/handlers/tools/registry.js';
 import { getToolsListPayload } from '@/utils/mcp-discovery.js';
 import { buildStructuredToolResult } from '@/handlers/tools/result-contract.js';
 import { healthCheckConfig } from '@/handlers/tool-configs/universal/index.js';
-import { smitheryDiagnosticsConfig } from '@/handlers/tool-configs/universal/smithery-diagnostics.js';
+import { serverDiagnosticsConfig } from '@/handlers/tool-configs/universal/server-diagnostics.js';
 
 /**
  * The default-registered surface as inventoried for the v2 program: 28
@@ -226,7 +226,7 @@ describe('registered tool surface output-contract coverage', () => {
       const config =
         name === 'aaa-health-check'
           ? healthCheckConfig
-          : smitheryDiagnosticsConfig;
+          : serverDiagnosticsConfig;
       const raw = await (config.handler as (args: unknown) => unknown)({});
       const result = buildStructuredToolResult(
         config,
