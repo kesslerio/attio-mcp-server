@@ -101,8 +101,9 @@ describe('v2 tool name migration', () => {
     // list entry get/upsert tools, three compound briefing tools, seven
     // Activities API tools, five Saved Views CRUD tools, batch rollback, three
     // email metadata/body tools, three read-only file lookup tools, and six
-    // power-user SQL/meeting/recording write tools.
-    expect(canonical).toHaveLength(93);
+    // power-user SQL/meeting/recording write tools, reports_run, content and
+    // transcript search, five Webhooks CRUD tools, and six schema write tools.
+    expect(canonical).toHaveLength(107);
 
     const aliases = migrationAliasMap();
     expect(aliases.size).toBe(44);

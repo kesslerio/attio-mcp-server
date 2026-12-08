@@ -1,8 +1,8 @@
 /**
- * Attio-styled MCP App views (#1430):
- * 1. Record Briefing Card (`account_brief`, `deal_brief`, `person_brief`)
+ * Direction B (Compact RevOps Table) Attio-styled MCP App views (#1430):
+ * 1. Meeting Prep Briefing (`account_brief`, `deal_brief`, `person_brief`)
  * 2. Merge Diff Preview (`records_merge`)
- * 3. Pipeline & Aggregate Report (`reports_run`)
+ * 3. Sales Pipeline & Aggregate Report (`reports_run`)
  */
 
 import { wrapMcpAppHtml } from '@/ui/attio-theme.js';
@@ -11,167 +11,251 @@ const BRIEFING_VIEW_JS = `
 window.__attioUi.mount(function(root, data) {
   var ui = window.__attioUi;
   var el = ui.el;
+  var openIds = {};
 
-  var header = el('div', 'app-header');
-  var left = el('div', 'header-left');
-  var kind = data.brief_type || data.resource_type || 'record';
-  left.appendChild(el('span', 'pill pill-blue', String(kind).toUpperCase()));
-  var title = (data.record && (data.record.name || data.record.title)) || data.title || 'Attio Briefing';
-  left.appendChild(el('span', 'header-title', title));
-  header.appendChild(left);
-
-  var recordId = data.record_id || (data.record && data.record.id);
-  if (recordId) header.appendChild(ui.makeCopyBtn(recordId, 'ID: ' + String(recordId).slice(0, 8) + '…'));
-  root.appendChild(header);
-
-  if (data.partial && Array.isArray(data.section_errors) && data.section_errors.length > 0) {
-    var warn = el('div', 'banner', 'Partial briefing — ' + data.section_errors.length + ' section(s) could not be loaded: ' + data.section_errors.join(' · '));
-    root.appendChild(warn);
+  function getSectionItems(sec) {
+    if (Array.isArray(sec)) return sec;
+    if (sec && Array.isArray(sec.items)) return sec.items;
+    return [];
   }
 
-  var people = Array.isArray(data.people) ? data.people : [];
-  var deals = Array.isArray(data.deals) ? data.deals : [];
-  var notes = Array.isArray(data.notes) ? data.notes : [];
-  var threads = Array.isArray(data.threads) ? data.threads : [];
-  var meetings = Array.isArray(data.meetings) ? data.meetings : [];
+  var primary = (data.company && data.company.item) || (data.deal && data.deal.item) || (data.person && data.person.item) || data.record || {};
+  var deals = getSectionItems(data.deals);
+  var people = getSectionItems(data.people);
+  var notes = getSectionItems(data.notes);
+  var threads = getSectionItems(data.threads);
+  var meetings = getSectionItems(data.meetings);
 
-  var kpis = el('div', 'kpi-grid');
-  [
-    ['People', people.length],
-    ['Deals', deals.length],
-    ['Notes', notes.length],
-    ['Threads', threads.length],
-    ['Meetings', meetings.length]
-  ].forEach(function(pair) {
-    var card = el('div', 'kpi-card');
-    card.appendChild(el('div', 'kpi-label', pair[0]));
-    card.appendChild(el('div', 'kpi-value', ui.formatNumber(pair[1])));
-    kpis.appendChild(card);
+  var timeline = [];
+  meetings.forEach(function(m, idx) {
+    timeline.push({
+      id: 'm-' + idx,
+      date: String(m.start || m.created_at || '').slice(0, 10),
+      type: 'Call',
+      icon: 'phone',
+      cls: 'pill-purple',
+      title: m.title || 'Meeting',
+      summary: (m.participants && m.participants.length) ? ('Participants: ' + m.participants.join(', ')) : '',
+      full: (m.participants && m.participants.length ? 'Participants: ' + m.participants.join(', ') + '\\n' : '') + (m.description || m.title || '')
+    });
   });
-  root.appendChild(kpis);
+  notes.forEach(function(n, idx) {
+    var body = n.preview || n.content_plaintext || n.content || '';
+    timeline.push({
+      id: 'n-' + idx,
+      date: String(n.created_at || '').slice(0, 10),
+      type: 'Note',
+      icon: 'note',
+      cls: 'pill-blue',
+      title: n.title || '(untitled note)',
+      summary: body.slice(0, 90),
+      full: body || '(empty note)'
+    });
+  });
+  threads.forEach(function(t, idx) {
+    var body = t.latest_comment_preview || t.opening_comment_preview || t.preview || '';
+    timeline.push({
+      id: 't-' + idx,
+      date: String(t.created_at || '').slice(0, 10),
+      type: t.is_resolved ? 'Thread' : 'Open Thread',
+      icon: 'thread',
+      cls: t.is_resolved ? '' : 'pill-amber',
+      title: 'Thread (' + (t.comment_count || 1) + ' comment' + ((t.comment_count || 1) === 1 ? '' : 's') + ')',
+      summary: body.slice(0, 90),
+      full: body || '(no comment preview)'
+    });
+  });
+  if (data.interactions && data.interactions.last_email_interaction) {
+    timeline.push({
+      id: 'e-0',
+      date: String(data.interactions.last_email_interaction).slice(0, 10),
+      type: 'Email',
+      icon: 'mail',
+      cls: 'pill-green',
+      title: 'Last email interaction',
+      summary: String(data.interactions.last_email_interaction),
+      full: 'Recorded email interaction at ' + String(data.interactions.last_email_interaction)
+    });
+  }
+  timeline.sort(function(a, b) { return b.date.localeCompare(a.date); });
+  if (timeline.length > 0) openIds[timeline[0].id] = true;
 
-  var activeTab = 'overview';
-  var filterText = '';
-  var toolbar = el('div', 'toolbar');
-  var tabsWrap = el('div', 'tabs');
-  var tabDefs = [
-    ['overview', 'Overview'],
-    ['notes', 'Notes (' + notes.length + ')'],
-    ['threads', 'Threads (' + threads.length + ')'],
-    ['meetings', 'Meetings (' + meetings.length + ')']
-  ];
-  var search = el('input', 'search-input');
-  search.type = 'search';
-  search.placeholder = 'Filter briefing…';
-  toolbar.appendChild(tabsWrap);
-  toolbar.appendChild(search);
-  root.appendChild(toolbar);
+  function render() {
+    ui.clear(root);
 
-  var body = el('div', 'section');
-  root.appendChild(body);
-
-  function renderBody() {
-    ui.clear(body);
-    var q = filterText.trim().toLowerCase();
-    function matches(str) { return !q || String(str || '').toLowerCase().indexOf(q) !== -1; }
-
-    if (activeTab === 'overview') {
-      var list = el('div', 'item-list');
-      deals.forEach(function(d) {
-        var label = d.name || d.title || d.id || 'Deal';
-        if (!matches(label)) return;
-        var row = el('div', 'item-row');
-        var head = el('div', 'item-row-head');
-        head.appendChild(el('span', 'item-row-title', label));
-        if (d.stage) head.appendChild(el('span', 'pill pill-emerald', d.stage));
-        row.appendChild(head);
-        if (d.value !== undefined && d.value !== null) {
-          row.appendChild(el('div', 'item-row-meta', 'Value: ' + ui.formatNumber(d.value)));
-        }
-        list.appendChild(row);
-      });
-      people.forEach(function(p) {
-        var label = p.name || p.email || p.id || 'Person';
-        if (!matches(label)) return;
-        var row = el('div', 'item-row');
-        var head = el('div', 'item-row-head');
-        head.appendChild(el('span', 'item-row-title', label));
-        head.appendChild(el('span', 'pill', 'Person'));
-        row.appendChild(head);
-        if (p.email) row.appendChild(el('div', 'item-row-meta', p.email));
-        list.appendChild(row);
-      });
-      if (!list.childNodes.length) {
-        body.appendChild(el('div', 'empty-state', 'No linked people or deals matched.'));
-      } else {
-        body.appendChild(list);
-      }
-    } else if (activeTab === 'notes') {
-      var nList = el('div', 'item-list');
-      notes.forEach(function(n) {
-        var text = n.content_plaintext || n.content || n.preview || '';
-        if (!matches((n.title || '') + ' ' + text)) return;
-        var row = el('div', 'item-row');
-        var head = el('div', 'item-row-head');
-        head.appendChild(el('span', 'item-row-title', n.title || '(untitled note)'));
-        if (n.created_at) head.appendChild(el('span', 'item-row-meta', String(n.created_at).slice(0, 10)));
-        row.appendChild(head);
-        if (text) row.appendChild(el('div', 'item-row-body', text));
-        nList.appendChild(row);
-      });
-      body.appendChild(nList.childNodes.length ? nList : el('div', 'empty-state', 'No notes matched.'));
-    } else if (activeTab === 'threads') {
-      var tList = el('div', 'item-list');
-      threads.forEach(function(t) {
-        var preview = t.preview || t.latest_comment || t.thread_id || '';
-        if (!matches(preview)) return;
-        var row = el('div', 'item-row');
-        var head = el('div', 'item-row-head');
-        head.appendChild(el('span', 'item-row-title', 'Thread ' + String(t.thread_id || '').slice(0, 8)));
-        head.appendChild(el('span', t.resolved ? 'pill' : 'pill pill-amber', t.resolved ? 'Resolved' : 'Open'));
-        row.appendChild(head);
-        if (preview) row.appendChild(el('div', 'item-row-body', preview));
-        tList.appendChild(row);
-      });
-      body.appendChild(tList.childNodes.length ? tList : el('div', 'empty-state', 'No discussion threads matched.'));
+    var header = el('div', 'app-header');
+    var hl = el('div', 'header-left');
+    var titleText = primary.name || data.title || 'Attio Briefing';
+    var safeWebUrl = ui.safeHttpsUrl(primary.web_url);
+    if (safeWebUrl) {
+      var tl = el('a', 'title-link');
+      tl.href = safeWebUrl; tl.target = '_blank'; tl.rel = 'noopener noreferrer';
+      tl.appendChild(ui.attioLogo());
+      tl.appendChild(document.createTextNode(titleText));
+      hl.appendChild(tl);
     } else {
-      var mList = el('div', 'item-list');
-      meetings.forEach(function(m) {
-        var label = m.title || m.meeting_id || 'Meeting';
-        if (!matches(label)) return;
-        var row = el('div', 'item-row');
-        var head = el('div', 'item-row-head');
-        head.appendChild(el('span', 'item-row-title', label));
-        if (m.start) head.appendChild(el('span', 'item-row-meta', String(m.start).slice(0, 16)));
-        row.appendChild(head);
-        mList.appendChild(row);
+      var ts = el('span', 'title-link');
+      ts.appendChild(ui.attioLogo());
+      ts.appendChild(document.createTextNode(titleText));
+      hl.appendChild(ts);
+    }
+    var domain = Array.isArray(primary.domains) && primary.domains[0] ? primary.domains[0] : null;
+    if (domain) {
+      var dUrl = ui.safeHttpsUrl(domain);
+      if (dUrl) {
+        var wc = el('a', 'icon-btn');
+        wc.href = dUrl; wc.target = '_blank'; wc.rel = 'noopener noreferrer';
+        wc.appendChild(ui.icon('globe')); wc.appendChild(document.createTextNode(domain));
+        hl.appendChild(wc);
+      }
+    }
+    if (primary.location) hl.appendChild(el('span', 'muted', primary.location));
+    header.appendChild(hl);
+
+    var hr = el('div', 'header-right');
+    var recId = primary.record_id || data.record_id;
+    if (recId) hr.appendChild(ui.makeCopyBtn(recId, String(recId).slice(0, 8) + '…'));
+    header.appendChild(hr);
+    root.appendChild(header);
+
+    if (data.partial && Array.isArray(data.section_errors) && data.section_errors.length > 0) {
+      root.appendChild(el('div', 'banner', 'Partial briefing — ' + data.section_errors.length + ' section(s) unavailable.'));
+    }
+
+    var strip = el('div', 'sub-strip num');
+    [['Deals', deals.length], ['People', people.length], ['Notes', notes.length], ['Threads', threads.length], ['Meetings', meetings.length]].forEach(function(p) {
+      var sp = el('span');
+      sp.appendChild(document.createTextNode(p[0] + ' '));
+      sp.appendChild(el('strong', '', String(p[1])));
+      strip.appendChild(sp);
+    });
+    root.appendChild(strip);
+
+    if (deals.length > 0) {
+      var shD = el('div', 'sec-hd');
+      var shDl = el('span', 'sec-hd-left'); shDl.appendChild(ui.icon('briefcase')); shDl.appendChild(document.createTextNode('Deals (' + deals.length + ')'));
+      shD.appendChild(shDl);
+      root.appendChild(shD);
+
+      var dt = el('table');
+      var dthead = el('thead'); var dhtr = el('tr');
+      ['Deal', 'Stage', 'Days in Stage', 'Owner', 'Value'].forEach(function(c, i) {
+        dhtr.appendChild(el('th', (i === 2 || i === 4) ? 'num' : '', c));
       });
-      body.appendChild(mList.childNodes.length ? mList : el('div', 'empty-state', 'No meetings matched.'));
+      dthead.appendChild(dhtr); dt.appendChild(dthead);
+      var dtb = el('tbody');
+      deals.forEach(function(d) {
+        var tr = el('tr');
+        var td0 = el('td'); td0.appendChild(ui.recordLink(d.name || d.record_id || 'Deal', d.web_url)); tr.appendChild(td0);
+        var td1 = el('td'); td1.appendChild(d.stage ? ui.dotPill('var(--green)', 'pill-green', d.stage) : el('span', 'muted', '—')); tr.appendChild(td1);
+        var td2 = el('td', 'num');
+        if (typeof d.days_in_stage === 'number') {
+          td2.appendChild(el('span', d.days_in_stage > 30 ? 'pill pill-amber' : 'muted', d.days_in_stage + 'd' + (d.days_in_stage > 30 ? ' · stale' : '')));
+        } else {
+          td2.appendChild(el('span', 'muted', '—'));
+        }
+        tr.appendChild(td2);
+        tr.appendChild(el('td', 'muted', d.owner || '—'));
+        tr.appendChild(el('td', 'num', ui.formatNumber(d.value)));
+        dtb.appendChild(tr);
+      });
+      dt.appendChild(dtb);
+      root.appendChild(dt);
+    }
+
+    if (people.length > 0) {
+      var shP = el('div', 'sec-hd');
+      var shPl = el('span', 'sec-hd-left'); shPl.appendChild(ui.icon('users')); shPl.appendChild(document.createTextNode('People (' + people.length + ')'));
+      shP.appendChild(shPl);
+      root.appendChild(shP);
+
+      var pt = el('table');
+      var pthead = el('thead'); var phtr = el('tr');
+      ['Person', 'Email', 'Phone', ''].forEach(function(c) { phtr.appendChild(el('th', '', c)); });
+      pthead.appendChild(phtr); pt.appendChild(pthead);
+      var ptb = el('tbody');
+      people.forEach(function(p) {
+        var tr = el('tr');
+        var td0 = el('td');
+        td0.appendChild(ui.recordLink(p.name || p.record_id || 'Person', p.web_url));
+        if (p.job_title) {
+          var jt = el('div', 'muted', p.job_title); jt.style.fontSize = '11px'; jt.style.paddingLeft = '20px';
+          td0.appendChild(jt);
+        }
+        tr.appendChild(td0);
+
+        var tdE = el('td');
+        var email = Array.isArray(p.emails) ? p.emails[0] : p.email;
+        if (email) {
+          var ae = el('a', 'action-link mono'); ae.href = 'mailto:' + email;
+          ae.appendChild(ui.icon('mail')); ae.appendChild(document.createTextNode(email));
+          tdE.appendChild(ae);
+        } else tdE.appendChild(el('span', 'muted', '—'));
+        tr.appendChild(tdE);
+
+        var tdPh = el('td');
+        var phone = Array.isArray(p.phones) ? p.phones[0] : p.phone;
+        if (phone) {
+          var ap = el('a', 'action-link mono'); ap.href = 'tel:' + String(phone).replace(/[^+0-9]/g, '');
+          ap.appendChild(ui.icon('phone')); ap.appendChild(document.createTextNode(phone));
+          tdPh.appendChild(ap);
+        } else tdPh.appendChild(el('span', 'muted', '—'));
+        tr.appendChild(tdPh);
+
+        var tdLi = el('td', 'num');
+        var liUrl = ui.safeHttpsUrl(p.linkedin);
+        if (liUrl) {
+          var al = el('a', 'icon-btn icon-btn-sq icon-btn-li');
+          al.href = liUrl; al.target = '_blank'; al.rel = 'noopener noreferrer'; al.title = 'LinkedIn';
+          al.appendChild(ui.icon('linkedin'));
+          tdLi.appendChild(al);
+        }
+        tr.appendChild(tdLi);
+        ptb.appendChild(tr);
+      });
+      pt.appendChild(ptb);
+      root.appendChild(pt);
+    }
+
+    var shT = el('div', 'sec-hd');
+    var shTl = el('span', 'sec-hd-left'); shTl.appendChild(ui.icon('clock')); shTl.appendChild(document.createTextNode('Recent Timeline (' + timeline.length + ')'));
+    shT.appendChild(shTl);
+    root.appendChild(shT);
+
+    if (timeline.length === 0) {
+      root.appendChild(el('div', 'empty-state', 'No recent notes, threads, or meetings recorded.'));
+    } else {
+      var tt = el('table');
+      var ttb = el('tbody');
+      timeline.slice(0, 12).forEach(function(item) {
+        var isOpen = Boolean(openIds[item.id]);
+        var tr = el('tr', 'clickable');
+        tr.addEventListener('click', function() { openIds[item.id] = !openIds[item.id]; render(); });
+        tr.appendChild(el('td', 'muted mono', item.date || '—'));
+        var tdType = el('td'); tdType.appendChild(ui.iconPill(item.icon, item.cls, item.type)); tr.appendChild(tdType);
+        var tdTitle = el('td');
+        var spT = el('span', '', item.title); spT.style.fontWeight = '500';
+        tdTitle.appendChild(spT);
+        if (!isOpen && item.summary) tdTitle.appendChild(el('span', 'muted', ' — ' + item.summary));
+        tr.appendChild(tdTitle);
+        var tdChev = el('td', 'num'); tdChev.appendChild(ui.icon('chevron', 'chevron-svg' + (isOpen ? ' open' : ''))); tr.appendChild(tdChev);
+        ttb.appendChild(tr);
+
+        if (isOpen) {
+          var er = el('tr', 'expand-row');
+          var etd = el('td'); etd.colSpan = 4;
+          etd.appendChild(el('div', 'expand-box', item.full));
+          er.appendChild(etd);
+          ttb.appendChild(er);
+        }
+      });
+      tt.appendChild(ttb);
+      root.appendChild(tt);
     }
     ui.notifySize();
   }
 
-  function renderTabs() {
-    ui.clear(tabsWrap);
-    tabDefs.forEach(function(def) {
-      var btn = el('button', 'tab-btn' + (activeTab === def[0] ? ' active' : ''), def[1]);
-      btn.type = 'button';
-      btn.addEventListener('click', function() {
-        activeTab = def[0];
-        renderTabs();
-        renderBody();
-      });
-      tabsWrap.appendChild(btn);
-    });
-  }
-
-  search.addEventListener('input', function() {
-    filterText = search.value;
-    renderBody();
-  });
-
-  renderTabs();
-  renderBody();
+  render();
 });
 `;
 
@@ -183,10 +267,9 @@ window.__attioUi.mount(function(root, data) {
   var header = el('div', 'app-header');
   var left = el('div', 'header-left');
   var isDryRun = data.dry_run !== false && data.status !== 'merged';
-  left.appendChild(el('span', isDryRun ? 'pill pill-amber' : 'pill pill-emerald', isDryRun ? 'DRY RUN PREVIEW' : 'MERGED'));
+  left.appendChild(ui.dotPill(isDryRun ? 'var(--amber)' : 'var(--green)', isDryRun ? 'pill-amber' : 'pill-green', isDryRun ? 'Dry Run Preview' : 'Merged'));
   left.appendChild(el('span', 'header-title', 'Merge ' + (data.resource_type || 'records')));
   header.appendChild(left);
-
   if (data.plan_fingerprint) {
     header.appendChild(ui.makeCopyBtn(data.plan_fingerprint, 'Fingerprint: ' + String(data.plan_fingerprint).slice(0, 10) + '…'));
   }
@@ -212,24 +295,16 @@ window.__attioUi.mount(function(root, data) {
     });
   });
 
-  var kpis = el('div', 'kpi-grid');
-  [
-    ['Survivor', String(data.keep_record_id || '—').slice(0, 12)],
-    ['Leftover', String(data.leftover_record_id || '—').slice(0, 12)],
-    ['Conflicts', conflicts.length],
-    ['Leftover Fills', fills.length]
-  ].forEach(function(pair) {
-    var card = el('div', 'kpi-card');
-    card.appendChild(el('div', 'kpi-label', pair[0]));
-    card.appendChild(el('div', 'kpi-value mono', String(pair[1])));
-    kpis.appendChild(card);
+  var strip = el('div', 'sub-strip num');
+  [['Survivor', String(data.keep_record_id || '—').slice(0, 12)], ['Leftover', String(data.leftover_record_id || '—').slice(0, 12)], ['Conflicts', conflicts.length], ['Fills', fills.length]].forEach(function(p) {
+    var sp = el('span'); sp.appendChild(document.createTextNode(p[0] + ' ')); sp.appendChild(el('strong', 'mono', String(p[1]))); strip.appendChild(sp);
   });
-  root.appendChild(kpis);
+  root.appendChild(strip);
 
   var filterKind = 'all';
   var toolbar = el('div', 'toolbar');
   var tabsWrap = el('div', 'tabs');
-  var body = el('div', 'section');
+  var body = el('div');
   toolbar.appendChild(tabsWrap);
   root.appendChild(toolbar);
   root.appendChild(body);
@@ -248,21 +323,18 @@ window.__attioUi.mount(function(root, data) {
       return;
     }
     var table = el('table');
-    var thead = el('thead');
-    var htr = el('tr');
-    ['Attribute', 'Status', 'Survivor (Keep)', 'Leftover'].forEach(function(col) {
-      htr.appendChild(el('th', '', col));
-    });
-    thead.appendChild(htr);
-    table.appendChild(thead);
+    var thead = el('thead'); var htr = el('tr');
+    ['Attribute', 'Severity', 'Survivor (Keep)', 'Leftover'].forEach(function(col) { htr.appendChild(el('th', '', col)); });
+    thead.appendChild(htr); table.appendChild(thead);
     var tbody = el('tbody');
     visible.forEach(function(r) {
       var tr = el('tr');
       tr.appendChild(el('td', 'mono', r.attribute));
-      var badgeTd = el('td');
-      var badgeCls = r.kind === 'dangerous' ? 'pill pill-rose' : (r.kind === 'conflict' ? 'pill pill-amber' : 'pill pill-emerald');
-      badgeTd.appendChild(el('span', badgeCls, r.kind));
-      tr.appendChild(badgeTd);
+      var btd = el('td');
+      var cls = r.kind === 'dangerous' ? 'pill-rose' : (r.kind === 'conflict' ? 'pill-amber' : 'pill-green');
+      var dot = r.kind === 'dangerous' ? 'var(--rose)' : (r.kind === 'conflict' ? 'var(--amber)' : 'var(--green)');
+      btd.appendChild(ui.dotPill(dot, cls, r.kind));
+      tr.appendChild(btd);
       tr.appendChild(el('td', '', fmtVal(r.keep)));
       tr.appendChild(el('td', '', fmtVal(r.leftover)));
       tbody.appendChild(tr);
@@ -277,11 +349,7 @@ window.__attioUi.mount(function(root, data) {
     [['all', 'All (' + rows.length + ')'], ['conflict', 'Conflicts'], ['dangerous', 'Dangerous'], ['fill', 'Fills']].forEach(function(t) {
       var btn = el('button', 'tab-btn' + (filterKind === t[0] ? ' active' : ''), t[1]);
       btn.type = 'button';
-      btn.addEventListener('click', function() {
-        filterKind = t[0];
-        renderTabs();
-        renderTable();
-      });
+      btn.addEventListener('click', function() { filterKind = t[0]; renderTabs(); renderTable(); });
       tabsWrap.appendChild(btn);
     });
   }
@@ -298,10 +366,10 @@ window.__attioUi.mount(function(root, data) {
 
   var header = el('div', 'app-header');
   var left = el('div', 'header-left');
-  left.appendChild(el('span', 'pill pill-blue', String(data.target_type || 'object').toUpperCase()));
+  left.appendChild(ui.iconPill('briefcase', 'pill-blue', String(data.target_type || 'object').toUpperCase()));
   left.appendChild(el('span', 'header-title', 'Report: ' + (data.target || 'Attio')));
   header.appendChild(left);
-  header.appendChild(el('span', 'pill', 'Scanned ' + ui.formatNumber(data.scanned_count || 0) + ' / ' + ui.formatNumber(data.max_records || 0)));
+  header.appendChild(ui.dotPill(data.truncated ? 'var(--amber)' : 'var(--green)', data.truncated ? 'pill-amber' : 'pill-green', 'Scanned ' + ui.formatNumber(data.scanned_count || 0) + ' / ' + ui.formatNumber(data.max_records || 0) + (data.truncated ? ' (Truncated)' : ' (Complete)')));
   root.appendChild(header);
 
   if (data.truncated) {
@@ -328,19 +396,19 @@ window.__attioUi.mount(function(root, data) {
   var sortCol = metricKeys[0] || 'count';
   var sortAsc = false;
   var filterText = '';
+  var primaryMetric = metricKeys[0] || null;
+  var totalPrimary = primaryMetric && typeof totals[primaryMetric] === 'number' && totals[primaryMetric] > 0 ? totals[primaryMetric] : 0;
 
   var toolbar = el('div', 'toolbar');
-  toolbar.appendChild(el('span', 'header-sub', groups.length + ' of ' + (data.total_groups || groups.length) + ' group(s)'));
+  toolbar.appendChild(el('span', 'muted', groups.length + ' of ' + (data.total_groups || groups.length) + ' group(s)'));
   var search = el('input', 'search-input');
   search.type = 'search';
   search.placeholder = 'Filter groups…';
   toolbar.appendChild(search);
   root.appendChild(toolbar);
 
-  var body = el('div', 'section');
+  var body = el('div');
   root.appendChild(body);
-
-  var primaryMetric = metricKeys[0] || null;
 
   function getVal(row, col) {
     if (col === 'group') return row.group;
@@ -351,9 +419,7 @@ window.__attioUi.mount(function(root, data) {
   function renderTable() {
     ui.clear(body);
     var q = filterText.trim().toLowerCase();
-    var filtered = groups.filter(function(g) {
-      return !q || String(g.group || '').toLowerCase().indexOf(q) !== -1;
-    });
+    var filtered = groups.filter(function(g) { return !q || String(g.group || '').toLowerCase().indexOf(q) !== -1; });
     filtered.sort(function(a, b) {
       var av = getVal(a, sortCol);
       var bv = getVal(b, sortCol);
@@ -371,8 +437,7 @@ window.__attioUi.mount(function(root, data) {
     });
 
     var table = el('table');
-    var thead = el('thead');
-    var htr = el('tr');
+    var thead = el('thead'); var htr = el('tr');
     var cols = ['group', 'count'].concat(metricKeys);
     cols.forEach(function(col) {
       var label = col === 'group' ? 'Group' : (col === 'count' ? 'Records' : col);
@@ -385,30 +450,28 @@ window.__attioUi.mount(function(root, data) {
       });
       htr.appendChild(th);
     });
-    thead.appendChild(htr);
-    table.appendChild(thead);
+    thead.appendChild(htr); table.appendChild(thead);
 
     var tbody = el('tbody');
     filtered.forEach(function(row) {
       var tr = el('tr');
       var gtd = el('td');
       var wrap = el('div', 'bar-wrap');
-      wrap.appendChild(el('span', '', row.group));
+      wrap.appendChild(el('span', row.group === '(empty)' ? 'muted' : '', row.group));
       if (maxBar > 0) {
         var v = primaryMetric ? Number(row.metrics && row.metrics[primaryMetric]) : Number(row.count);
         var pct = Number.isFinite(v) && v > 0 ? Math.max(2, Math.round((v / maxBar) * 100)) : 0;
+        var share = totalPrimary > 0 && Number.isFinite(v) ? Math.round((v / totalPrimary) * 100) + '%' : '';
         var track = el('div', 'bar-track');
-        var fill = el('div', 'bar-fill');
-        fill.style.width = pct + '%';
+        var fill = el('div', 'bar-fill'); fill.style.width = pct + '%';
         track.appendChild(fill);
         wrap.appendChild(track);
+        if (share) wrap.appendChild(el('span', 'muted num', share));
       }
       gtd.appendChild(wrap);
       tr.appendChild(gtd);
       tr.appendChild(el('td', 'num', ui.formatNumber(row.count)));
-      metricKeys.forEach(function(k) {
-        tr.appendChild(el('td', 'num', ui.formatNumber(row.metrics ? row.metrics[k] : null)));
-      });
+      metricKeys.forEach(function(k) { tr.appendChild(el('td', 'num', ui.formatNumber(row.metrics ? row.metrics[k] : null))); });
       tbody.appendChild(tr);
     });
     table.appendChild(tbody);
@@ -416,17 +479,13 @@ window.__attioUi.mount(function(root, data) {
     ui.notifySize();
   }
 
-  search.addEventListener('input', function() {
-    filterText = search.value;
-    renderTable();
-  });
-
+  search.addEventListener('input', function() { filterText = search.value; renderTable(); });
   renderTable();
 });
 `;
 
 export function buildBriefingAppHtml(): string {
-  return wrapMcpAppHtml('Attio Record Briefing', BRIEFING_VIEW_JS);
+  return wrapMcpAppHtml('Attio Meeting Prep Briefing', BRIEFING_VIEW_JS);
 }
 
 export function buildMergeDiffAppHtml(): string {
@@ -434,5 +493,5 @@ export function buildMergeDiffAppHtml(): string {
 }
 
 export function buildReportAppHtml(): string {
-  return wrapMcpAppHtml('Attio Aggregate Report', REPORT_VIEW_JS);
+  return wrapMcpAppHtml('Attio Pipeline & Aggregate Report', REPORT_VIEW_JS);
 }

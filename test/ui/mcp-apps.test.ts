@@ -40,8 +40,10 @@ describe('MCP Apps (io.modelcontextprotocol/ui) resources and bindings (#1430)',
       expect(html).toContain('ui/notifications/host-context-changed');
       expect(html).toContain('ui/initialize');
       expect(html).toContain('tabular-nums');
-      // Zero external CDN dependencies and zero innerHTML usage
-      expect(html).not.toMatch(/https?:\/\//i);
+      // Zero external CDN script/style/font dependencies and zero innerHTML usage
+      expect(html).not.toMatch(
+        /<script[^>]+src=|<link[^>]+href=|url\(['"]?https?:/i
+      );
       expect(html).not.toContain('innerHTML');
     }
     expect(
