@@ -96,7 +96,7 @@ const ATTIO_MCP_ICON_SVG =
 
 const SERVER_INFO = {
   name: 'attio-mcp-server',
-  version: '2.4.0',
+  version: '2.5.0',
   icons: [
     {
       src: ATTIO_MCP_ICON_SVG,

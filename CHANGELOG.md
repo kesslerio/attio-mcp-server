@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-08
+
+**TL;DR for Users**: Expands `attio-mcp` to **107 canonical tools** with client-side aggregate reporting for all Attio plans (`reports_run`), ranked note & call-transcript search with opt-in RRF semantic rerank (`notes_search_content`, `transcripts_search`), Attio Webhooks CRUD (`webhooks_*`), Schema & Attribute Write Management (`attributes_*`, `attribute_options_*`, `attribute_statuses_*`), `MCP_DISABLE_DELETES` guardrail, and full MCP `2026-07-28` interactive capabilities (MCP Apps `ui://` views styled like Attio, Elicitation confirmations, Progress Notifications, Argument Completions & SVG icon, and Cloudflare Worker OAuth CIMD).
+
+### Added
+
+- **Attio-styled MCP Apps inline UI views (`io.modelcontextprotocol/ui`)** — serves 3 self-contained, zero-egress `ui://attio-mcp/*.html` resources (`briefing.html`, `merge-diff.html`, `report.html`) with automatic light/dark host theming, XSS-safe DOM rendering, interactive tabs/sorting/filtering/copy-ID controls, and `_meta.ui.resourceUri` bindings on `account_brief`, `deal_brief`, `person_brief`, `records_merge`, and `reports_run` (#1430)
+- **MCP Elicitation for interactive confirmations (`inputRequired` / `acceptedContent`)** — elicits native mid-call confirmation dialogs on elicitation-capable clients for `records_merge`, `records_batch_rollback`, and opt-in `MCP_ELICIT_DELETES=true` while preserving `dry_run` + `plan_fingerprint` fallback for headless agents and strict write-governance precedence (#1428)
+- **Cloudflare Worker OAuth Client ID Metadata Documents (CIMD)** — enables `clientIdMetadataDocumentEnabled: true` with `global_fetch_strictly_public` SSRF protection alongside DCR compatibility (#1431)
+- **MCP Progress Notifications (`notifications/progress`)** — honors client `_meta.progressToken` with monotonic, sanitized progress updates during multi-page `reports_run`, `notes_search_content`, and `transcripts_search` scans (#1432)
+- **MCP Argument Completions (`completion/complete`) & inline SVG server icon** — deterministic, zero-CRM-call prefix completions for prompt arguments and resource templates plus a crisp SVG icon on `SERVER_INFO` (#1433)
+- **Schema & Attribute Write Management (`attributes_create`, `attributes_update`, `attribute_options_create`, `attribute_options_update`, `attribute_statuses_create`, `attribute_statuses_update`)** — create and update attributes, select options, and pipeline statuses across objects and lists (#1426)
+- **Attio Webhooks CRUD (`webhooks_list`, `webhooks_get`, `webhooks_create`, `webhooks_update`, `webhooks_delete`)** — full `/v2/webhooks` management with UUID pre-validation, HTTPS target URL enforcement, signing-secret redaction, and `MCP_DISABLE_DELETES` integration (#1427)
+- **Ranked content & call-transcript search (`notes_search_content`, `transcripts_search`)** — Okapi BM25 lexical ranking + opt-in Reciprocal Rank Fusion (RRF) semantic rerank via OpenAI-compatible `/v1/embeddings` (Ollama, OpenAI, OpenRouter, LM Studio) or Cloudflare Workers `env.AI` binding, with speaker/timestamp attribution and honest truncation/partial-error reporting (#1423)
+- **Client-side aggregate reporting (`reports_run`)** — paginated `count`/`sum`/`avg`/`min`/`max` rollups with field or UTC date-bucket `group_by` across any Attio object or list on every Attio plan, with score-aware `429` backoff and honest truncation metadata (#1422)
+- **`MCP_DISABLE_DELETES` guardrail & `openWorldHint` annotations** — hides and blocks all dedicated delete tools (plus delete sub-operations in `records_batch` and `list_entries_manage`) at the MCP boundary while keeping create/update tools active, and sets `openWorldHint: false` on credential-free static tools (#1424)
+
+### Removed
+
+- **Retired Smithery runtime support and docs** — removed `src/smithery.ts`, `smithery.yaml`, `smithery.config.js`, and Smithery CLI guides following Smithery's October 31, 2026 shutdown (#1327, #1416)
+
 ## [2.4.0] - 2026-12-06
 
 **TL;DR for Users**: Reaches 100% public REST v2 parity with the official Attio MCP server (93 canonical tools) and expands autonomous-agent safety: adds custom-object `records_merge`, opt-in encrypted batch rollback snapshots (`records_batch_rollback`), email metadata + opt-in mailbox bridge (`emails_list_metadata`, `emails_search_bodies`, `emails_get_body`), read-only file lookup (`files_list`, `files_get`, `files_get_download`), Particle SQL (`sql_query`), meeting/call-recording writes, `PUT` multiselect overwrite, and `notes_update` append/prepend modes.
