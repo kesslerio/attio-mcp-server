@@ -15,6 +15,11 @@ import {
   withLogContext,
   OperationType,
 } from '@/utils/logger.js';
+import {
+  runWithProgressContext,
+  type ProgressNotifyFn,
+  type ProgressToken,
+} from '@/utils/mcp-progress.js';
 import { ServerContext } from '@/server/createServer.js';
 import { withGlobalContext } from '@/api/lazy-client.js';
 
@@ -231,11 +236,30 @@ export function registerToolHandlers(
             const normalizedRequest = normalizeToolRequest(
               request as CallToolRequest | LooseCallToolRequest
             );
-            const result = (await (context
-              ? withGlobalContext(context, async () =>
-                  executeToolRequest(normalizedRequest)
-                )
-              : executeToolRequest(normalizedRequest))) as CallToolResult;
+            const rawToken = (
+              request.params as { _meta?: { progressToken?: unknown } }
+            )?._meta?.progressToken;
+            const progressToken: ProgressToken | undefined =
+              typeof rawToken === 'string' || typeof rawToken === 'number'
+                ? rawToken
+                : undefined;
+            const notifyFn: ProgressNotifyFn | undefined =
+              typeof extra?.mcpReq?.notify === 'function'
+                ? (n) => extra.mcpReq.notify(n)
+                : undefined;
+
+            const execute = () =>
+              context
+                ? withGlobalContext(context, async () =>
+                    executeToolRequest(normalizedRequest)
+                  )
+                : executeToolRequest(normalizedRequest);
+
+            const result = (await runWithProgressContext(
+              progressToken,
+              notifyFn,
+              execute
+            )) as CallToolResult;
             return result;
           } catch (error: unknown) {
             if (error instanceof ProtocolError) throw error;

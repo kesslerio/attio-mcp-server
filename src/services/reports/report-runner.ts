@@ -10,6 +10,7 @@
 import { z } from 'zod';
 import { getLazyAttioClient } from '@/api/lazy-client.js';
 import { executeScoreAwarePaginatedListRead } from '@/api/operations/list-backoff.js';
+import { emitProgress } from '@/utils/mcp-progress.js';
 
 export const REPORTS_DEFAULT_MAX_RECORDS = 500;
 export const REPORTS_MAX_RECORDS_CAP = 2000;
@@ -562,6 +563,11 @@ export async function runAggregateReport(
 
     collected.push(...page);
     offset += page.length;
+    await emitProgress({
+      progress: collected.length,
+      total: input.max_records,
+      message: `Scanned ${collected.length} ${input.target_type} record(s) from ${input.target}`,
+    });
 
     if (page.length < requestLimit) {
       hasMore = false;
