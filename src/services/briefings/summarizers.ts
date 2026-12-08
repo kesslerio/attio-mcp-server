@@ -134,6 +134,21 @@ function extractCreatedAt(record: Record<string, unknown>): string | null {
   return firstStringValue(asRecord(record.values), 'created_at', ['value']);
 }
 
+function extractWebUrl(record: Record<string, unknown>): string | null {
+  return typeof record.web_url === 'string' &&
+    record.web_url.startsWith('https://')
+    ? record.web_url
+    : null;
+}
+
+function extractDaysInStage(values: Record<string, unknown>): number | null {
+  const entry = firstEntry(values, 'stage');
+  if (!entry || typeof entry.active_from !== 'string') return null;
+  const ms = Date.parse(entry.active_from);
+  if (Number.isNaN(ms)) return null;
+  return Math.max(0, Math.floor((Date.now() - ms) / 86_400_000));
+}
+
 export function summarizeCompany(raw: unknown): BriefCompanySummary {
   const record = asRecord(raw);
   const values = asRecord(record.values);
@@ -142,6 +157,7 @@ export function summarizeCompany(raw: unknown): BriefCompanySummary {
   const description = rawDesc
     ? truncateUntrustedText(rawDesc, MAX_DESCRIPTION_CHARS).text
     : null;
+  const webUrl = extractWebUrl(record);
 
   return {
     record_id: extractRecordId(record),
@@ -155,6 +171,7 @@ export function summarizeCompany(raw: unknown): BriefCompanySummary {
     ]),
     location: extractLocation(values),
     created_at: extractCreatedAt(record),
+    ...(webUrl ? { web_url: webUrl } : {}),
   };
 }
 
@@ -177,6 +194,9 @@ export function summarizePerson(raw: unknown): BriefPersonSummary {
         ? companyEntry.name
         : null;
 
+  const linkedin = firstStringValue(values, 'linkedin', ['value', 'url']);
+  const webUrl = extractWebUrl(record);
+
   return {
     record_id: extractRecordId(record),
     name: truncateUntrustedText(name, MAX_TITLE_CHARS).text,
@@ -190,12 +210,14 @@ export function summarizePerson(raw: unknown): BriefPersonSummary {
       'value',
     ]),
     job_title: firstStringValue(values, 'job_title'),
+    ...(linkedin ? { linkedin } : {}),
     company_name: companyName
       ? truncateUntrustedText(companyName, MAX_TITLE_CHARS).text
       : null,
     company_id: companyId,
     location: extractLocation(values),
     created_at: extractCreatedAt(record),
+    ...(webUrl ? { web_url: webUrl } : {}),
   };
 }
 
@@ -247,15 +269,20 @@ export function summarizeDeal(raw: unknown): BriefDealSummary {
   const values = asRecord(record.values);
   const name = firstStringValue(values, 'name') ?? 'Unnamed Deal';
 
+  const daysInStage = extractDaysInStage(values);
+  const webUrl = extractWebUrl(record);
+
   return {
     record_id: extractRecordId(record),
     name: truncateUntrustedText(name, MAX_TITLE_CHARS).text,
     stage: extractDealStage(values),
+    ...(daysInStage !== null ? { days_in_stage: daysInStage } : {}),
     value: extractDealValue(values),
     owner: extractDealOwner(values),
     associated_company_ids: extractReferenceIds(values, 'associated_company'),
     associated_people_ids: extractReferenceIds(values, 'associated_people'),
     created_at: extractCreatedAt(record),
+    ...(webUrl ? { web_url: webUrl } : {}),
   };
 }
 

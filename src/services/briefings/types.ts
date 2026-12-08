@@ -87,6 +87,7 @@ export const briefCompanySummarySchema = z.strictObject({
   categories: z.array(z.string()),
   location: z.string().nullable(),
   created_at: z.string().nullable(),
+  web_url: z.string().nullable().optional(),
 });
 
 export type BriefCompanySummary = z.infer<typeof briefCompanySummarySchema>;
@@ -97,10 +98,12 @@ export const briefPersonSummarySchema = z.strictObject({
   emails: z.array(z.string()),
   phones: z.array(z.string()),
   job_title: z.string().nullable(),
+  linkedin: z.string().nullable().optional(),
   company_name: z.string().nullable(),
   company_id: z.string().nullable(),
   location: z.string().nullable(),
   created_at: z.string().nullable(),
+  web_url: z.string().nullable().optional(),
 });
 
 export type BriefPersonSummary = z.infer<typeof briefPersonSummarySchema>;
@@ -109,11 +112,13 @@ export const briefDealSummarySchema = z.strictObject({
   record_id: z.string(),
   name: z.string(),
   stage: z.string().nullable(),
+  days_in_stage: z.number().int().nonnegative().nullable().optional(),
   value: z.union([z.number(), z.string()]).nullable(),
   owner: z.string().nullable(),
   associated_company_ids: z.array(z.string()),
   associated_people_ids: z.array(z.string()),
   created_at: z.string().nullable(),
+  web_url: z.string().nullable().optional(),
 });
 
 export type BriefDealSummary = z.infer<typeof briefDealSummarySchema>;

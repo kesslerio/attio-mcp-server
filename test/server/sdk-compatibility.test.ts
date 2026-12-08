@@ -97,6 +97,18 @@ describe.each([
             uri: 'attio://catalog/capabilities',
             mimeType: 'application/json',
           }),
+          expect.objectContaining({
+            uri: 'ui://attio-mcp/briefing.html',
+            mimeType: 'text/html;profile=mcp-app',
+          }),
+          expect.objectContaining({
+            uri: 'ui://attio-mcp/merge-diff.html',
+            mimeType: 'text/html;profile=mcp-app',
+          }),
+          expect.objectContaining({
+            uri: 'ui://attio-mcp/report.html',
+            mimeType: 'text/html;profile=mcp-app',
+          }),
         ]);
         await expect(
           client.callTool({ name: 'unknown-tool' })
