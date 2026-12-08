@@ -158,6 +158,8 @@ export const TOOL_NAME_MIGRATION = [
   // Power-user REST v2 tools (Issue #1379): no prior default name.
   { canonical: 'sql_query' },
   { canonical: 'reports_run' },
+  { canonical: 'notes_search_content' },
+  { canonical: 'transcripts_search' },
   { canonical: 'meetings_create' },
   { canonical: 'meetings_update' },
   { canonical: 'meetings_delete' },
@@ -300,6 +302,8 @@ export const TOOL_NAMES = {
   FILES_GET_DOWNLOAD: canonicalName('files_get_download'),
   SQL_QUERY: canonicalName('sql_query'),
   REPORTS_RUN: canonicalName('reports_run'),
+  NOTES_SEARCH_CONTENT: canonicalName('notes_search_content'),
+  TRANSCRIPTS_SEARCH: canonicalName('transcripts_search'),
   MEETINGS_CREATE: canonicalName('meetings_create'),
   MEETINGS_UPDATE: canonicalName('meetings_update'),
   MEETINGS_DELETE: canonicalName('meetings_delete'),

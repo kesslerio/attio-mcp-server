@@ -39,6 +39,12 @@ port = 8787
 # MCP_DISABLE_DELETES = "false"
 # Comma-separated global or object-scoped protected field slugs.
 # MCP_PROTECTED_FIELDS = "owner,companies.owner,deals.arr,people.consent_to_contact"
+# Optional semantic rerank for notes_search_content & transcripts_search (#1423):
+# [ai]
+# binding = "AI"
+# Or point at any OpenAI-compatible /v1/embeddings endpoint:
+# MCP_EMBEDDINGS_API_URL = "https://api.openai.com/v1/embeddings"
+# MCP_EMBEDDINGS_MODEL = "text-embedding-3-small"
 
 # KV namespace for @cloudflare/workers-oauth-provider (grants, encrypted props,
 # tokens, DCR clients). If OAUTH_KV is not separately bound, the Worker falls

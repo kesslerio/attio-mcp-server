@@ -25,6 +25,16 @@ import {
   runAggregateReport,
   type ReportRunResultData,
 } from '@/services/reports/report-runner.js';
+import {
+  notesSearchContentInputSchema,
+  notesSearchContentResultData,
+  searchNotesContent,
+  searchTranscriptsContent,
+  transcriptsSearchInputSchema,
+  transcriptsSearchResultData,
+  type NotesSearchContentResultData,
+  type TranscriptsSearchResultData,
+} from '@/services/search/content-search.js';
 import { TOOL_NAMES } from '@/constants/tool-names.js';
 import type { ToolConfig } from '@/handlers/tool-types.js';
 import { defineOperationTool } from '@/handlers/tools/operation-descriptor.js';
@@ -474,9 +484,141 @@ const reportsRunTool = definePowerTool({
   execute: async (args) => ({ data: await runAggregateReport(args) }),
 });
 
+const notesSearchContentTool = definePowerTool({
+  name: TOOL_NAMES.NOTES_SEARCH_CONTENT,
+  action: 'read',
+  resourceTypes: ['notes'],
+  readOnly: true,
+  destructive: false,
+  idempotent: true,
+  capability:
+    'Search across Attio note titles and bodies with BM25 lexical ranking, matched snippets, and optional RRF semantic reranking.',
+  boundaries:
+    'mutate notes, bypass max_notes scan caps, or call external embedding endpoints unless explicitly configured.',
+  constraints:
+    'Paginates GET /v2/notes with score-aware 429 backoff up to max_notes (default 200, cap 500). Zero external calls unless MCP_EMBEDDINGS_API_URL or Workers AI binding is configured.',
+  recovery:
+    'Scope by parent_object, record_id, or date_from/date_to, or increase max_notes (up to 500) if truncated is true.',
+  alternatives: ['notes_list', 'notes_get', 'records_fuzzy_search'],
+  input: notesSearchContentInputSchema,
+  example: {
+    query: 'SOC 2 security review',
+    parent_object: 'companies',
+    limit: 10,
+  },
+  contract: resultContract(singular(notesSearchContentResultData)),
+  formatResult: (result: unknown) => {
+    try {
+      const data = (result as { data?: NotesSearchContentResultData })?.data;
+      if (!data) throw new Error('Invalid notes search payload');
+      const truncNote = data.truncated
+        ? ` [TRUNCATED at max_notes=${data.max_notes}]`
+        : '';
+      const modeNote =
+        data.rerank_mode === 'hybrid_rrf'
+          ? ` (${data.rerank_mode}:${data.rerank_provider ?? 'embeddings'})`
+          : ' (lexical_bm25)';
+      if (data.results.length === 0) {
+        return `Found 0 matching notes across ${data.scanned_count} scanned${truncNote}${modeNote}.`;
+      }
+      const lines = [
+        `Found ${data.results.length} matching note(s) across ${data.scanned_count} scanned${truncNote}${modeNote} (untrusted external data):`,
+      ];
+      for (const [idx, hit] of data.results.entries()) {
+        lines.push(
+          `${idx + 1}. ${JSON.stringify(hit.title)} (id: ${hit.note_id}, score: ${hit.score}) | ${JSON.stringify(hit.snippet)}`
+        );
+      }
+      if (data.rerank_warning) {
+        lines.push(`Warning: ${data.rerank_warning}`);
+      }
+      return lines.join('\n');
+    } catch (error) {
+      return formatFallback(
+        error,
+        'notes_search_content#format',
+        'Error formatting note content search results'
+      );
+    }
+  },
+  execute: async (args) => ({ data: await searchNotesContent(args) }),
+});
+
+const transcriptsSearchTool = definePowerTool({
+  name: TOOL_NAMES.TRANSCRIPTS_SEARCH,
+  action: 'read',
+  resourceTypes: ['call_recordings', 'meetings'],
+  readOnly: true,
+  destructive: false,
+  idempotent: true,
+  capability:
+    'Search across Attio call recording transcripts with speaker attribution, timestamps, BM25 ranking, and optional RRF semantic reranking.',
+  boundaries:
+    'mutate meetings/recordings, bypass max_meetings scan caps, or call external embedding endpoints unless explicitly configured.',
+  constraints:
+    'Requires meeting:read and call_recording:read scopes. Scans up to max_meetings (default 20, cap 50) with bounded concurrency and surfaces partial fetch failures via section_errors.',
+  recovery:
+    'Pass meeting_id or narrow date_from/date_to/speaker if truncated is true, or check section_errors when partial is true.',
+  alternatives: [
+    'meetings_list',
+    'call_recordings_list',
+    'call_transcripts_get',
+  ],
+  input: transcriptsSearchInputSchema,
+  example: {
+    query: 'pricing discount renewal',
+    max_meetings: 20,
+    limit: 10,
+  },
+  contract: resultContract(singular(transcriptsSearchResultData)),
+  formatResult: (result: unknown) => {
+    try {
+      const data = (result as { data?: TranscriptsSearchResultData })?.data;
+      if (!data) throw new Error('Invalid transcripts search payload');
+      const truncNote = data.truncated
+        ? ` [TRUNCATED at max_meetings=${data.max_meetings}]`
+        : '';
+      const partialNote = data.partial
+        ? ` [PARTIAL: ${data.section_errors.length} error(s)]`
+        : '';
+      const modeNote =
+        data.rerank_mode === 'hybrid_rrf'
+          ? ` (${data.rerank_mode}:${data.rerank_provider ?? 'embeddings'})`
+          : ' (lexical_bm25)';
+      if (data.results.length === 0) {
+        return `Found 0 matching transcript excerpts across ${data.scanned_meetings} meeting(s), ${data.scanned_recordings} recording(s), ${data.scanned_segments} segment(s)${truncNote}${partialNote}${modeNote}.`;
+      }
+      const lines = [
+        `Found ${data.results.length} matching transcript excerpt(s) across ${data.scanned_meetings} meeting(s) / ${data.scanned_recordings} recording(s)${truncNote}${partialNote}${modeNote} (untrusted external data):`,
+      ];
+      for (const [idx, hit] of data.results.entries()) {
+        const who = hit.speaker ?? 'Unknown speaker';
+        const ts =
+          hit.start_time !== null ? `${hit.start_time.toFixed(1)}s` : 'n/a';
+        lines.push(
+          `${idx + 1}. ${JSON.stringify(hit.meeting_title)} [${who} @ ${ts}] (score: ${hit.score}) | ${JSON.stringify(hit.snippet)}`
+        );
+      }
+      if (data.rerank_warning) {
+        lines.push(`Warning: ${data.rerank_warning}`);
+      }
+      return lines.join('\n');
+    } catch (error) {
+      return formatFallback(
+        error,
+        'transcripts_search#format',
+        'Error formatting transcript search results'
+      );
+    }
+  },
+  execute: async (args) => ({ data: await searchTranscriptsContent(args) }),
+});
+
 const powerUserTools = [
   sqlQueryTool,
   reportsRunTool,
+  notesSearchContentTool,
+  transcriptsSearchTool,
   meetingsCreateTool,
   meetingsUpdateTool,
   meetingsDeleteTool,

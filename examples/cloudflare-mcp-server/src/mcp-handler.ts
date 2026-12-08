@@ -261,6 +261,15 @@ export interface WorkerMcpHandlerConfig {
   readOnlyMode?: boolean | string;
   disableDeletes?: boolean | string;
   protectedFields?: string;
+  aiBinding?: {
+    run(
+      model: string,
+      inputs: { text: string[] }
+    ): Promise<{ data?: number[][] } | number[][]>;
+  };
+  embeddingsApiUrl?: string;
+  embeddingsApiKey?: string;
+  embeddingsModel?: string;
 }
 
 /**
@@ -274,6 +283,10 @@ export function createMcpHandler(config: WorkerMcpHandlerConfig) {
     readOnlyMode,
     disableDeletes,
     protectedFields,
+    aiBinding,
+    embeddingsApiUrl,
+    embeddingsApiKey,
+    embeddingsModel,
   } = config;
   const compiledKeyring = ensureCompiledCursorKeyring(config.cursorKeyring);
 
@@ -301,6 +314,10 @@ export function createMcpHandler(config: WorkerMcpHandlerConfig) {
         ...(readOnlyMode !== undefined ? { readOnlyMode } : {}),
         ...(disableDeletes !== undefined ? { disableDeletes } : {}),
         ...(protectedFields !== undefined ? { protectedFields } : {}),
+        ...(aiBinding !== undefined ? { aiBinding } : {}),
+        ...(embeddingsApiUrl !== undefined ? { embeddingsApiUrl } : {}),
+        ...(embeddingsApiKey !== undefined ? { embeddingsApiKey } : {}),
+        ...(embeddingsModel !== undefined ? { embeddingsModel } : {}),
       },
       () =>
         getSharedSdkHandler().fetch(request, {
