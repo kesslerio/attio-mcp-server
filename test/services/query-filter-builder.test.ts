@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildCompanyQueryFilters,
   buildPeopleQueryFilters,
-} from '@/services/search-strategies/query-filter-builder.js';
+} from '@/services/search/strategies/query-filter-builder.js';
 import { MatchType } from '@/handlers/tool-configs/universal/types.js';
 
 const findFilter = (

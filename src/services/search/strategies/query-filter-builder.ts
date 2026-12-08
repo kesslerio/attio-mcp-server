@@ -1,6 +1,6 @@
 import { parseQuery } from '@api/operations/query-parser.js';
 import { ListEntryFilter, ListEntryFilters } from '@api/operations/types.js';
-import { MatchType } from '../../handlers/tool-configs/universal/types.js';
+import { MatchType } from '@/handlers/tool-configs/universal/types.js';
 
 /**
  * Maps attribute slugs to their filterable property names for explicit operator filtering.

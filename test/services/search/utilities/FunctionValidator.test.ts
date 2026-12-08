@@ -4,11 +4,11 @@
  */
 
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { ensureFunctionAvailability } from '../../../src/services/search-utilities/FunctionValidator.js';
-import * as logger from '../../../src/utils/logger.js';
+import { ensureFunctionAvailability } from '@/services/search/utilities/FunctionValidator.js';
+import * as logger from '@/utils/logger.js';
 
 // Mock logger
-vi.mock('../../../src/utils/logger.js', () => ({
+vi.mock('@/utils/logger.js', () => ({
   debug: vi.fn(),
   error: vi.fn(),
 }));

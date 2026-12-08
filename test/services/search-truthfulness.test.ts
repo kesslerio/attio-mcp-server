@@ -13,9 +13,9 @@ import { advancedSearchConfig } from '@/handlers/tool-configs/universal/operatio
 import { searchRecordsConfig } from '@/handlers/tool-configs/universal/core/search-operations.js';
 import { createSecureToolErrorResult } from '@/utils/secure-error-handler.js';
 
-import { CompanySearchStrategy } from '@/services/search-strategies/CompanySearchStrategy.js';
-import { PeopleSearchStrategy } from '@/services/search-strategies/PeopleSearchStrategy.js';
-import { DealSearchStrategy } from '@/services/search-strategies/DealSearchStrategy.js';
+import { CompanySearchStrategy } from '@/services/search/strategies/CompanySearchStrategy.js';
+import { PeopleSearchStrategy } from '@/services/search/strategies/PeopleSearchStrategy.js';
+import { DealSearchStrategy } from '@/services/search/strategies/DealSearchStrategy.js';
 import { CompanyMockFactory } from '@test/utils/mock-factories/CompanyMockFactory.js';
 import { PersonMockFactory } from '@test/utils/mock-factories/PersonMockFactory.js';
 import { ListMockFactory } from '@test/utils/mock-factories/ListMockFactory.js';

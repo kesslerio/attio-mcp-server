@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { scoreAndRank } from '@/services/search-utilities/SearchScorer.js';
+import { scoreAndRank } from '@/services/search/utilities/SearchScorer.js';
 describe('SearchScorer', () => {
   it('ranks exact domain matches highest', () => {
     const query = 'olivebranchclinic.org';

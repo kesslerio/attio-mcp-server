@@ -14,7 +14,7 @@ import {
   SearchStrategyParams,
   StrategyDependencies,
   TimeframeParams,
-} from '@/services/search-strategies/interfaces.js';
+} from '@/services/search/strategies/interfaces.js';
 
 /**
  * Abstract base class for search strategies

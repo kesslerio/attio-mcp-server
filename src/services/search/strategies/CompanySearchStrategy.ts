@@ -1,6 +1,6 @@
 /**
- * People search strategy implementation
- * Issue #574: Extract people search logic from UniversalSearchService
+ * Company search strategy implementation
+ * Issue #574: Extract company search logic from UniversalSearchService
  */
 
 import {
@@ -10,25 +10,24 @@ import {
   UniversalResourceType,
 } from '@/handlers/tool-configs/universal/types.js';
 import { FilterValidationError } from '@/errors/api-errors.js';
-import { BaseSearchStrategy } from '@/services/search-strategies/BaseSearchStrategy.js';
+import { BaseSearchStrategy } from '@/services/search/strategies/BaseSearchStrategy.js';
 import type {
   SearchStrategyParams,
   StrategyDependencies,
-} from '@/services/search-strategies/interfaces.js';
-import { buildPeopleQueryFilters } from '@/services/search-strategies/query-filter-builder.js';
+} from '@/services/search/strategies/interfaces.js';
+import { buildCompanyQueryFilters } from '@/services/search/strategies/query-filter-builder.js';
 import type { UniversalRecordResult } from '@/types/attio.js';
-import { createScopedLogger } from '../../utils/logger.js';
 
 /**
- * Search strategy for people with advanced filtering, name/email search, and content search
+ * Search strategy for companies with advanced filtering and content search
  */
-export class PeopleSearchStrategy extends BaseSearchStrategy {
+export class CompanySearchStrategy extends BaseSearchStrategy {
   constructor(dependencies: StrategyDependencies) {
     super(dependencies);
   }
 
   getResourceType(): string {
-    return UniversalResourceType.PEOPLE;
+    return UniversalResourceType.COMPANIES;
   }
 
   supportsAdvancedFiltering(): boolean {
@@ -81,27 +80,24 @@ export class PeopleSearchStrategy extends BaseSearchStrategy {
   }
 
   /**
-   * Search people using advanced filters
+   * Search companies using advanced filters
    */
   private async searchWithFilters(
     filters: Record<string, unknown>,
     limit?: number,
     offset?: number
   ): Promise<UniversalRecordResult[]> {
-    if (!this.dependencies.paginatedSearchFunction) {
-      throw new Error('People search function not available');
+    if (!this.dependencies.advancedSearchFunction) {
+      throw new Error('Companies advanced search function not available');
     }
 
     try {
       // FilterValidationError will bubble up naturally from searchFn, including for invalid empty filters
-      const paginatedResult = await this.dependencies.paginatedSearchFunction(
+      return await this.dependencies.advancedSearchFunction(
         filters,
-        {
-          limit,
-          offset,
-        }
+        limit,
+        offset
       );
-      return paginatedResult.results;
     } catch (error: unknown) {
       // Let FilterValidationError bubble up for proper error handling
       if (error instanceof FilterValidationError) {
@@ -112,7 +108,7 @@ export class PeopleSearchStrategy extends BaseSearchStrategy {
   }
 
   /**
-   * Search people with a text query
+   * Search companies with a text query
    */
   private async searchWithQuery(
     query: string,
@@ -123,8 +119,8 @@ export class PeopleSearchStrategy extends BaseSearchStrategy {
     limit?: number,
     offset?: number
   ): Promise<UniversalRecordResult[]> {
-    if (!this.dependencies.paginatedSearchFunction) {
-      throw new Error('People search function not available');
+    if (!this.dependencies.advancedSearchFunction) {
+      throw new Error('Companies search function not available');
     }
 
     // Handle different search types
@@ -140,14 +136,14 @@ export class PeopleSearchStrategy extends BaseSearchStrategy {
     } else {
       // For simple text queries without special fields/filters,
       // use searchObject which includes fast path optimization
-      const { searchObject } = await import('../../api/operations/search.js');
-      const { ResourceType } = await import('../../types/attio.js');
+      const { searchObject } = await import('@/api/operations/search.js');
+      const { ResourceType } = await import('@/types/attio.js');
 
       // Calculate total records needed: offset + limit
       const start = offset || 0;
       const effectiveLimit = limit ? start + limit : undefined;
 
-      const results = await searchObject(ResourceType.PEOPLE, query, {
+      const results = await searchObject(ResourceType.COMPANIES, query, {
         limit: effectiveLimit,
       });
 
@@ -158,64 +154,54 @@ export class PeopleSearchStrategy extends BaseSearchStrategy {
   }
 
   /**
-   * Search people without any query or filters
+   * Search companies without any query or filters
    */
   private async searchWithoutQuery(
     limit?: number,
     offset?: number
   ): Promise<UniversalRecordResult[]> {
-    if (!this.dependencies.paginatedSearchFunction) {
-      throw new Error('People search function not available');
+    if (!this.dependencies.advancedSearchFunction) {
+      throw new Error('Companies search function not available');
     }
 
     return this.handleEmptyFilters(
-      async (filters, limitArg, offsetArg) => {
-        const paginatedResult = await this.dependencies
-          .paginatedSearchFunction!(filters, {
-          limit: limitArg,
-          offset: offsetArg,
-        });
-        return paginatedResult.results;
-      },
+      this.dependencies.advancedSearchFunction,
       limit,
       offset
     );
   }
 
   /**
-   * Search people by email address
+   * Search companies by domain
    */
-  private async searchByEmail(
+  private async searchByDomain(
     query: string,
     limit?: number,
     offset?: number
   ): Promise<UniversalRecordResult[]> {
-    const emailFilters = {
+    const domainFilters = {
       filters: [
         {
-          attribute: { slug: 'email_addresses' },
+          attribute: { slug: 'domains' },
           condition: 'contains',
           value: query,
         },
       ],
     };
 
-    if (!this.dependencies.paginatedSearchFunction) {
-      throw new Error('People search function not available');
+    if (!this.dependencies.advancedSearchFunction) {
+      throw new Error('Companies search function not available');
     }
 
-    const paginatedResult = await this.dependencies.paginatedSearchFunction(
-      emailFilters,
-      {
-        limit,
-        offset,
-      }
+    return await this.dependencies.advancedSearchFunction(
+      domainFilters,
+      limit,
+      offset
     );
-    return paginatedResult.results;
   }
 
   /**
-   * Search people by content across multiple fields
+   * Search companies by content across multiple fields
    */
   private async searchByContent(
     query: string,
@@ -225,11 +211,11 @@ export class PeopleSearchStrategy extends BaseSearchStrategy {
     limit?: number,
     offset?: number
   ): Promise<UniversalRecordResult[]> {
-    // Default content fields for people
+    // Default content fields for companies
     const searchFields =
       fields && fields.length > 0
         ? fields
-        : ['name', 'notes', 'email_addresses', 'job_title'];
+        : ['name', 'description', 'notes', 'domains'];
 
     const contentFilters = this.createContentFilters(
       query,
@@ -237,64 +223,39 @@ export class PeopleSearchStrategy extends BaseSearchStrategy {
       matchType
     );
 
-    if (!this.dependencies.paginatedSearchFunction) {
-      throw new Error('People search function not available');
+    if (!this.dependencies.advancedSearchFunction) {
+      throw new Error('Companies search function not available');
     }
 
-    const paginatedResult = await this.dependencies.paginatedSearchFunction(
+    const results = await this.dependencies.advancedSearchFunction(
       contentFilters,
-      {
-        limit,
-        offset,
-      }
+      limit,
+      offset
     );
 
     // Apply relevance ranking if requested
-    const results = this.applyRelevanceRanking(
-      paginatedResult.results,
-      query,
-      searchFields,
-      sort
-    );
-    return results;
+    return this.applyRelevanceRanking(results, query, searchFields, sort);
   }
 
   /**
-   * Search people by name and email (basic search)
+   * Search companies by name only
    */
-  private async searchByNameAndEmail(
+  private async searchByName(
     query: string,
     matchType: MatchType = MatchType.PARTIAL,
     limit?: number,
     offset?: number
   ): Promise<UniversalRecordResult[]> {
-    const nameEmailFilters = {
-      filters: [
-        {
-          attribute: { slug: 'name' },
-          condition: matchType === MatchType.EXACT ? 'equals' : 'contains',
-          value: query,
-        },
-        {
-          attribute: { slug: 'email_addresses' },
-          condition: matchType === MatchType.EXACT ? 'equals' : 'contains',
-          value: query,
-        },
-      ],
-      matchAny: true, // Use OR logic to match either name or email
-    };
+    const nameFilters = this.createNameFilters(query, matchType);
 
-    if (!this.dependencies.paginatedSearchFunction) {
-      throw new Error('People search function not available');
+    if (!this.dependencies.advancedSearchFunction) {
+      throw new Error('Companies search function not available');
     }
 
-    const paginatedResult = await this.dependencies.paginatedSearchFunction(
-      nameEmailFilters,
-      {
-        limit,
-        offset,
-      }
+    return await this.dependencies.advancedSearchFunction(
+      nameFilters,
+      limit,
+      offset
     );
-    return paginatedResult.results;
   }
 }

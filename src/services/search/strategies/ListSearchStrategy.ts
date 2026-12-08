@@ -11,12 +11,12 @@ import {
   SortType,
   UniversalResourceType,
 } from '@/handlers/tool-configs/universal/types.js';
-import { SearchUtilities } from '@/services/search-utilities/SearchUtilities.js';
-import { BaseSearchStrategy } from '@/services/search-strategies/BaseSearchStrategy.js';
+import { SearchUtilities } from '@/services/search/utilities/SearchUtilities.js';
+import { BaseSearchStrategy } from '@/services/search/strategies/BaseSearchStrategy.js';
 import type {
   SearchStrategyParams,
   StrategyDependencies,
-} from '@/services/search-strategies/interfaces.js';
+} from '@/services/search/strategies/interfaces.js';
 
 // Import guard functions
 import { shouldUseMockData } from '@/services/create/index.js';

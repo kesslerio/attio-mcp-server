@@ -16,7 +16,7 @@ import {
   UniversalSearchParams,
   SearchType,
 } from '@/handlers/tool-configs/universal/types.js';
-import { SearchUtilities } from '@/services/search-utilities/SearchUtilities.js';
+import { SearchUtilities } from '@/services/search/utilities/SearchUtilities.js';
 import type { UniversalRecordResult } from '@/types/attio.js';
 import { safeJsonStringify } from '@/utils/json-serializer.js';
 

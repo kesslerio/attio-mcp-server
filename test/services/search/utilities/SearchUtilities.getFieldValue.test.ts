@@ -3,8 +3,8 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { SearchUtilities } from '../../../src/services/search-utilities/SearchUtilities.js';
-import { AttioRecord } from '../../../src/types/attio.js';
+import { SearchUtilities } from '@/services/search/utilities/SearchUtilities.js';
+import { AttioRecord } from '@/types/attio.js';
 
 describe('SearchUtilities.getFieldValue', () => {
   it('returns string value directly', () => {

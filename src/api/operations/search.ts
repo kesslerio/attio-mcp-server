@@ -22,7 +22,7 @@ import {
   ListRequestBody,
 } from '@shared-types/api-operations.js';
 import { LRUCache } from 'lru-cache';
-import { scoreAndRank } from '@/services/search-utilities/SearchScorer.js';
+import { scoreAndRank } from '@/services/search/utilities/SearchScorer.js';
 import { createScopedLogger } from '@/utils/logger.js';
 import { ResultEncodingError } from '@/handlers/tools/result-contract.js';
 

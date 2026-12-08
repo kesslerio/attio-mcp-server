@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { PeopleSearchStrategy } from '@/services/search-strategies/PeopleSearchStrategy.js';
+import { PeopleSearchStrategy } from '@/services/search/strategies/PeopleSearchStrategy.js';
 import {
   MatchType,
   SearchType,
