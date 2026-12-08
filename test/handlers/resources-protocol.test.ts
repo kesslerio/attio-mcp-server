@@ -170,6 +170,18 @@ describe('resource protocol boundary', () => {
         name: 'capabilities',
         mimeType: 'application/json',
       }),
+      expect.objectContaining({
+        uri: 'ui://attio-mcp/briefing.html',
+        mimeType: 'text/html;profile=mcp-app',
+      }),
+      expect.objectContaining({
+        uri: 'ui://attio-mcp/merge-diff.html',
+        mimeType: 'text/html;profile=mcp-app',
+      }),
+      expect.objectContaining({
+        uri: 'ui://attio-mcp/report.html',
+        mimeType: 'text/html;profile=mcp-app',
+      }),
     ]);
     expect(result).not.toHaveProperty('nextCursor');
     expect(api.get).not.toHaveBeenCalled();
@@ -416,6 +428,9 @@ describe('resource credential boundary', () => {
       const listResult = await denied.client.listResources();
       expect(listResult.resources.map((r) => r.uri)).toEqual([
         STATIC_CAPABILITIES_RESOURCE_URI,
+        'ui://attio-mcp/briefing.html',
+        'ui://attio-mcp/merge-diff.html',
+        'ui://attio-mcp/report.html',
       ]);
 
       const readResult = await denied.client.readResource({

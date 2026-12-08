@@ -412,7 +412,12 @@ describe('protocol 2026-07-28 raw stdio wire contract', () => {
     const resourceUris = (
       resourcesList.result?.resources as Array<{ uri: string }>
     ).map((r) => r.uri);
-    expect(resourceUris).toEqual(['attio://catalog/capabilities']);
+    expect(resourceUris).toEqual([
+      'attio://catalog/capabilities',
+      'ui://attio-mcp/briefing.html',
+      'ui://attio-mcp/merge-diff.html',
+      'ui://attio-mcp/report.html',
+    ]);
 
     // resources/read on static catalog URI (public, 60s TTL, zero CRM calls)
     const staticCatalogRead = await client.request(6, 'resources/read', {

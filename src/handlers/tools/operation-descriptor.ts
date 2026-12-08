@@ -7,6 +7,7 @@ import {
   formatCapabilityGuidance,
   type CapabilityGuidance,
 } from '@/handlers/tools/standards/index.js';
+import { TOOL_UI_RESOURCE_URI } from '@/ui/index.js';
 
 /** Define facts beside a tool's schema, with no independently authored hints. */
 export function defineOperationTool<
@@ -54,9 +55,19 @@ export function projectOperationTool(
 ): Tool {
   const { facts, ...tool } = descriptor;
   const guidance = permittedOperationGuidance(descriptor, permitted);
+  const uiResourceUri = TOOL_UI_RESOURCE_URI[descriptor.name];
+  const existingMeta = (tool as { _meta?: Record<string, unknown> })._meta;
   return {
     ...tool,
     ...(guidance ? { description: formatCapabilityGuidance(guidance) } : {}),
+    ...(uiResourceUri
+      ? {
+          _meta: {
+            ...existingMeta,
+            ui: { resourceUri: uiResourceUri },
+          },
+        }
+      : {}),
     annotations: {
       openWorldHint: true,
       ...tool.annotations,

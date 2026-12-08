@@ -31,6 +31,12 @@ import {
   NON_CACHEABLE_HINT,
   STATIC_CACHEABLE_HINT,
 } from '@/utils/mcp-discovery.js';
+import {
+  getMcpAppResourceHtml,
+  isMcpAppResourceUri,
+  MCP_APP_MIME_TYPE,
+  MCP_APP_RESOURCES,
+} from '@/ui/index.js';
 
 /**
  * Registers resource-related request handlers with the server
@@ -86,6 +92,28 @@ export function registerResourceHandlers(
     async (request, extra): Promise<ReadResourceResult> => {
       try {
         const uri = request.params.uri;
+
+        if (isMcpAppResourceUri(uri)) {
+          const html = getMcpAppResourceHtml(uri)!;
+          const descriptor = MCP_APP_RESOURCES.find((r) => r.uri === uri);
+          const result: ReadResourceResult = {
+            contents: [
+              {
+                uri,
+                text: html,
+                mimeType: MCP_APP_MIME_TYPE,
+                ...(descriptor ? { _meta: descriptor._meta } : {}),
+              },
+            ],
+          };
+          if (isModernRequest(extra)) {
+            return isNonCacheableModernRequest(extra)
+              ? { ...result, ...NON_CACHEABLE_HINT }
+              : { ...result, ...STATIC_CACHEABLE_HINT };
+          }
+          return result;
+        }
+
         let target: ParsedResourceTarget;
         try {
           target = parseResourceTarget(uri);
