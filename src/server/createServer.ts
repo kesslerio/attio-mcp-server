@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { registerResourceHandlers } from '@/handlers/resources.js';
 import { registerToolHandlers } from '@/handlers/tools/index.js';
 import { registerPromptHandlers } from '@/prompts/handlers.js';
+import { registerCompletionHandlers } from '@/handlers/completions.js';
 import { setGlobalContext } from '@/api/lazy-client.js';
 import {
   ensureCompiledCursorKeyring,
@@ -87,10 +88,23 @@ export const configSchema = z.object({
   debug: z.boolean().default(false).describe('Enable verbose logging'),
 });
 
+const ATTIO_MCP_ICON_SVG =
+  'data:image/svg+xml,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#111827"/><path d="M18 46L32 16l14 30h-7.5l-6.5-14.5L25.5 46H18z" fill="#FFFFFF"/></svg>'
+  );
+
 const SERVER_INFO = {
   name: 'attio-mcp-server',
   version: '2.4.0',
-} as const;
+  icons: [
+    {
+      src: ATTIO_MCP_ICON_SVG,
+      mimeType: 'image/svg+xml',
+      sizes: ['any'],
+    },
+  ],
+};
 
 /**
  * Per-operation cache hints for protocol revision 2026-07-28.
@@ -177,6 +191,7 @@ export function createServer(context?: ServerContext) {
       resources: {},
       tools: {},
       prompts: {},
+      completions: {},
     },
     cacheHints: SERVER_CACHE_HINTS,
   });
@@ -187,6 +202,7 @@ export function createServer(context?: ServerContext) {
   registerResourceHandlers(mcpServer, ctx);
   registerToolHandlers(mcpServer, ctx);
   registerPromptHandlers(mcpServer, ctx);
+  registerCompletionHandlers(mcpServer);
 
   const duration = Date.now() - startTime;
   logger.info('Server created', {
