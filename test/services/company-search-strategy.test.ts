@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { CompanySearchStrategy } from '@/services/search-strategies/CompanySearchStrategy.js';
+import { CompanySearchStrategy } from '@/services/search/strategies/CompanySearchStrategy.js';
 import {
   MatchType,
   SearchType,

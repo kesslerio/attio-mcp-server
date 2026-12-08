@@ -5,7 +5,7 @@
 
 import type { UniversalRecordResult } from '@/types/attio.js';
 import { isAttioRecord } from '@/types/attio.js';
-import type { TimeframeParams } from '@/services/search-strategies/interfaces.js';
+import type { TimeframeParams } from '@/services/search/strategies/interfaces.js';
 
 /**
  * Interfaces for type safety improvements (Issue #598)

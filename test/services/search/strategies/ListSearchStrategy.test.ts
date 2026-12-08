@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { ListSearchStrategy } from '@/services/search-strategies/ListSearchStrategy.js';
+import { ListSearchStrategy } from '@/services/search/strategies/ListSearchStrategy.js';
 import { AttioList } from '@/types/attio.js';
 
 describe('ListSearchStrategy - workspace_id prioritization', () => {

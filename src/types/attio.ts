@@ -321,7 +321,7 @@ export type UniversalRecord = AttioRecord | AttioList;
  * Use UniversalRecord for code that needs to handle both records and lists.
  *
  * @see Issue #1068 - Fix universal tools list format
- * @see src/services/search-strategies/ListSearchStrategy.ts
+ * @see src/services/search/strategies/ListSearchStrategy.ts
  */
 export type AttioListRecord = AttioRecord & {
   id: AttioRecord['id'] & {

@@ -15,9 +15,9 @@ import {
   ListSearchStrategy,
   NoteSearchStrategy,
   StrategyDependencies,
-} from '@/services/search-strategies/index.js';
-import { SearchUtilities } from '@/services/search-utilities/SearchUtilities.js';
-import { ensureFunctionAvailability } from '@/services/search-utilities/FunctionValidator.js';
+} from '@/services/search/strategies/index.js';
+import { SearchUtilities } from '@/services/search/utilities/SearchUtilities.js';
+import { ensureFunctionAvailability } from '@/services/search/utilities/FunctionValidator.js';
 import { advancedSearchCompanies } from '@/objects/companies/index.js';
 import { advancedSearchPeople } from '@/objects/people/index.js';
 import { advancedSearchDeals } from '@/objects/deals/index.js';

@@ -10,7 +10,7 @@ vi.mock('@api/operations/search.js', () => ({
   searchObject: vi.fn(),
 }));
 
-import { CompanySearchStrategy } from '@services/search-strategies/CompanySearchStrategy.js';
+import { CompanySearchStrategy } from '@/services/search/strategies/CompanySearchStrategy.js';
 import {
   SearchType,
   MatchType,
@@ -18,7 +18,7 @@ import {
   UniversalResourceType,
 } from '@handlers/tool-configs/universal/types.js';
 import { AttioRecord } from '@shared-types/attio.js';
-import { StrategyDependencies } from '@services/search-strategies/interfaces.js';
+import { StrategyDependencies } from '@/services/search/strategies/interfaces.js';
 import { FilterValidationError } from '@errors/api-errors.js';
 import { searchObject } from '@api/operations/search.js';
 

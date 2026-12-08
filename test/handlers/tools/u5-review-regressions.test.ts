@@ -14,9 +14,9 @@ import { searchByContentConfig } from '@/handlers/tool-configs/universal/operati
 import { searchByRelationshipConfig } from '@/handlers/tool-configs/universal/operations/relationship-search.js';
 import { searchRecordsConfig } from '@/handlers/tool-configs/universal/core/search-operations.js';
 import { listTasks as listTaskInventory } from '@/api/operations/tasks.js';
-import { TaskSearchStrategy } from '@/services/search-strategies/TaskSearchStrategy.js';
+import { TaskSearchStrategy } from '@/services/search/strategies/TaskSearchStrategy.js';
 import { StrategyFactory } from '@/services/search/StrategyFactory.js';
-import { NoteSearchStrategy } from '@/services/search-strategies/NoteSearchStrategy.js';
+import { NoteSearchStrategy } from '@/services/search/strategies/NoteSearchStrategy.js';
 import { handleGetListsOperation } from '@/handlers/tools/dispatcher/operations/lists.js';
 import { advancedSearchConfig } from '@/handlers/tool-configs/universal/operations/advanced-search.js';
 import { searchByTimeframeConfig } from '@/handlers/tool-configs/universal/operations/timeframe-search.js';

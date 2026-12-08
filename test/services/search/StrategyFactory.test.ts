@@ -8,7 +8,7 @@ import { StrategyFactory } from '@/services/search/StrategyFactory.js';
 import { UniversalResourceType } from '@/handlers/tool-configs/universal/types.js';
 
 // Mock search strategies
-vi.mock('@/services/search-strategies/index.js', () => ({
+vi.mock('@/services/search/strategies/index.js', () => ({
   CompanySearchStrategy: class {
     search = vi.fn();
   },
@@ -30,7 +30,7 @@ vi.mock('@/services/search-strategies/index.js', () => ({
 }));
 
 // Mock SearchUtilities
-vi.mock('@/services/search-utilities/SearchUtilities.js', () => ({
+vi.mock('@/services/search/utilities/SearchUtilities.js', () => ({
   SearchUtilities: {
     createDateFilter: vi.fn(),
     mergeFilters: vi.fn(),
@@ -40,7 +40,7 @@ vi.mock('@/services/search-utilities/SearchUtilities.js', () => ({
 }));
 
 // Mock FunctionValidator
-vi.mock('@/services/search-utilities/FunctionValidator.js', () => ({
+vi.mock('@/services/search/utilities/FunctionValidator.js', () => ({
   ensureFunctionAvailability: vi.fn((fn) => fn),
 }));
 

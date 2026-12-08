@@ -1,6 +1,6 @@
 /**
- * Company search strategy implementation
- * Issue #574: Extract company search logic from UniversalSearchService
+ * Deal search strategy implementation
+ * Issue #885: Add deals support to fast path optimization
  */
 
 import {
@@ -10,24 +10,23 @@ import {
   UniversalResourceType,
 } from '@/handlers/tool-configs/universal/types.js';
 import { FilterValidationError } from '@/errors/api-errors.js';
-import { BaseSearchStrategy } from '@/services/search-strategies/BaseSearchStrategy.js';
+import { BaseSearchStrategy } from '@/services/search/strategies/BaseSearchStrategy.js';
 import type {
   SearchStrategyParams,
   StrategyDependencies,
-} from '@/services/search-strategies/interfaces.js';
-import { buildCompanyQueryFilters } from '@/services/search-strategies/query-filter-builder.js';
+} from '@/services/search/strategies/interfaces.js';
 import type { UniversalRecordResult } from '@/types/attio.js';
 
 /**
- * Search strategy for companies with advanced filtering and content search
+ * Search strategy for deals with fast path optimization
  */
-export class CompanySearchStrategy extends BaseSearchStrategy {
+export class DealSearchStrategy extends BaseSearchStrategy {
   constructor(dependencies: StrategyDependencies) {
     super(dependencies);
   }
 
   getResourceType(): string {
-    return UniversalResourceType.COMPANIES;
+    return UniversalResourceType.DEALS;
   }
 
   supportsAdvancedFiltering(): boolean {
@@ -80,7 +79,7 @@ export class CompanySearchStrategy extends BaseSearchStrategy {
   }
 
   /**
-   * Search companies using advanced filters
+   * Search deals using advanced filters
    */
   private async searchWithFilters(
     filters: Record<string, unknown>,
@@ -88,11 +87,11 @@ export class CompanySearchStrategy extends BaseSearchStrategy {
     offset?: number
   ): Promise<UniversalRecordResult[]> {
     if (!this.dependencies.advancedSearchFunction) {
-      throw new Error('Companies advanced search function not available');
+      throw new Error('Deals advanced search function not available');
     }
 
     try {
-      // FilterValidationError will bubble up naturally from searchFn, including for invalid empty filters
+      // FilterValidationError will bubble up naturally from searchFn
       return await this.dependencies.advancedSearchFunction(
         filters,
         limit,
@@ -108,7 +107,7 @@ export class CompanySearchStrategy extends BaseSearchStrategy {
   }
 
   /**
-   * Search companies with a text query
+   * Search deals with a text query
    */
   private async searchWithQuery(
     query: string,
@@ -120,7 +119,7 @@ export class CompanySearchStrategy extends BaseSearchStrategy {
     offset?: number
   ): Promise<UniversalRecordResult[]> {
     if (!this.dependencies.advancedSearchFunction) {
-      throw new Error('Companies search function not available');
+      throw new Error('Deals search function not available');
     }
 
     // Handle different search types
@@ -136,14 +135,14 @@ export class CompanySearchStrategy extends BaseSearchStrategy {
     } else {
       // For simple text queries without special fields/filters,
       // use searchObject which includes fast path optimization
-      const { searchObject } = await import('../../api/operations/search.js');
-      const { ResourceType } = await import('../../types/attio.js');
+      const { searchObject } = await import('@/api/operations/search.js');
+      const { ResourceType } = await import('@/types/attio.js');
 
       // Calculate total records needed: offset + limit
       const start = offset || 0;
       const effectiveLimit = limit ? start + limit : undefined;
 
-      const results = await searchObject(ResourceType.COMPANIES, query, {
+      const results = await searchObject(ResourceType.DEALS, query, {
         limit: effectiveLimit,
       });
 
@@ -154,14 +153,14 @@ export class CompanySearchStrategy extends BaseSearchStrategy {
   }
 
   /**
-   * Search companies without any query or filters
+   * Search deals without any query or filters
    */
   private async searchWithoutQuery(
     limit?: number,
     offset?: number
   ): Promise<UniversalRecordResult[]> {
     if (!this.dependencies.advancedSearchFunction) {
-      throw new Error('Companies search function not available');
+      throw new Error('Deals search function not available');
     }
 
     return this.handleEmptyFilters(
@@ -172,36 +171,7 @@ export class CompanySearchStrategy extends BaseSearchStrategy {
   }
 
   /**
-   * Search companies by domain
-   */
-  private async searchByDomain(
-    query: string,
-    limit?: number,
-    offset?: number
-  ): Promise<UniversalRecordResult[]> {
-    const domainFilters = {
-      filters: [
-        {
-          attribute: { slug: 'domains' },
-          condition: 'contains',
-          value: query,
-        },
-      ],
-    };
-
-    if (!this.dependencies.advancedSearchFunction) {
-      throw new Error('Companies search function not available');
-    }
-
-    return await this.dependencies.advancedSearchFunction(
-      domainFilters,
-      limit,
-      offset
-    );
-  }
-
-  /**
-   * Search companies by content across multiple fields
+   * Search deals by content across multiple fields
    */
   private async searchByContent(
     query: string,
@@ -211,11 +181,9 @@ export class CompanySearchStrategy extends BaseSearchStrategy {
     limit?: number,
     offset?: number
   ): Promise<UniversalRecordResult[]> {
-    // Default content fields for companies
+    // Default content fields for deals
     const searchFields =
-      fields && fields.length > 0
-        ? fields
-        : ['name', 'description', 'notes', 'domains'];
+      fields && fields.length > 0 ? fields : ['name', 'notes'];
 
     const contentFilters = this.createContentFilters(
       query,
@@ -224,7 +192,7 @@ export class CompanySearchStrategy extends BaseSearchStrategy {
     );
 
     if (!this.dependencies.advancedSearchFunction) {
-      throw new Error('Companies search function not available');
+      throw new Error('Deals search function not available');
     }
 
     const results = await this.dependencies.advancedSearchFunction(
@@ -238,7 +206,7 @@ export class CompanySearchStrategy extends BaseSearchStrategy {
   }
 
   /**
-   * Search companies by name only
+   * Search deals by name only
    */
   private async searchByName(
     query: string,
@@ -249,7 +217,7 @@ export class CompanySearchStrategy extends BaseSearchStrategy {
     const nameFilters = this.createNameFilters(query, matchType);
 
     if (!this.dependencies.advancedSearchFunction) {
-      throw new Error('Companies search function not available');
+      throw new Error('Deals search function not available');
     }
 
     return await this.dependencies.advancedSearchFunction(

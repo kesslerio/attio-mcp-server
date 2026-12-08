@@ -3,7 +3,7 @@
  * Issue #598: Extract common error handling pattern from UniversalSearchService
  */
 
-import { debug, error } from '../../utils/logger.js';
+import { debug, error } from '@/utils/logger.js';
 
 /**
  * Generic function validation utility that follows the ensure function availability pattern

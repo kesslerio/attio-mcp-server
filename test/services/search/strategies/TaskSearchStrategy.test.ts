@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { TaskSearchStrategy } from '@services/search-strategies/TaskSearchStrategy.js';
+import { TaskSearchStrategy } from '@/services/search/strategies/TaskSearchStrategy.js';
 import {
   SearchType,
   MatchType,
@@ -12,9 +12,9 @@ import {
   UniversalResourceType,
 } from '@handlers/tool-configs/universal/types.js';
 import { AttioRecord, AttioTask } from '@shared-types/attio.js';
-import { StrategyDependencies } from '@services/search-strategies/interfaces.js';
+import { StrategyDependencies } from '@/services/search/strategies/interfaces.js';
 import { UniversalUtilityService } from '@services/UniversalUtilityService.js';
-import { SearchUtilities } from '@services/search-utilities/SearchUtilities.js';
+import { SearchUtilities } from '@/services/search/utilities/SearchUtilities.js';
 import { enhancedPerformanceTracker } from '@/middleware/performance-enhanced.js';
 import { ResultEncodingError } from '@/handlers/tools/result-contract.js';
 
@@ -31,7 +31,7 @@ vi.mock('@services/UniversalUtilityService.js', () => ({
   },
 }));
 
-vi.mock('@services/search-utilities/SearchUtilities.js', () => ({
+vi.mock('@/services/search/utilities/SearchUtilities.js', () => ({
   SearchUtilities: {
     getTaskFieldValue: vi.fn(),
     rankByRelevance: vi.fn(),
