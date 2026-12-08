@@ -3,8 +3,8 @@ import {
   listWorkspaceMembers,
   searchWorkspaceMembers,
   getWorkspaceMember,
-} from '../../../src/objects/workspace-members.js';
-import { WorkspaceMemberMockFactory } from '../../utils/mock-factories/WorkspaceMemberMockFactory.js';
+} from '@/objects/workspace-members.js';
+import { WorkspaceMemberMockFactory } from '../utils/mock-factories/WorkspaceMemberMockFactory.js';
 
 // Helper function for checking example.com email domain
 function isExampleDotComEmail(email?: string) {
@@ -16,7 +16,7 @@ function isExampleDotComEmail(email?: string) {
 }
 
 // Mock the shouldUseMockData function to always return true for unit tests
-vi.mock('../../../src/services/create/index.js', () => ({
+vi.mock('@/services/create/index.js', () => ({
   shouldUseMockData: () => true,
 }));
 

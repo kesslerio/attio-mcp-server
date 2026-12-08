@@ -14,7 +14,7 @@ import type {
   AttioSelectOption,
   AttioStatusOption,
   TypedAxiosResponse,
-} from '../../../src/api/types.js';
+} from '@/api/types.js';
 import type { AxiosError, AxiosResponse } from 'axios';
 
 describe('API Types - Type Safety Validation', () => {
@@ -147,19 +147,19 @@ describe('API Types - Type Safety Validation', () => {
 
       // These should compile without TypeScript errors
       expectTypeOf<
-        typeof import('../../../src/api/types.js').hasAttioServerData
+        typeof import('@/api/types.js').hasAttioServerData
       >().toEqualTypeOf<(error: unknown) => error is AttioAxiosError>();
 
       expectTypeOf<
-        typeof import('../../../src/api/types.js').isAttioErrorData
+        typeof import('@/api/types.js').isAttioErrorData
       >().toEqualTypeOf<(data: unknown) => data is AttioServerError>();
 
       expectTypeOf<
-        typeof import('../../../src/api/types.js').extractAttioError
+        typeof import('@/api/types.js').extractAttioError
       >().toEqualTypeOf<(error: unknown) => AttioServerError | undefined>();
 
       expectTypeOf<
-        typeof import('../../../src/api/types.js').extractResponseData
+        typeof import('@/api/types.js').extractResponseData
       >().toEqualTypeOf<
         <T>(response: AxiosResponse<unknown> | unknown) => T | undefined
       >();

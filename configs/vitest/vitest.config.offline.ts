@@ -25,7 +25,7 @@ export default defineConfig({
       // Exclude debug/diagnostic suites from automated offline runs
       'test/debug/**/*.test.ts',
       // Temporarily exclude failing CI tests (#1061)
-      'test/unit/core/tools/status-field-validation.test.ts', // Requires @attio-mcp/core build
+      'test/core/tools/status-field-validation.test.ts', // Requires @attio-mcp/core build
       'test/utils/postal-code-mapping.test.ts', // Display name normalization fails in CI
       // Live smoke tests require real Attio API
       'test/smoke-list-config-tools.test.ts',

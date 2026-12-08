@@ -2,15 +2,15 @@
  * Unit tests for person-to-deals relationship functionality - Issue #747
  */
 import { describe, it, expect, vi, beforeEach, Mock } from 'vitest';
-import { searchDealsByPerson } from '../../../src/objects/deals/relationships.js';
+import { searchDealsByPerson } from '@/objects/deals/relationships.js';
 
 // Mock the lazy client
-vi.mock('../../../src/api/lazy-client.js', () => ({
+vi.mock('@/api/lazy-client.js', () => ({
   getLazyAttioClient: vi.fn(),
 }));
 
 // Mock the validation utilities
-vi.mock('../../../src/utils/filters/index.js', () => ({
+vi.mock('@/utils/filters/index.js', () => ({
   validateNumericParam: vi.fn((value, name, defaultValue) => {
     if (typeof value === 'number') return value;
     if (typeof value === 'string') return parseInt(value, 10) || defaultValue;
@@ -18,7 +18,7 @@ vi.mock('../../../src/utils/filters/index.js', () => ({
   }),
 }));
 
-import { getLazyAttioClient } from '../../../src/api/lazy-client.js';
+import { getLazyAttioClient } from '@/api/lazy-client.js';
 
 describe('Person-to-Deals Relationship Search - Issue #747', () => {
   const mockPersonId = 'person-123';

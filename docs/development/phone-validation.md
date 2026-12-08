@@ -61,5 +61,5 @@ Use `PHONE_METADATA_SOURCE` from `@/utils/validation/phone-validation.js` in dia
 ## Testing Guidelines
 
 - Add unit tests with `validatePhoneNumber` for each edge case before updating normalizers.
-- Regression coverage lives in `test/unit/normalizers/phone-number-normalization.test.ts` and `test/utils/phone-validation.test.ts`.
+- Regression coverage lives in `test/normalizers/phone-number-normalization.test.ts` and `test/utils/phone-validation.test.ts`.
 - Run `npm run test:offline` after touching phone validation to ensure no degenerate fallbacks.

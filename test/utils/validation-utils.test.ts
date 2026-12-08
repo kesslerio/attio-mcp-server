@@ -12,7 +12,7 @@ import {
   validateRecordFields,
   getResourceAttributes,
   clearAttributeCache,
-} from '../../../src/utils/validation-utils.js';
+} from '@/utils/validation-utils.js';
 
 // Mock the Attio client
 const mockGet = vi.fn();
@@ -23,7 +23,7 @@ const mockClient = {
   delete: vi.fn(),
   defaults: { headers: {} },
 };
-vi.mock('../../../src/api/attio-client.js', () => ({
+vi.mock('@/api/attio-client.js', () => ({
   getAttioClient: () => mockClient,
   createAttioClient: () => mockClient,
 }));

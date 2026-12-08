@@ -8,8 +8,8 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { normalizeValues } from '../../../src/services/normalizers/AttributeAwareNormalizer.js';
-import { UniversalValidationError } from '../../../src/handlers/tool-configs/universal/errors/validation-errors.js';
+import { normalizeValues } from '@/services/normalizers/AttributeAwareNormalizer.js';
+import { UniversalValidationError } from '@/handlers/tool-configs/universal/errors/validation-errors.js';
 
 describe('Phone number normalization (Issue #798)', () => {
   describe('Structure transformation', () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { createTask, updateTask } from '../../../src/api/operations/tasks.js';
+import { createTask, updateTask } from '@/api/operations/tasks.js';
 
 // Mock the Attio client
 const mockPost = vi.fn();
@@ -13,21 +13,21 @@ const mockClient = {
   },
 };
 
-vi.mock('../../../src/api/attio-client.js', () => ({
+vi.mock('@/api/attio-client.js', () => ({
   getAttioClient: () => mockClient,
   createAttioClient: () => mockClient,
 }));
 
-vi.mock('../../../src/api/lazy-client.js', () => ({
+vi.mock('@/api/lazy-client.js', () => ({
   getLazyAttioClient: () => mockClient,
 }));
 
-vi.mock('../../../src/utils/client-resolver.js', () => ({
+vi.mock('@/utils/client-resolver.js', () => ({
   getValidatedAttioClient: () => mockClient,
 }));
 
 // Mock retry utility to avoid delays in tests
-vi.mock('../../../src/api/operations/retry.js', () => ({
+vi.mock('@/api/operations/retry.js', () => ({
   callWithRetry: vi.fn((fn) => fn()),
 }));
 

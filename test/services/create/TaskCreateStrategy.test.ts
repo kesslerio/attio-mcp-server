@@ -4,11 +4,11 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { TaskCreateStrategy } from '../../../../src/services/create/strategies/TaskCreateStrategy.js';
+import { TaskCreateStrategy } from '@/services/create/strategies/TaskCreateStrategy.js';
 
 // Mock the create service to capture what TaskCreateStrategy passes downstream
 const mockCreateTask = vi.fn();
-vi.mock('../../../../src/services/create/index.js', () => ({
+vi.mock('@/services/create/index.js', () => ({
   getCreateService: () => ({
     createTask: mockCreateTask,
   }),

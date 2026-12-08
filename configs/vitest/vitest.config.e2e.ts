@@ -14,7 +14,9 @@ export default defineConfig({
     ],
     exclude: [
       // Exclude non-E2E tests
-      'test/unit/**',
+      'test/core/**',
+      'test/deals/**',
+      'test/normalizers/**',
       'test/integration/**',
       'test/handlers/**',
       'test/api/**',
