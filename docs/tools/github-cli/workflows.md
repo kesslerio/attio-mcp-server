@@ -125,7 +125,7 @@ The pre-commit hook validates:
 It runs automatically during commits or can be manually triggered:
 
 ```sh
-./build/validate_workflow.py --pre-commit
+./scripts/ci/validate_workflow.py --pre-commit
 ```
 
 ### Issue Validation
@@ -133,7 +133,7 @@ It runs automatically during commits or can be manually triggered:
 Verify that an issue meets all closure requirements:
 
 ```sh
-./build/validate_workflow.py --issue-close <issue-id>
+./scripts/ci/validate_workflow.py --issue-close <issue-id>
 
 # Or use the Git alias
 git issue-validate <issue-id>
@@ -145,11 +145,11 @@ The project includes scripts to set up and manage the workflow system:
 
 ```sh
 # Set up workflow tools
-./build/setup_workflow.sh
+./scripts/ci/setup_workflow.sh
 
 # Set up GitHub labels
-./build/setup_labels.sh
-./build/setup_additional_labels.sh
+./scripts/ci/setup_labels.sh
+./scripts/ci/setup_additional_labels.sh
 ```
 
 ### Husky Integration

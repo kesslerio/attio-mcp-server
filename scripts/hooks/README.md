@@ -48,11 +48,11 @@ The Attribution Handling System is designed to enforce project-specific attribut
 1. **Install Hooks**
    ```bash
    # Copy pre-commit hook to Git hooks directory
-   cp build/hooks/pre-commit .git/hooks/pre-commit
+   cp scripts/hooks/pre-commit .git/hooks/pre-commit
    chmod +x .git/hooks/pre-commit
    
    # Ensure pattern builder is executable
-   chmod +x build/hooks/pattern_builder.sh
+   chmod +x scripts/hooks/pattern_builder.sh
    ```
 
 2. **Install PR Script**
@@ -100,7 +100,7 @@ The script will:
 
 ### Adding Exempted Files
 
-Edit `build/hooks/config/exempted_files.conf` to add paths that should be skipped during attribution checks:
+Edit `scripts/hooks/config/exempted_files.conf` to add paths that should be skipped during attribution checks:
 
 ```
 # Format: One file path per line, can use wildcards
@@ -110,7 +110,7 @@ path/to/exempt/directory/*
 
 ### Modifying Attribution Patterns
 
-Edit `build/hooks/config/attribution_patterns.conf` to adjust what patterns are detected:
+Edit `scripts/hooks/config/attribution_patterns.conf` to adjust what patterns are detected:
 
 ```
 # Add new prefixes

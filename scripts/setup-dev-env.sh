@@ -252,9 +252,9 @@ setup_git_hooks() {
     fi
     
     # Use the existing install-hooks.sh script if available
-    if [[ -f "$PROJECT_ROOT/build/install-hooks.sh" ]]; then
+    if [[ -f "$PROJECT_ROOT/scripts/hooks/install-hooks.sh" ]]; then
         print_substep "Installing project-specific git hooks..."
-        (cd "$PROJECT_ROOT" && bash build/install-hooks.sh --symlink)
+        (cd "$PROJECT_ROOT" && bash scripts/hooks/install-hooks.sh --symlink)
         print_success "Project git hooks installed"
     fi
     

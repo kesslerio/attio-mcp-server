@@ -89,7 +89,7 @@
     "setup": "chmod +x scripts/setup-dev-env.sh && ./scripts/setup-dev-env.sh",
     "setup:minimal": "chmod +x scripts/setup-dev-env.sh && ./scripts/setup-dev-env.sh --skip-tdd --skip-ide --skip-hooks",
     "postinstall": "[ -d .git ] && husky || echo 'Skipping git hooks setup (not a git repository)'",
-    "test-hooks": "chmod +x build/test-hooks.sh && ./build/test-hooks.sh",
+    "test-hooks": "chmod +x scripts/hooks/test-hooks.sh && ./scripts/hooks/test-hooks.sh",
     "docker:build": "chmod +x scripts/docker-build.sh && ./scripts/docker-build.sh",
     "docker:run": "docker run -p 3000:3000 -e ATTIO_API_KEY=${ATTIO_API_KEY} -e ATTIO_WORKSPACE_ID=${ATTIO_WORKSPACE_ID} attio-mcp-server:latest",
     "docker:compose": "docker-compose up -d",

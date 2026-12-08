@@ -282,7 +282,7 @@ npm run lint:fix
 npm run setup-hooks
 
 # Or manually
-chmod +x build/install-hooks.sh && ./build/install-hooks.sh
+chmod +x scripts/hooks/install-hooks.sh && ./scripts/hooks/install-hooks.sh
 ```
 
 ## Next Steps

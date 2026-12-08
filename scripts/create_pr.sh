@@ -13,7 +13,7 @@ NC='\033[0m' # No Color
 REPO_ROOT=$(git rev-parse --show-toplevel)
 
 # Pattern builder script path
-PATTERN_BUILDER="$REPO_ROOT/build/hooks/pattern_builder.sh"
+PATTERN_BUILDER="$REPO_ROOT/scripts/hooks/pattern_builder.sh"
 
 # Check if GitHub CLI is installed
 if ! command -v gh &> /dev/null; then
