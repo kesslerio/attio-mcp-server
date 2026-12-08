@@ -273,6 +273,7 @@ function getOAuthProvider(
     authorizeEndpoint: '/oauth/authorize',
     tokenEndpoint: '/oauth/token',
     clientRegistrationEndpoint: '/oauth/register',
+    clientIdMetadataDocumentEnabled: true,
     scopesSupported: [...ATTIO_OAUTH_SCOPES],
     resourceMetadata: {
       resource: canonicalBaseUrl,
