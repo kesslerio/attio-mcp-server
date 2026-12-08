@@ -62,7 +62,7 @@ bun run lint:check && bun run test
 RULE: Documentation-first development | WHEN: Building any feature | DO: Check official docs (use Context7, fallback: web search) → existing solutions → ONLY then custom | ELSE: Technical debt accumulation
 RULE: Complexity audit required | WHEN: Encountering complex code | DO: Use Clear Thought MCP (`clear_thought` → e.g., `mental_model`) after introspecting tool names | ELSE: Unnecessary complexity
 RULE: Avoid buggy paths | WHEN: Third-party bugs found | DO: Use Clear Thought `decision_framework` to choose alternatives | ELSE: Wasted time on workarounds
-RULE: Path aliases over relative imports | WHEN: Editing any file | DO: Use `@/` aliases instead of `../../../` relative paths; convert existing relative imports to aliases | ELSE: Import path maintenance burden
+RULE: Path aliases over relative imports | WHEN: Editing any file | DO: Use `@/` aliases instead of `../../../` relative paths; convert existing relative imports to aliases (enforced as error by ESLint `no-restricted-imports` in `eslint.config.js`) | ELSE: Import path maintenance burden
 
 ## PR SIZE TARGETS
 
@@ -114,7 +114,7 @@ RULE: Use the right scope for the task.
 ## Logging & `formatResult` (PR #483 enforcement)
 
 RULE: `formatResult` consistency | WHEN: Creating format functions | DO: Always return **string**, never environment‑dependent | ELSE: Type safety violations
-RULE: No environment coupling | WHEN: Production code | DO: Never check NODE_ENV for behavior | ELSE: Dual-mode anti-patterns
+RULE: No environment coupling | WHEN: Production code | DO: Never check NODE_ENV for behavior (enforced as error by ESLint `no-restricted-syntax` with shrink-only baseline `.github/eslint-coupling-baseline.json`) | ELSE: Dual-mode anti-patterns
 RULE: Error handling | WHEN: Format functions | DO: Implement try-catch blocks + `createErrorResult` | ELSE: Unhandled errors
 RULE: Structured logging in `src/` | WHEN: Logging | DO: `logger.info/debug/warn/error` with `toolName,userId,requestId`; **no secrets/PII** | ELSE: noisy/unsafe logs
 ALLOW: `console.*` in `tests/`, `scripts/` only.
@@ -123,7 +123,7 @@ ALLOW: `console.*` in `tests/`, `scripts/` only.
 
 RULE: Test data isolation | WHEN: Creating test data | DO: Use `/test/utils/mock-factories/` | ELSE: Production contamination
 RULE: Task mocks | WHEN: Tasks | DO: Include `content` + `title`, preserve `task_id` | ELSE: E2E failures
-RULE: Clean separation | WHEN: Writing tests | DO: Never import test code in src/ | ELSE: Production bundle contamination
+RULE: Clean separation | WHEN: Writing tests | DO: Never import test code in src/ (enforced as error by ESLint `no-restricted-imports` banning `**/test/**`, `**/test-support/**`, `@test/*`, and `**/mock-*`) | ELSE: Production bundle contamination
 MOCKING: `vi.mock()` for modules | `vi.fn()` for functions | `vi.clearAllMocks()` in beforeEach
 MOCK DATA: TaskMockFactory, CompanyMockFactory, PersonMockFactory, ListMockFactory | UniversalMockFactory for multi-resource
 
