@@ -1,0 +1,339 @@
+{
+  "directories": {
+    "src/services/value-transformer": {
+      "score": 57.87,
+      "coveredScore": 66.07,
+      "killed": 588,
+      "timeout": 0,
+      "survived": 302,
+      "noCoverage": 126,
+      "totalValid": 1016
+    },
+    "src/utils/AttioFieldMapper.ts": {
+      "score": 88.24,
+      "coveredScore": 88.24,
+      "killed": 30,
+      "timeout": 0,
+      "survived": 4,
+      "noCoverage": 0,
+      "totalValid": 34
+    },
+    "src/utils/attribute-mapping": {
+      "score": 29.01,
+      "coveredScore": 41.77,
+      "killed": 132,
+      "timeout": 0,
+      "survived": 184,
+      "noCoverage": 139,
+      "totalValid": 455
+    },
+    "src/utils/filters": {
+      "score": 44.25,
+      "coveredScore": 78.27,
+      "killed": 1142,
+      "timeout": 0,
+      "survived": 317,
+      "noCoverage": 1122,
+      "totalValid": 2581
+    },
+    "src/validators": {
+      "score": 49.87,
+      "coveredScore": 70.98,
+      "killed": 582,
+      "timeout": 0,
+      "survived": 238,
+      "noCoverage": 347,
+      "totalValid": 1167
+    }
+  },
+  "files": {
+    "src/services/value-transformer/index.ts": {
+      "score": 45.64,
+      "coveredScore": 56.7,
+      "killed": 110,
+      "timeout": 0,
+      "survived": 84,
+      "noCoverage": 47,
+      "totalValid": 241
+    },
+    "src/services/value-transformer/select-transformer.ts": {
+      "score": 51.25,
+      "coveredScore": 51.57,
+      "killed": 82,
+      "timeout": 0,
+      "survived": 77,
+      "noCoverage": 1,
+      "totalValid": 160
+    },
+    "src/services/value-transformer/status-transformer.ts": {
+      "score": 52.02,
+      "coveredScore": 65.87,
+      "killed": 193,
+      "timeout": 0,
+      "survived": 100,
+      "noCoverage": 78,
+      "totalValid": 371
+    },
+    "src/utils/attribute-mapping/attribute-mappers.ts": {
+      "score": 19.37,
+      "coveredScore": 33.33,
+      "killed": 61,
+      "timeout": 0,
+      "survived": 122,
+      "noCoverage": 132,
+      "totalValid": 315
+    },
+    "src/utils/attribute-mapping/filter-translator.ts": {
+      "score": 50,
+      "coveredScore": 52,
+      "killed": 52,
+      "timeout": 0,
+      "survived": 48,
+      "noCoverage": 4,
+      "totalValid": 104
+    },
+    "src/utils/attribute-mapping/mapping-utils.ts": {
+      "score": 52.78,
+      "coveredScore": 57.58,
+      "killed": 19,
+      "timeout": 0,
+      "survived": 14,
+      "noCoverage": 3,
+      "totalValid": 36
+    },
+    "src/utils/filters/builders/activity.ts": {
+      "score": 78.95,
+      "coveredScore": 83.33,
+      "killed": 30,
+      "timeout": 0,
+      "survived": 6,
+      "noCoverage": 2,
+      "totalValid": 38
+    },
+    "src/utils/filters/builders/basic.ts": {
+      "score": 0,
+      "coveredScore": 100,
+      "killed": 0,
+      "timeout": 0,
+      "survived": 0,
+      "noCoverage": 12,
+      "totalValid": 12
+    },
+    "src/utils/filters/builders/complex.ts": {
+      "score": 0,
+      "coveredScore": 100,
+      "killed": 0,
+      "timeout": 0,
+      "survived": 0,
+      "noCoverage": 51,
+      "totalValid": 51
+    },
+    "src/utils/filters/builders/date.ts": {
+      "score": 89.47,
+      "coveredScore": 100,
+      "killed": 17,
+      "timeout": 0,
+      "survived": 0,
+      "noCoverage": 2,
+      "totalValid": 19
+    },
+    "src/utils/filters/builders/numeric.ts": {
+      "score": 90,
+      "coveredScore": 96.43,
+      "killed": 27,
+      "timeout": 0,
+      "survived": 1,
+      "noCoverage": 2,
+      "totalValid": 30
+    },
+    "src/utils/filters/builders/query-api.ts": {
+      "score": 65.85,
+      "coveredScore": 80.36,
+      "killed": 135,
+      "timeout": 0,
+      "survived": 33,
+      "noCoverage": 37,
+      "totalValid": 205
+    },
+    "src/utils/filters/builders/text.ts": {
+      "score": 0,
+      "coveredScore": 100,
+      "killed": 0,
+      "timeout": 0,
+      "survived": 0,
+      "noCoverage": 35,
+      "totalValid": 35
+    },
+    "src/utils/filters/cache.ts": {
+      "score": 0,
+      "coveredScore": 100,
+      "killed": 0,
+      "timeout": 0,
+      "survived": 0,
+      "noCoverage": 76,
+      "totalValid": 76
+    },
+    "src/utils/filters/operators.ts": {
+      "score": 7.3,
+      "coveredScore": 100,
+      "killed": 13,
+      "timeout": 0,
+      "survived": 0,
+      "noCoverage": 165,
+      "totalValid": 178
+    },
+    "src/utils/filters/reference-attribute-helper.ts": {
+      "score": 34.08,
+      "coveredScore": 67.03,
+      "killed": 61,
+      "timeout": 0,
+      "survived": 30,
+      "noCoverage": 88,
+      "totalValid": 179
+    },
+    "src/utils/filters/relationship.ts": {
+      "score": 0,
+      "coveredScore": 100,
+      "killed": 0,
+      "timeout": 0,
+      "survived": 0,
+      "noCoverage": 208,
+      "totalValid": 208
+    },
+    "src/utils/filters/timeframe-utils.ts": {
+      "score": 78.91,
+      "coveredScore": 92.16,
+      "killed": 247,
+      "timeout": 0,
+      "survived": 21,
+      "noCoverage": 45,
+      "totalValid": 313
+    },
+    "src/utils/filters/translators.ts": {
+      "score": 49.79,
+      "coveredScore": 73.01,
+      "killed": 238,
+      "timeout": 0,
+      "survived": 88,
+      "noCoverage": 152,
+      "totalValid": 478
+    },
+    "src/utils/filters/utils.ts": {
+      "score": 18.63,
+      "coveredScore": 45.24,
+      "killed": 19,
+      "timeout": 0,
+      "survived": 23,
+      "noCoverage": 60,
+      "totalValid": 102
+    },
+    "src/utils/filters/validation-utils.ts": {
+      "score": 76.84,
+      "coveredScore": 85,
+      "killed": 136,
+      "timeout": 0,
+      "survived": 24,
+      "noCoverage": 17,
+      "totalValid": 177
+    },
+    "src/utils/filters/validators.ts": {
+      "score": 38.42,
+      "coveredScore": 66.51,
+      "killed": 141,
+      "timeout": 0,
+      "survived": 71,
+      "noCoverage": 155,
+      "totalValid": 367
+    },
+    "src/utils/filters/value-validators.ts": {
+      "score": 69.03,
+      "coveredScore": 79.59,
+      "killed": 78,
+      "timeout": 0,
+      "survived": 20,
+      "noCoverage": 15,
+      "totalValid": 113
+    },
+    "src/validators/attribute-validator.ts": {
+      "score": 83.45,
+      "coveredScore": 88.17,
+      "killed": 343,
+      "timeout": 0,
+      "survived": 46,
+      "noCoverage": 22,
+      "totalValid": 411
+    },
+    "src/validators/company/error-handler.ts": {
+      "score": 16.67,
+      "coveredScore": 25,
+      "killed": 1,
+      "timeout": 0,
+      "survived": 3,
+      "noCoverage": 2,
+      "totalValid": 6
+    },
+    "src/validators/company/field_detector.ts": {
+      "score": 18.69,
+      "coveredScore": 44.58,
+      "killed": 37,
+      "timeout": 0,
+      "survived": 46,
+      "noCoverage": 115,
+      "totalValid": 198
+    },
+    "src/validators/company/index.ts": {
+      "score": 36.31,
+      "coveredScore": 59.37,
+      "killed": 187,
+      "timeout": 0,
+      "survived": 128,
+      "noCoverage": 200,
+      "totalValid": 515
+    },
+    "src/validators/company/type_cache.ts": {
+      "score": 12.5,
+      "coveredScore": 22.22,
+      "killed": 2,
+      "timeout": 0,
+      "survived": 7,
+      "noCoverage": 7,
+      "totalValid": 16
+    },
+    "src/validators/url/linkedin-validator.ts": {
+      "score": 57.14,
+      "coveredScore": 60,
+      "killed": 12,
+      "timeout": 0,
+      "survived": 8,
+      "noCoverage": 1,
+      "totalValid": 21
+    },
+    "src/services/value-transformer/multi-select-transformer.ts": {
+      "score": 90.16,
+      "coveredScore": 90.16,
+      "killed": 55,
+      "timeout": 0,
+      "survived": 6,
+      "noCoverage": 0,
+      "totalValid": 61
+    },
+    "src/services/value-transformer/record-reference-transformer.ts": {
+      "score": 80.87,
+      "coveredScore": 80.87,
+      "killed": 148,
+      "timeout": 0,
+      "survived": 35,
+      "noCoverage": 0,
+      "totalValid": 183
+    },
+    "src/utils/AttioFieldMapper.ts": {
+      "score": 88.24,
+      "coveredScore": 88.24,
+      "killed": 30,
+      "timeout": 0,
+      "survived": 4,
+      "noCoverage": 0,
+      "totalValid": 34
+    }
+  }
+}

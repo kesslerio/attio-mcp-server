@@ -1,0 +1,190 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Golden request payloads (HTTP-boundary only) > create request payloads > builds exact Attio POST body for company create with multi-select and select transforms 1`] = `
+{
+  "body": {
+    "data": {
+      "values": {
+        "categories": "SaaS",
+        "domains": [
+          "acme-robotics.com",
+        ],
+        "name": "Acme Robotics",
+        "tier": "Enterprise",
+      },
+    },
+  },
+  "method": "POST",
+  "path": "/objects/companies/records",
+}
+`;
+
+exports[`Golden request payloads (HTTP-boundary only) > create request payloads > builds exact Attio POST body for deal create with status UUID and company reference 1`] = `
+{
+  "body": {
+    "data": {
+      "values": {
+        "associated_company": [
+          {
+            "target_object": "companies",
+            "target_record_id": "22222222-2222-4222-8222-222222222222",
+          },
+        ],
+        "name": "Acme Annual Expansion",
+        "stage": [
+          {
+            "status": "qualified-id",
+          },
+        ],
+        "value": 48000,
+      },
+    },
+  },
+  "method": "POST",
+  "path": "/objects/deals/records",
+}
+`;
+
+exports[`Golden request payloads (HTTP-boundary only) > create request payloads > builds exact Attio POST body for person create with record-reference transform 1`] = `
+{
+  "body": {
+    "data": {
+      "values": {
+        "company": [
+          {
+            "target_object": "companies",
+            "target_record_id": "22222222-2222-4222-8222-222222222222",
+          },
+        ],
+        "email_addresses": [
+          "jane@acme-robotics.com",
+        ],
+        "job_title": "Head of RevOps",
+        "name": "Jane Doe",
+      },
+    },
+  },
+  "method": "POST",
+  "path": "/objects/people/records",
+}
+`;
+
+exports[`Golden request payloads (HTTP-boundary only) > search/filter request payloads > builds exact Attio query body for companies compound AND filter 1`] = `
+{
+  "body": {
+    "filter": {
+      "domains": {
+        "$not_empty": true,
+      },
+      "employee_count": {
+        "$gte": 50,
+      },
+      "name": {
+        "$contains": "Acme",
+      },
+    },
+    "limit": 25,
+    "offset": 10,
+  },
+  "method": "POST",
+  "path": "/objects/companies/records/query",
+}
+`;
+
+exports[`Golden request payloads (HTTP-boundary only) > search/filter request payloads > builds exact Attio query body for deals numeric and status filter 1`] = `
+{
+  "body": {
+    "filter": {
+      "stage": {
+        "$eq": "Negotiation",
+      },
+      "value": {
+        "$lte": 100000,
+      },
+    },
+    "limit": 50,
+    "offset": 0,
+  },
+  "method": "POST",
+  "path": "/objects/deals/records/query",
+}
+`;
+
+exports[`Golden request payloads (HTTP-boundary only) > search/filter request payloads > builds exact Attio query body for people OR filter 1`] = `
+{
+  "body": {
+    "filter": {
+      "$or": [
+        {
+          "email_addresses": {
+            "$contains": "@acme.com",
+          },
+        },
+        {
+          "job_title": {
+            "$starts_with": "VP",
+          },
+        },
+      ],
+    },
+    "limit": 15,
+    "offset": 0,
+  },
+  "method": "POST",
+  "path": "/objects/people/records/query",
+}
+`;
+
+exports[`Golden request payloads (HTTP-boundary only) > update request payloads > builds exact Attio PATCH body for company update 1`] = `
+{
+  "body": {
+    "data": {
+      "values": {
+        "categories": "Enterprise Software",
+        "tier": "Growth",
+      },
+    },
+  },
+  "method": "PATCH",
+  "path": "/objects/companies/records/33333333-3333-4333-8333-333333333333",
+}
+`;
+
+exports[`Golden request payloads (HTTP-boundary only) > update request payloads > builds exact Attio PATCH body for deal update 1`] = `
+{
+  "body": {
+    "data": {
+      "values": {
+        "stage": [
+          {
+            "status": "negotiation-id",
+          },
+        ],
+        "value": 64000,
+      },
+    },
+  },
+  "method": "PATCH",
+  "path": "/objects/deals/records/66666666-6666-4666-8666-666666666666",
+}
+`;
+
+exports[`Golden request payloads (HTTP-boundary only) > update request payloads > builds exact Attio PATCH body for person update 1`] = `
+{
+  "body": {
+    "data": {
+      "values": {
+        "company": [
+          {
+            "target_object": "companies",
+            "target_record_id": "44444444-4444-4444-8444-444444444444",
+          },
+        ],
+        "job_title": "VP of Revenue Operations",
+      },
+    },
+  },
+  "method": "PATCH",
+  "path": "/objects/people/records/55555555-5555-4555-8555-555555555555",
+}
+`;

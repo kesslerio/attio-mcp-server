@@ -235,6 +235,12 @@ jobs:
       - name: Integration workflow regression tests (offline)
         run: bun test scripts/ci/integration-workflow.test.ts
 
+      - name: Incremental mutation score ratchet (request-building core)
+        if: matrix.node-version == '22.x' && needs.change-analysis.outputs.docs-only != 'true'
+        env:
+          MUTATION_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD~1' }}
+        run: bun run test:mutation:ci
+
       - name: Performance budget check
         if: matrix.node-version == '22.x'
         run: |

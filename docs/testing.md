@@ -58,6 +58,8 @@ bun run test:integration
 
 Unit tests run without requiring an API connection and test individual functions in isolation.
 
+> **Golden Request & Mocking Rule (#1447):** Mock **only** the HTTP boundary (`AxiosInstance` methods via `runWithClientContext` / `setTestApiClient`) when testing request building. Verify filter construction, operator translation, attribute mapping, value transformation, and CRUD payload assembly through checked-in golden snapshots in `test/golden/request-building.golden.test.ts` rather than asserting that internal helpers or mocked modules were called.
+
 ```bash
 # Run all unit tests
 bun run test
@@ -67,6 +69,12 @@ bun run test:watch
 
 # Run offline tests only (no API calls)
 bun run test:offline
+
+# Run StrykerJS mutation tests on the pure request-building core
+bun run test:mutation
+
+# Run incremental mutation ratchet check (CI gate for changed core files)
+bun run test:mutation:ci
 ```
 
 ### Integration Tests (IT-XXX)
