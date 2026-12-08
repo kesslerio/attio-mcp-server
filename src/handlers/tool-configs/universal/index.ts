@@ -74,6 +74,7 @@ export const healthCheckToolDefinition = defineOperationTool({
     properties: {},
     additionalProperties: true,
   },
+  annotations: { openWorldHint: false },
 });
 
 export const healthCheckConfig = {

@@ -234,6 +234,9 @@ function getSharedSdkHandler(): McpHttpHandler {
           ...(requestCtx?.readOnlyMode !== undefined
             ? { readOnlyMode: requestCtx.readOnlyMode as boolean | string }
             : {}),
+          ...(requestCtx?.disableDeletes !== undefined
+            ? { disableDeletes: requestCtx.disableDeletes as boolean | string }
+            : {}),
           ...(requestCtx?.protectedFields !== undefined
             ? {
                 protectedFields: requestCtx.protectedFields as
@@ -256,6 +259,7 @@ export interface WorkerMcpHandlerConfig {
   allowedOrigins?: string;
   cursorKeyring: CompiledCursorKeyring | CursorKeyringInput;
   readOnlyMode?: boolean | string;
+  disableDeletes?: boolean | string;
   protectedFields?: string;
 }
 
@@ -264,7 +268,13 @@ export interface WorkerMcpHandlerConfig {
  * `@modelcontextprotocol/server` HTTP handler and `createServer` factory.
  */
 export function createMcpHandler(config: WorkerMcpHandlerConfig) {
-  const { attioToken, allowedOrigins, readOnlyMode, protectedFields } = config;
+  const {
+    attioToken,
+    allowedOrigins,
+    readOnlyMode,
+    disableDeletes,
+    protectedFields,
+  } = config;
   const compiledKeyring = ensureCompiledCursorKeyring(config.cursorKeyring);
 
   async function handleHttpRequest(request: Request): Promise<Response> {
@@ -289,6 +299,7 @@ export function createMcpHandler(config: WorkerMcpHandlerConfig) {
         cursorKeyMode: 'shared',
         cursorKeyring: compiledKeyring,
         ...(readOnlyMode !== undefined ? { readOnlyMode } : {}),
+        ...(disableDeletes !== undefined ? { disableDeletes } : {}),
         ...(protectedFields !== undefined ? { protectedFields } : {}),
       },
       () =>
