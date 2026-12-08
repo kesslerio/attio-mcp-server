@@ -32,6 +32,7 @@ export const DELETE_ONLY_TOOL_NAMES: ReadonlySet<string> = new Set([
   TOOL_NAMES.VIEWS_DELETE,
   TOOL_NAMES.MEETINGS_DELETE,
   TOOL_NAMES.CALL_RECORDINGS_DELETE,
+  TOOL_NAMES.WEBHOOKS_DELETE,
 ]);
 
 export interface ProtectedFieldRule {
