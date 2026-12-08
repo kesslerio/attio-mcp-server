@@ -17,6 +17,7 @@ import {
   type SpeechSegment,
 } from '@/api/operations/conversations.js';
 import { isValidUUID } from '@/utils/validation/uuid-validation.js';
+import { emitProgress } from '@/utils/mcp-progress.js';
 import {
   rankDocumentsWithOptionalRerank,
   type RankableDocument,
@@ -323,6 +324,11 @@ export async function searchNotesContent(
 
     collected.push(...page);
     offset += page.length;
+    await emitProgress({
+      progress: collected.length,
+      total: input.max_notes,
+      message: `Scanned ${collected.length} note(s)`,
+    });
 
     if (page.length < requestLimit) {
       hasMore = false;
@@ -494,6 +500,7 @@ export async function searchTranscriptsContent(
 
   let scannedRecordings = 0;
   let scannedSegments = 0;
+  let completedMeetings = 0;
 
   const docs: RankableDocument<{
     meeting_id: string;
@@ -563,6 +570,13 @@ export async function searchTranscriptsContent(
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       sectionErrors.push(`meeting ${meeting.meeting_id}: ${msg}`);
+    } finally {
+      completedMeetings += 1;
+      await emitProgress({
+        progress: completedMeetings,
+        total: meetings.length,
+        message: `Scanned ${completedMeetings}/${meetings.length} meeting(s) for transcripts`,
+      });
     }
   });
 
