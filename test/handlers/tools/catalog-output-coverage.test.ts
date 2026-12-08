@@ -105,6 +105,7 @@ const EMAIL_SURFACE = [
 const FILE_SURFACE = ['files_list', 'files_get', 'files_get_download'];
 const POWER_USER_SURFACE = [
   'sql_query',
+  'reports_run',
   'meetings_create',
   'meetings_update',
   'meetings_delete',

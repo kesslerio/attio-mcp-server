@@ -19,6 +19,12 @@ import {
   type MeetingWriteData,
   type SqlQueryResultData,
 } from '@/api/operations/power-user.js';
+import {
+  reportRunInputSchema,
+  reportRunResultData,
+  runAggregateReport,
+  type ReportRunResultData,
+} from '@/services/reports/report-runner.js';
 import { TOOL_NAMES } from '@/constants/tool-names.js';
 import type { ToolConfig } from '@/handlers/tool-types.js';
 import { defineOperationTool } from '@/handlers/tools/operation-descriptor.js';
@@ -402,8 +408,75 @@ const callRecordingsDeleteTool = definePowerTool({
     deleteCallRecording(meeting_id, call_recording_id),
 });
 
+const reportsRunTool = definePowerTool({
+  name: TOOL_NAMES.REPORTS_RUN,
+  action: 'read',
+  resourceTypes: ['records', 'lists'],
+  readOnly: true,
+  destructive: false,
+  idempotent: true,
+  capability:
+    'Run client-side aggregate reports (count, sum, avg, min, max, group_by, UTC date buckets) over any Attio object or list on any Attio plan.',
+  boundaries:
+    'mutate CRM data, bypass max_records scan caps, or execute arbitrary SQL.',
+  constraints:
+    'Paginates public REST v2 query endpoints with score-aware 429 backoff up to max_records (default 500, cap 2000). Reports truncated/has_more honestly when the scan cap is reached.',
+  recovery:
+    'Narrow filters, increase max_records (up to 2000), or use sql_query on Attio Ultra workspaces for full-table analytics.',
+  alternatives: ['sql_query', 'records_search_advanced', 'list_entries_filter'],
+  input: reportRunInputSchema,
+  example: {
+    target_type: 'object',
+    target: 'deals',
+    metrics: [
+      { op: 'count', alias: 'deal_count' },
+      { op: 'sum', field: 'value', alias: 'total_value' },
+    ],
+    group_by: { field: 'stage' },
+    max_records: 500,
+  },
+  contract: resultContract(singular(reportRunResultData)),
+  formatResult: (result: unknown) => {
+    try {
+      const data = (result as { data?: ReportRunResultData })?.data;
+      if (!data) throw new Error('Invalid report payload');
+      const totalPairs = Object.entries(data.totals)
+        .map(([k, v]) => `${k}=${v ?? 'null'}`)
+        .join(', ');
+      const truncNote = data.truncated
+        ? ` [TRUNCATED at max_records=${data.max_records}; more records exist]`
+        : '';
+      const lines = [
+        `Report on ${data.target_type} "${data.target}" (scanned ${data.scanned_count}${truncNote}): ${totalPairs || 'no metrics'}`,
+      ];
+      if (data.groups.length > 0) {
+        for (const row of data.groups.slice(0, 20)) {
+          const metricStr = Object.entries(row.metrics)
+            .map(([k, v]) => `${k}=${v ?? 'null'}`)
+            .join(', ');
+          lines.push(`- ${row.group} (n=${row.count}): ${metricStr}`);
+        }
+        if (data.groups.length > 20 || data.groups_truncated) {
+          lines.push(
+            `… showing ${Math.min(20, data.groups.length)} of ${data.total_groups} group(s).`
+          );
+        }
+      }
+      return lines.join('\n');
+    } catch (error) {
+      return formatFallback(
+        error,
+        'reports_run#format',
+        'Error formatting report'
+      );
+    }
+  },
+  execute: async (args) => ({ data: await runAggregateReport(args) }),
+});
+
 const powerUserTools = [
   sqlQueryTool,
+  reportsRunTool,
   meetingsCreateTool,
   meetingsUpdateTool,
   meetingsDeleteTool,
