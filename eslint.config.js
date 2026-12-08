@@ -16,7 +16,6 @@ export default [
       'test/**/*.mjs',
       'test/**/*.cjs',
       'test-dist/**', // Ignore compiled test files
-      '.smithery/**',
       'test-results/**',
       'test/e2e/outputs/**',
       '*.js',

@@ -36,7 +36,7 @@ Get your API key from [Attio Settings → API](https://app.attio.com/settings/ap
 export ATTIO_ACCESS_TOKEN=your_oauth_token_here
 ```
 
-Used for delegated authentication via Smithery or Cloudflare Worker deployments.
+Used for delegated authentication via Cloudflare Worker or HTTP deployments.
 
 **Resolution Order:**
 

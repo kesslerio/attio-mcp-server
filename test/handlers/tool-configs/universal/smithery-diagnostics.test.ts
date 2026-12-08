@@ -21,7 +21,7 @@ const payload = (
 ): SmitheryDiagnosticsPayload => ({
   timestamp: '2026-04-08T00:00:00.000Z',
   runtime: {
-    platform: 'smithery-typescript',
+    platform: 'node',
     nodeVersion: 'v22.0.0',
     startCommand: 'http',
   },
@@ -92,7 +92,7 @@ describe('smithery-diagnostics', () => {
       /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
     );
     expect(payloadResult.runtime).toEqual({
-      platform: 'smithery-typescript',
+      platform: 'node',
       nodeVersion: process.version,
       startCommand: 'http',
     });
@@ -160,7 +160,7 @@ describe('smithery-diagnostics', () => {
     const formatted = smitheryDiagnosticsConfig.formatResult(payload());
 
     expect(formatted).toBe(
-      'Smithery Diagnostics | Runtime: smithery-typescript | Node: v22.0.0 | Context: weakmap | Workspace: configured'
+      'Server Diagnostics | Runtime: node | Node: v22.0.0 | Context: weakmap | Workspace: configured'
     );
     expect(formatted).not.toContain('Auth:');
     expect(formatted).not.toContain('Source:');
@@ -188,7 +188,7 @@ describe('smithery-diagnostics', () => {
     );
 
     expect(formatted).toBe(
-      'Smithery Diagnostics | Runtime: smithery-typescript | Node: v22.0.0 | Context: missing | Workspace: missing'
+      'Server Diagnostics | Runtime: node | Node: v22.0.0 | Context: missing | Workspace: missing'
     );
   });
 
@@ -204,7 +204,7 @@ describe('smithery-diagnostics', () => {
     );
 
     expect(formatted).toBe(
-      'Smithery Diagnostics | Runtime: smithery-typescript | Node: v22.0.0 | Context: fallback | Workspace: configured'
+      'Server Diagnostics | Runtime: node | Node: v22.0.0 | Context: fallback | Workspace: configured'
     );
   });
 

@@ -81,7 +81,7 @@ export const smitheryDiagnosticsConfig = {
     const diagnostic: SmitheryDiagnosticsPayload = {
       timestamp: new Date().toISOString(),
       runtime: {
-        platform: 'smithery-typescript',
+        platform: 'node',
         nodeVersion: process.version,
         startCommand: 'http',
       },
@@ -117,7 +117,7 @@ export const smitheryDiagnosticsConfig = {
       ? 'configured'
       : 'missing';
     const parts: string[] = [
-      'Smithery Diagnostics',
+      'Server Diagnostics',
       `Runtime: ${data.runtime.platform}`,
       `Node: ${data.runtime.nodeVersion}`,
       `Context: ${contextState}`,

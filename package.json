@@ -3,8 +3,7 @@
   "version": "2.4.0",
   "description": "AI-powered access to Attio CRM. Manage contacts, companies, deals, tasks, and notes. Search records, update pipelines, and automate workflows for sales and GTM teams.",
   "mcpName": "io.github.kesslerio/attio-mcp-server",
-  "main": "dist/smithery.js",
-  "module": "src/smithery.ts",
+  "main": "dist/index.js",
   "type": "module",
   "access": "public",
   "workspaces": [
@@ -15,10 +14,7 @@
     "attio-discover": "dist/cli/discover.js"
   },
   "exports": {
-    ".": {
-      "import": "./src/smithery.ts",
-      "require": "./dist/smithery.js"
-    },
+    ".": "./dist/index.js",
     "./cli": "./dist/cli.js",
     "./lib": "./dist/index.js"
   },
@@ -29,7 +25,6 @@
     "prepare": "bun run build",
     "start:stdio": "node dist/cli.js",
     "start:http": "node dist/http.js",
-    "dev": "bunx @smithery/cli dev",
     "check": "wireit",
     "build:watch": "tsc --watch",
     "lint:check": "wireit",

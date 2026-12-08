@@ -1,6 +1,6 @@
 # ChatGPT Developer Mode Integration
 
-> **⚠️ Smithery Temporarily Unavailable**: Smithery has changed their deployment model to require external hosting. Use the **Cloudflare Worker** deployment method below for ChatGPT integration.
+Use the **Cloudflare Worker** deployment method below for ChatGPT integration.
 
 This guide explains how to expose the Attio MCP server to ChatGPT users in two configurations:
 
