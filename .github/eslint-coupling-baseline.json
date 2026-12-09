@@ -1,0 +1,43 @@
+{
+  "description": "Per-file suppression baseline for process.env.NODE_ENV in src/ (#1446). This list may only shrink; any new file referencing process.env.NODE_ENV fails lint as an error.",
+  "allowlistedEntryPoints": [
+    "src/utils/logger.ts",
+    "src/api/client-config.ts"
+  ],
+  "legacyNodeEnvFiles": [
+    "src/api/operations/crud.ts",
+    "src/api/operations/list-backoff.ts",
+    "src/api/operations/lists.ts",
+    "src/api/operations/retry.ts",
+    "src/api/operations/search.ts",
+    "src/errors/api-errors.ts",
+    "src/handlers/tool-configs/shared/type-utils.ts",
+    "src/handlers/tool-configs/universal/core/pii-sanitizer.ts",
+    "src/handlers/tool-configs/universal/index.ts",
+    "src/handlers/tool-configs/universal/server-diagnostics.ts",
+    "src/handlers/tools/dispatcher/logging.ts",
+    "src/handlers/tools/registry.ts",
+    "src/middleware/performance-enhanced.ts",
+    "src/objects/base-operations.ts",
+    "src/objects/companies/attributes.ts",
+    "src/objects/companies/basic.ts",
+    "src/objects/companies/notes.ts",
+    "src/objects/lists/base.ts",
+    "src/objects/lists/entries.ts",
+    "src/objects/lists/filtering.ts",
+    "src/objects/lists/membership.ts",
+    "src/objects/records/index.ts",
+    "src/objects/tasks.ts",
+    "src/objects/workspace-members.ts",
+    "src/services/UniversalDeleteService.ts",
+    "src/services/create/extractor.ts",
+    "src/services/create/factory.ts",
+    "src/utils/attribute-mapping/attribute-mappers.ts",
+    "src/utils/error-handler.ts",
+    "src/utils/error-sanitizer.ts",
+    "src/utils/filters/translators.ts",
+    "src/utils/filters/value-validators.ts",
+    "src/utils/record-utils.ts",
+    "src/utils/type-extraction.ts"
+  ]
+}

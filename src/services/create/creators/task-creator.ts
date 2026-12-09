@@ -5,10 +5,10 @@
  * object and converting the result to AttioRecord format.
  */
 
-import type { AttioRecord, JsonObject } from '../../../types/attio.js';
+import type { AttioRecord, JsonObject } from '@/types/attio.js';
 import type { ResourceCreatorContext } from './types.js';
 import { BaseCreator } from './base-creator.js';
-import { safeExtractRecordId } from '../../../utils/type-extraction.js';
+import { safeExtractRecordId } from '@/utils/type-extraction.js';
 
 /**
  * Task-specific resource creator
@@ -27,7 +27,7 @@ export class TaskCreator extends BaseCreator {
    */
   private async ensureDependencies(): Promise<void> {
     if (!this.taskModule) {
-      this.taskModule = await import('../../../objects/tasks.js');
+      this.taskModule = await import('@/objects/tasks.js');
     }
     if (!this.converterModule) {
       this.converterModule = await import('../data-normalizers.js');

@@ -8,12 +8,12 @@
 import {
   SanitizedObject,
   InputSanitizer,
-} from '../../handlers/tool-configs/universal/schemas.js';
+} from '@/handlers/tool-configs/universal/schemas.js';
 import { isValidEmail } from '../validation/email-validation.js';
 import {
   UniversalValidationError,
   ErrorType,
-} from '../../handlers/tool-configs/universal/schemas.js';
+} from '@/handlers/tool-configs/universal/schemas.js';
 import {
   EmailValidationConfig,
   EmailValidationMode,

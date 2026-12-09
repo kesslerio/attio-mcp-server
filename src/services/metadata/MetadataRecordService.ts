@@ -1,8 +1,8 @@
-import { getLazyAttioClient } from '../../api/lazy-client.js';
-import { OBJECT_SLUG_MAP } from '../../constants/universal.constants.js';
+import { getLazyAttioClient } from '@/api/lazy-client.js';
+import { OBJECT_SLUG_MAP } from '@/constants/universal.constants.js';
 import type { MetadataErrorService, MetadataRecordService } from './types.js';
-import { OperationType as OperationTypeEnum } from '../../utils/logger.js';
-import { createScopedLogger } from '../../utils/logger.js';
+import { OperationType as OperationTypeEnum } from '@/utils/logger.js';
+import { createScopedLogger } from '@/utils/logger.js';
 
 const logger = createScopedLogger(
   'MetadataRecordService',

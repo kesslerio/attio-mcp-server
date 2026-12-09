@@ -5,7 +5,7 @@
  * implement the same contract for consistent behavior across environments.
  */
 
-import type { AttioRecord } from '../../types/attio.js';
+import type { AttioRecord } from '@/types/attio.js';
 
 /**
  * Core interface for all create service implementations

@@ -12,7 +12,7 @@ export {
   isAttioList,
   getRecordId,
   type UniversalRecord,
-} from '../../../../types/attio.js';
+} from '@/types/attio.js';
 
 /**
  * Return plural form label for universal resource types. Used solely for result formatting.

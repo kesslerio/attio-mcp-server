@@ -6,13 +6,13 @@ export type {
   AttioNote,
   FilterConditionType,
   RecordAttributes,
-} from '../../types/attio.js';
+} from '@/types/attio.js';
 
 export type {
   CompanyCreateInput,
   CompanyUpdateInput,
   CompanyAttributeUpdate,
-} from '../../types/company-types.js';
+} from '@/types/company-types.js';
 
 // Define more specific types for company attributes (based on actual Attio API)
 export interface CompanyAttributes {

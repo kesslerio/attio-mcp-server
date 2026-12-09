@@ -5,11 +5,11 @@
  * and ensure only valid fields are used in API requests.
  */
 
-import { ResourceType } from '../../types/attio.js';
+import { ResourceType } from '@/types/attio.js';
 import {
   UniversalValidationError,
   ErrorType,
-} from '../../handlers/tool-configs/universal/schemas.js';
+} from '@/handlers/tool-configs/universal/schemas.js';
 import { warn, OperationType } from '../logger.js';
 
 /**

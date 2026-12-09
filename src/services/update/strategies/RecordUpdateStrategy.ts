@@ -1,5 +1,5 @@
-import type { AttioRecord } from '../../../types/attio.js';
-import { updateObjectRecord } from '../../../objects/records/index.js';
+import type { AttioRecord } from '@/types/attio.js';
+import { updateObjectRecord } from '@/objects/records/index.js';
 import type { UpdateStrategy } from './BaseUpdateStrategy.js';
 
 /**

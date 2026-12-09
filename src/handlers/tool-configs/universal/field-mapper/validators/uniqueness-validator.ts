@@ -5,8 +5,8 @@
 
 import { UniversalResourceType } from '../types.js';
 import { RESOURCE_TYPE_MAPPINGS as FIELD_MAPPINGS } from '../constants/index.js';
-import { getLazyAttioClient } from '../../../../../api/lazy-client.js';
-import { createScopedLogger } from '../../../../../utils/logger.js';
+import { getLazyAttioClient } from '@/api/lazy-client.js';
+import { createScopedLogger } from '@/utils/logger.js';
 
 /**
  * Enhanced uniqueness constraint error message

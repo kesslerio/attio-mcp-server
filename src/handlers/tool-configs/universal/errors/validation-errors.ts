@@ -16,7 +16,7 @@ export enum HttpStatusCode {
   SERVICE_UNAVAILABLE = 503,
 }
 
-import { BaseWrappedError } from '../../../../errors/BaseWrappedError.js';
+import { BaseWrappedError } from '@/errors/BaseWrappedError.js';
 
 export class UniversalValidationError extends BaseWrappedError {
   public readonly errorType: ErrorType;

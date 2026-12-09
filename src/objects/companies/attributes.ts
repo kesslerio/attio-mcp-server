@@ -1,11 +1,11 @@
 /**
  * Attribute management for companies
  */
-import { Company } from '../../types/attio.js';
+import { Company } from '@/types/attio.js';
 import { getCompanyDetails, extractCompanyId } from './basic.js';
 import { listCompanies } from './basic.js';
-import { wrapError, getErrorMessage } from '../../utils/error-utilities.js';
-import { createScopedLogger } from '../../utils/logger.js';
+import { wrapError, getErrorMessage } from '@/utils/error-utilities.js';
+import { createScopedLogger } from '@/utils/logger.js';
 import { getLazyAttioClient } from '@/api/lazy-client.js';
 import {
   buildAttributeMetadataIndex,

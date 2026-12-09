@@ -1,6 +1,18 @@
+import fs from 'node:fs';
 import js from '@eslint/js';
 import tsParser from '@typescript-eslint/parser';
 import tsPlugin from '@typescript-eslint/eslint-plugin';
+
+const couplingBaseline = JSON.parse(
+  fs.readFileSync(
+    new URL('./.github/eslint-coupling-baseline.json', import.meta.url),
+    'utf8'
+  )
+);
+const allowedNodeEnvFiles = [
+  ...(couplingBaseline.allowlistedEntryPoints || []),
+  ...(couplingBaseline.legacyNodeEnvFiles || []),
+];
 
 export default [
   {
@@ -90,6 +102,46 @@ export default [
       'no-prototype-builtins': 'warn',
       // Guardrail: disallow console.* in src/ except allowlisted files
       'no-console': ['error', { allow: ['warn', 'error'] }],
+      // Coupling rules (#1446): enforce AGENTS.md rules as hard errors
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'MemberExpression[object.object.name="process"][object.property.name="env"][property.name="NODE_ENV"]',
+          message:
+            'Do not branch on process.env.NODE_ENV in src/ (AGENTS.md). Inject configuration/options instead.',
+        },
+      ],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '**/test/**',
+                '**/test-support/**',
+                '@test/*',
+                '@test-support/*',
+                '**/mock-*',
+              ],
+              message:
+                'Never import test code, test-support, or mock-* helpers into src/ (AGENTS.md).',
+            },
+            {
+              group: ['../../*'],
+              message:
+                'Use @/ path aliases instead of deep relative imports (../../) in src/ (AGENTS.md).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Shrink-only baseline for pre-existing NODE_ENV references (#1446)
+    files: allowedNodeEnvFiles,
+    rules: {
+      'no-restricted-syntax': 'off',
     },
   },
   {

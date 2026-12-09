@@ -1,13 +1,10 @@
 /**
  * Note operations for People
  */
-import {
-  getObjectNotes,
-  createObjectNote,
-} from '../../api/operations/index.js';
-import { ResourceType, AttioNote } from '../../types/attio.js';
-import { FilterValidationError } from '../../errors/api-errors.js';
-import { isValidId } from '../../utils/validation.js';
+import { getObjectNotes, createObjectNote } from '@/api/operations/index.js';
+import { ResourceType, AttioNote } from '@/types/attio.js';
+import { FilterValidationError } from '@/errors/api-errors.js';
+import { isValidId } from '@/utils/validation.js';
 
 /**
  * Gets notes for a specific person

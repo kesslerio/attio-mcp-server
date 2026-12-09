@@ -1,7 +1,7 @@
 /**
  * Record formatting utilities
  */
-import { RecordAttributes } from '../../types/attio.js';
+import { RecordAttributes } from '@/types/attio.js';
 
 /**
  * Helper function to format a single record attribute based on type

@@ -9,7 +9,7 @@
 import {
   EnhancedApiError,
   ErrorTemplates,
-} from '../../errors/enhanced-api-errors.js';
+} from '@/errors/enhanced-api-errors.js';
 
 /**
  * UUID format validation regex

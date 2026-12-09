@@ -93,7 +93,7 @@ const enhanceAttributeNotFoundError = async (
   try {
     // Fetch valid attributes and find similar ones
     const { handleUniversalDiscoverAttributes } =
-      await import('../../shared-handlers.js');
+      await import('@/handlers/tool-configs/universal/shared-handlers.js');
     const schema = await handleUniversalDiscoverAttributes(
       resourceType as UniversalResourceType
     );

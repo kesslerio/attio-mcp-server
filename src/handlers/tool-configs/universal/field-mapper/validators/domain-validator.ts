@@ -3,8 +3,8 @@
  * Extracted from field-mapper.ts during Issue #529 modular refactoring
  */
 
-import { getLazyAttioClient } from '../../../../../api/lazy-client.js';
-import { createScopedLogger } from '../../../../../utils/logger.js';
+import { getLazyAttioClient } from '@/api/lazy-client.js';
+import { createScopedLogger } from '@/utils/logger.js';
 
 /**
  * Checks if a domain already exists in the system to prevent uniqueness conflicts

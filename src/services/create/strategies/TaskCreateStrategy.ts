@@ -1,9 +1,9 @@
-import type { AttioRecord } from '../../../types/attio.js';
+import type { AttioRecord } from '@/types/attio.js';
 import type {
   CreateStrategy,
   CreateStrategyParams,
 } from './BaseCreateStrategy.js';
-import { getCreateService } from '../../create/index.js';
+import { getCreateService } from '@/services/create/index.js';
 
 // Creates tasks by translating high-level fields to service API fields.
 // Mapping overview:
@@ -106,8 +106,7 @@ export class TaskCreateStrategy implements CreateStrategy<AttioRecord> {
     try {
       return (await service.createTask(out)) as unknown as AttioRecord;
     } catch (e: unknown) {
-      const { ErrorEnhancer } =
-        await import('../../../errors/enhanced-api-errors.js');
+      const { ErrorEnhancer } = await import('@/errors/enhanced-api-errors.js');
       const err = e instanceof Error ? e : new Error(String(e));
       const enhanced = ErrorEnhancer.autoEnhance(
         err,

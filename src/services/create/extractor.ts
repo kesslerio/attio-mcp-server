@@ -5,8 +5,8 @@
  * without coupling to environment-specific logic.
  */
 
-import { extractRecordId } from '../../utils/validation/uuid-validation.js';
-import type { AttioRecord } from '../../types/attio.js';
+import { extractRecordId } from '@/utils/validation/uuid-validation.js';
+import type { AttioRecord } from '@/types/attio.js';
 
 function isRecordLike(x: unknown): x is AttioRecord {
   const rec = x as AttioRecord;

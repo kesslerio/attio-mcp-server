@@ -1,18 +1,18 @@
-import type { AttioRecord } from '../../../types/attio.js';
+import type { AttioRecord } from '@/types/attio.js';
 import type {
   CreateStrategy,
   CreateStrategyParams,
 } from './BaseCreateStrategy.js';
-import { getCreateService } from '../../create/index.js';
-import { getFieldSuggestions } from '../../../handlers/tool-configs/universal/field-mapper.js';
+import { getCreateService } from '@/services/create/index.js';
+import { getFieldSuggestions } from '@/handlers/tool-configs/universal/field-mapper.js';
 import {
   UniversalValidationError,
   ErrorType,
-} from '../../../handlers/tool-configs/universal/schemas.js';
+} from '@/handlers/tool-configs/universal/schemas.js';
 import {
   getFormatErrorHelp,
   convertAttributeFormats,
-} from '../../../utils/attribute-format-helpers.js';
+} from '@/utils/attribute-format-helpers.js';
 
 export class CompanyCreateStrategy implements CreateStrategy<AttioRecord> {
   async create(params: CreateStrategyParams): Promise<AttioRecord> {

@@ -19,9 +19,8 @@ export type {
   EnvironmentDetector,
 } from './types.js';
 
-// Individual service implementations (for testing and special cases)
+// Individual service implementations
 export { AttioCreateService } from './attio-create.service.js';
-export { MockCreateService } from './mock-create.service.js';
 
 // Shared utilities
 export {

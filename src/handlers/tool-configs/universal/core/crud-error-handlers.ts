@@ -28,7 +28,7 @@
  * @see Issue #997: Record-reference format error handling
  */
 
-import { createScopedLogger } from '../../../../utils/logger.js';
+import { createScopedLogger } from '@/utils/logger.js';
 import {
   CREATE_ERROR_ENHANCERS,
   UPDATE_ERROR_ENHANCERS,

@@ -5,4 +5,4 @@ export * from './filtering.js';
 export * from './membership.js';
 export * from './search.js';
 export * from './attributes.js';
-export type { ListMembership } from '../../types/list-types.js';
+export type { ListMembership } from '@/types/list-types.js';

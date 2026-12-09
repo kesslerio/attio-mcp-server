@@ -1,7 +1,10 @@
-import type { AttioRecord } from '../../../types/attio.js';
+import type { AttioRecord } from '@/types/attio.js';
 import type { UpdateStrategy } from './BaseUpdateStrategy.js';
-import { shouldUseMockData, getCreateService } from '../../create/index.js';
-import { getTask } from '../../../objects/tasks.js';
+import {
+  shouldUseMockData,
+  getCreateService,
+} from '@/services/create/index.js';
+import { getTask } from '@/objects/tasks.js';
 import { UpdateValidation } from '../UpdateValidation.js';
 
 export class TaskUpdateStrategy implements UpdateStrategy {
@@ -112,7 +115,7 @@ export class TaskUpdateStrategy implements UpdateStrategy {
 
     // Debug hook
     try {
-      const mod = (await import('../../../utils/task-debug.js')) as Record<
+      const mod = (await import('@/utils/task-debug.js')) as Record<
         string,
         unknown
       >;

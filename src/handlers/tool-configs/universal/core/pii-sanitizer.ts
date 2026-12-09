@@ -5,7 +5,7 @@
  * personally identifiable information (PII) in logs or user-facing messages.
  */
 
-import { createScopedLogger } from '../../../../utils/logger.js';
+import { createScopedLogger } from '@/utils/logger.js';
 import { extractDisplayValue } from './value-extractors.js';
 
 /**

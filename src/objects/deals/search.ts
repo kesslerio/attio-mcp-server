@@ -5,12 +5,12 @@
 import {
   advancedSearchObject,
   ListEntryFilters,
-} from '../../api/operations/index.js';
-import { ResourceType, AttioRecord } from '../../types/attio.js';
+} from '@/api/operations/index.js';
+import { ResourceType, AttioRecord } from '@/types/attio.js';
 import {
   FilterValidationError,
   FilterErrorCategory,
-} from '../../errors/api-errors.js';
+} from '@/errors/api-errors.js';
 
 /**
  * Performs advanced search with custom filters using standard API

@@ -1,4 +1,4 @@
-import type { JsonObject } from '../../types/attio.js';
+import type { JsonObject } from '@/types/attio.js';
 
 export function validateRequiredArrayField(
   payload: JsonObject,

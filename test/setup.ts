@@ -15,8 +15,14 @@ import {
   sanitizeLogMessage,
   sanitizeLogPayload,
 } from '@/utils/log-sanitizer.js';
-import { clearMockCompanies } from '@/utils/mock-state.js';
 import { clearAttributeCache } from '@/api/attribute-types.js';
+import { registerCreateServiceOverride } from '@/services/create/service-registry.js';
+
+beforeAll(async () => {
+  const { MockCreateService } =
+    await import('@test/utils/mock-factories/mock-create.service.js');
+  registerCreateServiceOverride(() => new MockCreateService());
+});
 
 // Validate environment for integration tests
 if (process.env.NODE_ENV === 'test' && process.env.E2E_MODE === 'true') {
@@ -373,9 +379,6 @@ beforeEach(() => {
 
   // Clear test-specific client override for clean test isolation
   (globalThis as TestGlobal).clearTestApiClient?.();
-
-  // Clear mock company state for clean test isolation
-  clearMockCompanies();
 
   // Clear attribute cache to ensure fresh metadata fetching in each test
   clearAttributeCache();

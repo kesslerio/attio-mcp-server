@@ -1,5 +1,5 @@
-import { debug, OperationType } from '../../utils/logger.js';
-import { isAttioAttribute } from '../../types/service-types.js';
+import { debug, OperationType } from '@/utils/logger.js';
+import { isAttioAttribute } from '@/types/service-types.js';
 import type { MetadataTransformService } from './types.js';
 
 const LOGGER_SCOPE = 'MetadataTransformService';

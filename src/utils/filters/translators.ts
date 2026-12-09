@@ -16,8 +16,8 @@
 import {
   FilterValidationError,
   FilterErrorCategory,
-} from '../../errors/api-errors.js';
-import { FilterValue } from '../../types/api-operations.js';
+} from '@/errors/api-errors.js';
+import { FilterValue } from '@/types/api-operations.js';
 
 // Internal module dependencies
 import {
@@ -29,7 +29,7 @@ import {
   FIELD_SPECIAL_HANDLING,
 } from './types.js';
 import { validateSelectOrStatusValue } from './value-validators.js';
-import { getAttributeTypeInfo } from '../../api/attribute-types.js';
+import { getAttributeTypeInfo } from '@/api/attribute-types.js';
 import { validateFilterStructure } from './validators.js';
 import { UnknownObject } from '../types/common.js';
 import {
@@ -54,7 +54,7 @@ import {
   resolveWorkspaceMemberUUID,
   createWorkspaceMemberCache,
   type WorkspaceMemberCache,
-} from '../../services/workspace-member-resolver.js';
+} from '@/services/workspace-member-resolver.js';
 
 /**
  * Transforms list entry filters to the format expected by the Attio API

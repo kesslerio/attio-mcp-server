@@ -19,11 +19,8 @@ import {
   ActivityFilter,
   RelationshipType,
   ResourceType,
-} from '../../types/attio.js';
-import {
-  ListEntryFilter,
-  ListEntryFilters,
-} from '../../api/operations/types.js';
+} from '@/types/attio.js';
+import { ListEntryFilter, ListEntryFilters } from '@/api/operations/types.js';
 
 /**
  * Attribute constants for better code readability and consistency

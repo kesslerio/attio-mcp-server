@@ -11,6 +11,12 @@ import * as logger from '@/utils/logger.js';
 vi.mock('@/utils/logger.js', () => ({
   debug: vi.fn(),
   error: vi.fn(),
+  createScopedLogger: vi.fn(() => ({
+    debug: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+  })),
 }));
 
 describe('FunctionValidator', () => {

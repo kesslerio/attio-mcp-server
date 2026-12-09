@@ -3,8 +3,8 @@
  */
 
 // External imports
-import { FilterValidationError } from '../../../errors/api-errors.js';
-import { resolveDateRange } from '../../date-utils.js';
+import { FilterValidationError } from '@/errors/api-errors.js';
+import { resolveDateRange } from '@/utils/date-utils.js';
 
 // Internal imports
 import {

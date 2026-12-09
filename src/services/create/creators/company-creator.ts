@@ -5,7 +5,7 @@
  * error recovery, and company record processing.
  */
 
-import type { AttioRecord, JsonObject } from '../../../types/attio.js';
+import type { AttioRecord, JsonObject } from '@/types/attio.js';
 import type { ResourceCreatorContext, RecoveryOptions } from './types.js';
 import { BaseCreator } from './base-creator.js';
 import { normalizeCompanyValues } from '../data-normalizers.js';
@@ -16,12 +16,11 @@ import {
   debugRecordShape,
   normalizeRecordForOutput,
 } from '../extractor.js';
-import { registerMockAliasIfPresent } from '../../../test-support/mock-alias.js';
-import { createScopedLogger } from '../../../utils/logger.js';
+import { createScopedLogger } from '@/utils/logger.js';
 import {
   safeExtractRecordId,
   safeExtractValuesObject,
-} from '../../../utils/type-extraction.js';
+} from '@/utils/type-extraction.js';
 
 /**
  * Company-specific resource creator
@@ -106,10 +105,6 @@ export class CompanyCreator extends BaseCreator {
       }
 
       this.finalizeRecord(rec, context);
-      const recordId = safeExtractRecordId(rec);
-      if (recordId) {
-        registerMockAliasIfPresent(input, recordId);
-      }
 
       const out = normalizeRecordForOutput(rec, 'companies');
 

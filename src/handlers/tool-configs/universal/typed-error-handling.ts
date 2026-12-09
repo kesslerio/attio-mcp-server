@@ -2,7 +2,7 @@
  * Typed error handling utilities for improved type safety
  */
 
-import { ErrorService } from '../../../services/ErrorService.js';
+import { ErrorService } from '@/services/ErrorService.js';
 
 export interface TypedError {
   message: string;
