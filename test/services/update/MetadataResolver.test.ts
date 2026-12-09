@@ -17,6 +17,12 @@ vi.mock('@/services/CachingService.js', () => ({
 vi.mock('@/utils/logger.js', () => ({
   debug: vi.fn(),
   error: vi.fn(),
+  createScopedLogger: vi.fn(() => ({
+    debug: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+  })),
 }));
 
 vi.mock('@/utils/metadata-utils.js', () => ({
