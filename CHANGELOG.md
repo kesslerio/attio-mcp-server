@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Optimistic concurrency (`expected_values`) on `records_update`** — verifies expected current attribute values against the live record before writing and aborts with a non-retryable HTTP `409` conflict error naming drifted fields when another user or agent modified the record concurrently (#1459)
+- **Multi-value attribute truncation (`truncate_at` + `full_value_counts`) on record reads** — caps large multi-value attribute arrays at 20 items by default on `records_get_details` and `records_search`, surfaces exact `full_value_counts` only when truncated, and supports explicit `truncate_at` overrides (#1460)
+- **Batch ID lookups (`record_ids`) on `records_get_details`** — fetches 1–25 records in one call with bounded concurrency and partial-404 tolerance (`missing_ids`) without adding another tool to the default `core` toolset (#1461)
+- **Automated-sender filtering (`exclude_automated_participants`) on email tools** — filters out `no-reply@`, `notifications@`, and automated meeting notetakers on `emails_list_metadata` and `emails_search_bodies` while preserving human-sent threads (#1462)
+
 ## [3.0.0] - 2026-12-08
 
 **TL;DR for Users**: Cuts the default `tools/list` footprint by **92%** (from 107 tools / 578 KB / ~148K wire tokens down to **28 `core` tools / 48.2 KB / ~11.2K wire tokens / ~5.7K LLM prompt tokens**), introduces 6 composable domain toolsets (`MCP_TOOLSETS`), consolidates 14 overlapping v2 tools and removes all v2 call-only aliases (93 canonical tools total), adds optional hosted multi-tenant Cloudflare Worker guardrails (`DEPLOYMENT_MODE=multi-tenant`) and `STRICT_REDIRECT_ALLOWLIST`, and ships a full v2→v3 migration guide.

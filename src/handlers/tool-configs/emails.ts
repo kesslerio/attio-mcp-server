@@ -195,14 +195,24 @@ const emailsListMetadataTool = defineEmailTool({
   input: z.strictObject({
     limit: z.number().int().min(1).max(50).default(20),
     offset: z.number().int().min(0).optional(),
+    exclude_automated_participants: z
+      .boolean()
+      .default(false)
+      .describe(
+        'Exclude emails sent by automated addresses (no-reply@, notifications@) or meeting notetakers.'
+      ),
   }),
   example: { limit: 10 },
   contract: resultContract(
     collection(emailMetadataData).required({ pagination: true })
   ),
   formatResult: formatEmailMetadataResult,
-  execute: async ({ limit, offset }) => {
-    const { data } = await listEmailMetadata({ limit, offset });
+  execute: async ({ limit, offset, exclude_automated_participants }) => {
+    const { data } = await listEmailMetadata({
+      limit,
+      offset,
+      exclude_automated_participants,
+    });
     return {
       data,
       count: data.length,
@@ -241,6 +251,12 @@ const emailsSearchBodiesTool = defineEmailTool({
     after: z.iso.datetime({ offset: true }).optional(),
     before: z.iso.datetime({ offset: true }).optional(),
     limit: z.number().int().min(1).max(EMAIL_SEARCH_MAX_LIMIT).default(10),
+    exclude_automated_participants: z
+      .boolean()
+      .default(false)
+      .describe(
+        'Exclude emails sent by automated addresses (no-reply@, notifications@) or meeting notetakers.'
+      ),
   }),
   example: { query: 'renewal pricing', participant_email: 'alice@acme.com' },
   contract: resultContract(

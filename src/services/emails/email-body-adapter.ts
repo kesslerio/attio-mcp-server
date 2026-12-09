@@ -94,6 +94,127 @@ export interface SearchEmailBodiesParams {
   after?: string;
   before?: string;
   limit?: number;
+  exclude_automated_participants?: boolean;
+}
+
+const AUTOMATED_LOCAL_PARTS = new Set([
+  'no-reply',
+  'noreply',
+  'do-not-reply',
+  'donotreply',
+  'notifications',
+  'notification',
+  'notify',
+  'mailer-daemon',
+  'postmaster',
+  'bounces',
+  'bounce',
+  'alerts',
+  'alert',
+  'automated',
+  'auto-reply',
+  'autoreply',
+  'receipts',
+  'billing-noreply',
+  'calendar-notification',
+  'notetaker',
+]);
+
+const AUTOMATED_LOCAL_PREFIXES = [
+  'no-reply+',
+  'noreply+',
+  'do-not-reply+',
+  'donotreply+',
+  'notifications+',
+  'bounce+',
+  'bounces+',
+  'notetaker',
+];
+
+const AUTOMATED_NOTETAKER_DOMAINS = new Set([
+  'fireflies.ai',
+  'fathom.video',
+  'otter.ai',
+  'grain.com',
+  'grain.co',
+  'read.ai',
+  'tldv.io',
+  'avoma.com',
+  'chorus.ai',
+  'sybill.ai',
+  'gong.io',
+]);
+
+const AUTOMATED_NOTETAKER_SENDERS = new Set([
+  'fred@fireflies.ai',
+  'notes@fireflies.ai',
+  'meet@fathom.video',
+  'assistant@otter.ai',
+  'bot@read.ai',
+  'assistant@read.ai',
+  'notetaker@grain.com',
+]);
+
+function extractEmailAddress(raw: string): string | null {
+  const angleMatch = raw.match(/<([^<>\s]+@[^<>\s]+)>/);
+  const candidate = (angleMatch ? angleMatch[1] : raw).trim().toLowerCase();
+  if (!candidate.includes('@')) return null;
+  return candidate;
+}
+
+/**
+ * Returns true when an email header address belongs to an automated sender
+ * (`no-reply@`, `notifications@`, etc.) or an automated meeting notetaker bot.
+ */
+export function isAutomatedEmailAddress(
+  address: string | null | undefined
+): boolean {
+  if (!address) return false;
+  const normalized = extractEmailAddress(address);
+  if (!normalized) return false;
+  if (AUTOMATED_NOTETAKER_SENDERS.has(normalized)) return true;
+
+  const atIdx = normalized.lastIndexOf('@');
+  const local = normalized.slice(0, atIdx);
+  const domain = normalized.slice(atIdx + 1);
+
+  if (AUTOMATED_LOCAL_PARTS.has(local)) return true;
+  if (AUTOMATED_LOCAL_PREFIXES.some((prefix) => local.startsWith(prefix))) {
+    return true;
+  }
+  if (
+    AUTOMATED_NOTETAKER_DOMAINS.has(domain) &&
+    (local.includes('bot') ||
+      local.includes('note') ||
+      local.includes('assist') ||
+      local.includes('meet') ||
+      local.includes('recap') ||
+      local.includes('summary') ||
+      local === 'fred')
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Determines whether an email should be excluded when
+ * `exclude_automated_participants` is enabled (Issue #1462).
+ *
+ * Excludes emails sent by an automated sender or meeting notetaker bot, while
+ * preserving human-sent threads even when a bot or automated address is CC'd.
+ */
+export function isAutomatedEmailMessage(item: {
+  from?: string | null;
+  to?: readonly string[];
+}): boolean {
+  if (item.from) {
+    return isAutomatedEmailAddress(item.from);
+  }
+  if (item.to && item.to.length > 0) {
+    return item.to.every((addr) => isAutomatedEmailAddress(addr));
+  }
+  return false;
 }
 
 /**
@@ -299,6 +420,7 @@ async function fetchFromBridge(
 export async function listEmailMetadata(params?: {
   limit?: number;
   offset?: number;
+  exclude_automated_participants?: boolean;
 }): Promise<{ data: EmailMetadataData[] }> {
   const client = createAttioClient({
     bypassCache: true,
@@ -337,15 +459,19 @@ export async function listEmailMetadata(params?: {
     );
   }
 
+  const mapped = parsed.data.data.map((item, idx) => ({
+    email_id: item.id?.email_id ?? item.id?.message_id ?? `email-${idx}`,
+    thread_id: item.thread_id ?? null,
+    subject: item.subject ?? null,
+    from: item.from ?? null,
+    to: item.to ?? [],
+    timestamp: item.sent_at ?? item.received_at ?? null,
+  }));
+
   return {
-    data: parsed.data.data.map((item, idx) => ({
-      email_id: item.id?.email_id ?? item.id?.message_id ?? `email-${idx}`,
-      thread_id: item.thread_id ?? null,
-      subject: item.subject ?? null,
-      from: item.from ?? null,
-      to: item.to ?? [],
-      timestamp: item.sent_at ?? item.received_at ?? null,
-    })),
+    data: params?.exclude_automated_participants
+      ? mapped.filter((item) => !isAutomatedEmailMessage(item))
+      : mapped,
   };
 }
 
@@ -373,6 +499,9 @@ export async function searchEmailBodies(
         : {}),
       ...(params.after ? { after: params.after } : {}),
       ...(params.before ? { before: params.before } : {}),
+      ...(params.exclude_automated_participants
+        ? { exclude_automated_participants: true }
+        : {}),
       limit,
     }),
   });
@@ -384,7 +513,12 @@ export async function searchEmailBodies(
       'Email bridge returned an unexpected search payload.'
     );
   }
-  return { data: parsed.data.data.map(normalizeBridgeMessage) };
+  const normalized = parsed.data.data.map(normalizeBridgeMessage);
+  return {
+    data: params.exclude_automated_participants
+      ? normalized.filter((item) => !isAutomatedEmailMessage(item))
+      : normalized,
+  };
 }
 
 /**

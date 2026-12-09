@@ -776,10 +776,9 @@ export class UniversalRetrievalService {
     const start = performance.now();
 
     // Check if response is cached
-    const isCached = CachingService.isCached404(
-      params.resource_type,
-      params.record_id
-    );
+    const isCached = params.record_id
+      ? CachingService.isCached404(params.resource_type, params.record_id)
+      : false;
 
     const record = await this.getRecordDetails(params);
     const duration = performance.now() - start;

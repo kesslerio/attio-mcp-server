@@ -18,6 +18,10 @@ import {
 import { recordSearchResultContract } from '@/handlers/tools/result-schemas.js';
 import { ErrorService } from '@/services/ErrorService.js';
 import { handleUniversalSearchPage } from '@/handlers/tool-configs/universal/shared-handlers.js';
+import {
+  DEFAULT_MULTI_VALUE_TRUNCATE_AT,
+  truncateRecordMultiValueAttributes,
+} from '@/utils/record-truncation.js';
 
 /**
  * Universal search records tool configuration.
@@ -54,7 +58,20 @@ export const searchRecordsConfig: UniversalToolConfig<
       // U5 (KTD6): every collection call pages through the continuation seam so
       // lookahead evidence exists on the first page too; a null next_cursor
       // then means proven exhaustion, not unknown truncation.
-      return await handleUniversalSearchPage(sanitizedParams);
+      const page = await handleUniversalSearchPage(sanitizedParams);
+      const truncateAt =
+        sanitizedParams.truncate_at ?? DEFAULT_MULTI_VALUE_TRUNCATE_AT;
+      if (Array.isArray(page)) {
+        return page.map((item) =>
+          truncateRecordMultiValueAttributes(item, truncateAt)
+        );
+      }
+      return {
+        ...page,
+        data: page.data.map((item) =>
+          truncateRecordMultiValueAttributes(item, truncateAt)
+        ),
+      };
     } catch (error: unknown) {
       throw ErrorService.createUniversalError(
         'search',
