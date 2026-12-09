@@ -7,12 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-08
+
+**TL;DR for Users**: Adds optimistic concurrency (`expected_values`) on `records_update`, default multi-value attribute truncation (`truncate_at` + `full_value_counts`) on record reads, batch ID lookups (`record_ids`, 1–25) in `records_get_details`, and `exclude_automated_participants` filtering on email search tools — all while keeping the default 28-tool `core` surface within its 25 KB / 5.7K prompt-token budget.
+
 ### Added
 
 - **Optimistic concurrency (`expected_values`) on `records_update`** — verifies expected current attribute values against the live record before writing and aborts with a non-retryable HTTP `409` conflict error naming drifted fields when another user or agent modified the record concurrently (#1459)
 - **Multi-value attribute truncation (`truncate_at` + `full_value_counts`) on record reads** — caps large multi-value attribute arrays at 20 items by default on `records_get_details` and `records_search`, surfaces exact `full_value_counts` only when truncated, and supports explicit `truncate_at` overrides (#1460)
 - **Batch ID lookups (`record_ids`) on `records_get_details`** — fetches 1–25 records in one call with bounded concurrency and partial-404 tolerance (`missing_ids`) without adding another tool to the default `core` toolset (#1461)
 - **Automated-sender filtering (`exclude_automated_participants`) on email tools** — filters out `no-reply@`, `notifications@`, and automated meeting notetakers on `emails_list_metadata` and `emails_search_bodies` while preserving human-sent threads (#1462)
+- **Client & agent harness quick-start guide (`docs/guides/client-setup.md`)** — streamlined `README.md` with Official Attio MCP token-footprint comparison and copy-paste setup for Claude Code, Codex, Grok Build, OpenClaw, Hermes Agent, Cursor, VS Code, T3 Code, Grok Bot, Meta Muse, and Instinct (#1457, #1458, #1463)
 
 ## [3.0.0] - 2026-12-08
 
@@ -1160,7 +1165,8 @@ Users upgrading from v0.1.x should note:
 - Troubleshooting guides
 - Development and contribution guidelines
 
-[Unreleased]: https://github.com/kesslerio/attio-mcp-server/compare/v3.0.0...HEAD
+[Unreleased]: https://github.com/kesslerio/attio-mcp-server/compare/v3.1.0...HEAD
+[3.1.0]: https://github.com/kesslerio/attio-mcp-server/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/kesslerio/attio-mcp-server/compare/v2.5.0...v3.0.0
 [2.5.0]: https://github.com/kesslerio/attio-mcp-server/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/kesslerio/attio-mcp-server/compare/v2.3.0...v2.4.0
