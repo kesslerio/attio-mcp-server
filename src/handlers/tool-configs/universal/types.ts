@@ -235,6 +235,7 @@ export interface UniversalSearchParams {
   updated_before?: string;
   timeframe?: RelativeTimeframe;
   date_field?: 'created_at' | 'updated_at' | 'last_interaction';
+  truncate_at?: number;
 }
 
 /**
@@ -242,8 +243,10 @@ export interface UniversalSearchParams {
  */
 export interface UniversalRecordDetailsParams {
   resource_type: string;
-  record_id: string;
+  record_id?: string;
+  record_ids?: string[];
   fields?: string[];
+  truncate_at?: number;
 }
 
 /**
@@ -271,6 +274,8 @@ export interface UniversalUpdateParams {
   record_id: string;
   record_data: Record<string, unknown>;
   return_details?: boolean;
+  overwrite_multiselect?: boolean;
+  expected_values?: Record<string, unknown>;
 }
 
 /**

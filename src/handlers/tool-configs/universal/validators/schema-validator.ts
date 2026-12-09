@@ -165,6 +165,19 @@ const toolValidators: Record<string, ToolValidator> = {
         }
       );
     }
+    if (p.truncate_at !== undefined) {
+      if (
+        typeof p.truncate_at !== 'number' ||
+        !Number.isInteger(p.truncate_at) ||
+        p.truncate_at < 1
+      ) {
+        throw new UniversalValidationError(
+          'truncate_at must be a positive integer (>= 1)',
+          ErrorType.USER_ERROR,
+          { field: 'truncate_at', example: 'truncate_at: 20' }
+        );
+      }
+    }
     return p;
   },
   records_get_details: (p) => {
@@ -175,16 +188,73 @@ const toolValidators: Record<string, ToolValidator> = {
         { field: 'resource_type', example: `resource_type: 'companies'` }
       );
     }
-    if (!p.record_id) {
+    const hasRecordId =
+      typeof p.record_id === 'string' && p.record_id.trim().length > 0;
+    const hasRecordIds = p.record_ids !== undefined;
+    if (hasRecordId && hasRecordIds) {
       throw new UniversalValidationError(
-        'Missing required parameter: record_id',
+        'Provide either record_id or record_ids, not both',
+        ErrorType.USER_ERROR,
+        {
+          field: 'record_ids',
+          suggestion:
+            'Use record_id for a single record or record_ids (1–25 IDs) for a batch lookup',
+        }
+      );
+    }
+    if (!hasRecordId && !hasRecordIds) {
+      throw new UniversalValidationError(
+        'Missing required parameter: record_id (or record_ids)',
         ErrorType.USER_ERROR,
         {
           field: 'record_id',
-          suggestion: 'Provide the unique identifier of the record to retrieve',
+          suggestion:
+            'Provide record_id for one record or record_ids (1–25 IDs) for a batch lookup',
           example: `record_id: 'comp_abc123'`,
         }
       );
+    }
+    if (hasRecordIds) {
+      if (
+        !Array.isArray(p.record_ids) ||
+        p.record_ids.length < 1 ||
+        p.record_ids.length > 25
+      ) {
+        throw new UniversalValidationError(
+          'record_ids must be an array of 1 to 25 record IDs',
+          ErrorType.USER_ERROR,
+          {
+            field: 'record_ids',
+            example: `record_ids: ['550e8400-e29b-41d4-a716-446655440000']`,
+          }
+        );
+      }
+      for (const id of p.record_ids) {
+        if (
+          typeof id !== 'string' ||
+          id.trim().length === 0 ||
+          UNSAFE_IDENTIFIER_PATTERN.test(id)
+        ) {
+          throw new UniversalValidationError(
+            'Each entry in record_ids must be a valid non-empty record ID',
+            ErrorType.USER_ERROR,
+            { field: 'record_ids' }
+          );
+        }
+      }
+    }
+    if (p.truncate_at !== undefined) {
+      if (
+        typeof p.truncate_at !== 'number' ||
+        !Number.isInteger(p.truncate_at) ||
+        p.truncate_at < 1
+      ) {
+        throw new UniversalValidationError(
+          'truncate_at must be a positive integer (>= 1)',
+          ErrorType.USER_ERROR,
+          { field: 'truncate_at', example: 'truncate_at: 20' }
+        );
+      }
     }
     return p;
   },
@@ -307,6 +377,18 @@ const toolValidators: Record<string, ToolValidator> = {
           }
         }
       }
+    }
+    if (
+      params.expected_values !== undefined &&
+      (typeof params.expected_values !== 'object' ||
+        params.expected_values === null ||
+        Array.isArray(params.expected_values))
+    ) {
+      throw new UniversalValidationError(
+        'expected_values must be an object mapping attribute slugs to expected current values',
+        ErrorType.USER_ERROR,
+        { field: 'expected_values' }
+      );
     }
     return params;
   },

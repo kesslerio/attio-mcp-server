@@ -19,10 +19,15 @@ import {
 } from '@/handlers/tool-configs/universal/schemas.js';
 import {
   handleUniversalCreate,
+  handleUniversalGetDetails,
   handleUniversalUpdate,
   handleUniversalDelete,
   getSingularResourceType,
 } from '@/handlers/tool-configs/universal/shared-handlers.js';
+import {
+  OptimisticConcurrencyError,
+  checkExpectedValues,
+} from '@/utils/optimistic-concurrency.js';
 import {
   handleCreateError,
   handleUpdateError,
@@ -179,6 +184,36 @@ export const updateRecordConfig: UniversalToolConfig<
         sanitizedParams.record_data
       );
 
+      // Issue #1459: Optimistic concurrency guard — verify expected_values
+      // against the live record BEFORE issuing any PATCH/PUT write.
+      const expectedValues = sanitizedParams.expected_values;
+      if (
+        expectedValues &&
+        typeof expectedValues === 'object' &&
+        !Array.isArray(expectedValues) &&
+        Object.keys(expectedValues).length > 0
+      ) {
+        const currentRecord = await handleUniversalGetDetails({
+          resource_type: sanitizedParams.resource_type,
+          record_id: sanitizedParams.record_id,
+        });
+        const currentValues =
+          currentRecord &&
+          typeof currentRecord === 'object' &&
+          'values' in currentRecord &&
+          currentRecord.values &&
+          typeof currentRecord.values === 'object'
+            ? (currentRecord.values as Record<string, unknown>)
+            : (currentRecord as unknown as Record<string, unknown>);
+        const drifted = checkExpectedValues(currentValues, expectedValues);
+        if (drifted.length > 0) {
+          throw new OptimisticConcurrencyError(
+            sanitizedParams.record_id,
+            drifted
+          );
+        }
+      }
+
       let result: UniversalRecord;
       const overwriteMultiselect =
         (params as { overwrite_multiselect?: boolean })
@@ -234,6 +269,9 @@ export const updateRecordConfig: UniversalToolConfig<
       }
       return result;
     } catch (error: unknown) {
+      if (error instanceof OptimisticConcurrencyError) {
+        throw error;
+      }
       return await handleUpdateError(
         error,
         params.resource_type,

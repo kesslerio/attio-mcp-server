@@ -12,7 +12,7 @@ export const searchRecordsSchema = {
     filters: {
       type: 'object' as const,
       description:
-        'Filter conditions: { filters: [{ attribute: { slug }, condition, value }], matchAny?: boolean }. Conditions: equals, contains, starts_with, ends_with, gt, gte, lt, lte, is_empty, is_not_empty.',
+        'Filters: { filters: [{ attribute: { slug }, condition, value }], matchAny? }',
       additionalProperties: true,
     },
     search_type: {
@@ -28,42 +28,42 @@ export const searchRecordsSchema = {
     match_type: {
       type: 'string' as const,
       enum: ['exact', 'partial', 'fuzzy'] as const,
-      description: 'Content query match mode (exact or partial)',
+      description: 'Match mode',
     },
     sort: {
       type: 'string' as const,
       enum: ['relevance', 'created', 'modified', 'name'] as const,
-      description: 'Sort order (relevance for content queries)',
+      description: 'Sort order',
     },
     // Date range filtering parameters
     date_from: {
       type: 'string' as const,
-      description: 'Start ISO 8601 date',
+      description: 'Start ISO date',
       format: 'date-time',
     },
     date_to: {
       type: 'string' as const,
-      description: 'End ISO 8601 date',
+      description: 'End ISO date',
       format: 'date-time',
     },
     created_after: {
       type: 'string' as const,
-      description: 'Created after ISO 8601 date',
+      description: 'Created after ISO date',
       format: 'date-time',
     },
     created_before: {
       type: 'string' as const,
-      description: 'Created before ISO 8601 date',
+      description: 'Created before ISO date',
       format: 'date-time',
     },
     updated_after: {
       type: 'string' as const,
-      description: 'Updated after ISO 8601 date',
+      description: 'Updated after ISO date',
       format: 'date-time',
     },
     updated_before: {
       type: 'string' as const,
-      description: 'Updated before ISO 8601 date',
+      description: 'Updated before ISO date',
       format: 'date-time',
     },
     timeframe: {
@@ -85,11 +85,15 @@ export const searchRecordsSchema = {
       type: 'string' as const,
       enum: ['created_at', 'updated_at', 'last_interaction'] as const,
       default: 'created_at',
-      description:
-        'Date field to filter on (created_at or last_interaction for people/companies).',
+      description: 'Date field (created_at or last_interaction)',
     },
     ...paginationProperties,
     cursor: cursorProperty,
+    truncate_at: {
+      type: 'integer' as const,
+      minimum: 1,
+      description: 'Max multi-value items (default 20)',
+    },
   },
   required: ['resource_type' as const],
   additionalProperties: false,
@@ -101,15 +105,27 @@ export const getRecordDetailsSchema = {
     resource_type: resourceTypeProperty,
     record_id: {
       type: 'string' as const,
-      description: 'Record ID to retrieve',
+      description: 'Record ID (or use record_ids)',
+    },
+    record_ids: {
+      type: 'array' as const,
+      items: { type: 'string' as const },
+      minItems: 1,
+      maxItems: 25,
+      description: 'Batch of 1–25 record IDs',
     },
     fields: {
       type: 'array' as const,
       items: { type: 'string' as const },
       description: 'Fields to include',
     },
+    truncate_at: {
+      type: 'integer' as const,
+      minimum: 1,
+      description: 'Max multi-value items (default 20)',
+    },
   },
-  required: ['resource_type' as const, 'record_id' as const],
+  required: ['resource_type' as const],
   additionalProperties: false,
   examples: [
     {
@@ -191,8 +207,13 @@ export const updateRecordSchema = {
     overwrite_multiselect: {
       type: 'boolean' as const,
       default: false,
+      description: 'Overwrite multiselect via PUT instead of PATCH append',
+    },
+    expected_values: {
+      type: 'object' as const,
+      additionalProperties: true,
       description:
-        'When true, uses PUT /v2/objects/{object}/records/{record_id} to overwrite multiselect attributes instead of PATCH append semantics. Default false (PATCH).',
+        'Expected current values by slug; aborts with 409 if any changed',
     },
   },
   required: [

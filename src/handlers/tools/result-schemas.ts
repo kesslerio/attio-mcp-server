@@ -250,11 +250,21 @@ export const recordDataSchema = z
     name: z.string().optional(),
     api_slug: z.string().optional(),
     object_slug: z.string().optional(),
+    full_value_counts: z
+      .record(z.string(), z.number().int().positive())
+      .optional(),
   })
   .catchall(z.json());
 
 export const recordDetailsResultContract = resultContract(
-  z.strictObject({ data: recordDataSchema })
+  z.union([
+    z.strictObject({ data: recordDataSchema }),
+    z.strictObject({
+      data: z.array(recordDataSchema),
+      count: z.number().int().nonnegative(),
+      missing_ids: z.array(z.string()),
+    }),
+  ])
 );
 export const recordSearchResultContract = resultContract(
   z.strictObject({

@@ -20,6 +20,8 @@ const STANDARD_KEYS = new Set([
   'resource_type',
   'record_id',
   'return_details',
+  'overwrite_multiselect',
+  'expected_values',
   'data',
   'record_data',
 ]);
@@ -32,6 +34,8 @@ export interface NormalizedParams {
   record_id?: string;
   record_data?: SanitizedObject;
   return_details?: boolean;
+  overwrite_multiselect?: boolean;
+  expected_values?: SanitizedObject;
 }
 
 /**
@@ -96,6 +100,12 @@ export class RecordDataNormalizer {
     }
     if (p.return_details !== undefined) {
       result.return_details = p.return_details as boolean;
+    }
+    if (p.overwrite_multiselect !== undefined) {
+      result.overwrite_multiselect = p.overwrite_multiselect as boolean;
+    }
+    if (p.expected_values !== undefined) {
+      result.expected_values = p.expected_values as SanitizedObject;
     }
 
     // Determine record_data source
