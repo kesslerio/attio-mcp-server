@@ -8,13 +8,13 @@
     "url": "https://github.com/kesslerio/attio-mcp-server",
     "source": "github"
   },
-  "version": "2.5.0",
+  "version": "3.0.0",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "attio-mcp",
-      "version": "2.5.0",
+      "version": "3.0.0",
       "transport": {
         "type": "stdio"
       },
@@ -24,6 +24,12 @@
           "description": "Your Attio API key (required for all tools except health-check)",
           "isRequired": true,
           "isSecret": true
+        },
+        {
+          "name": "MCP_TOOLSETS",
+          "description": "Comma-separated toolsets: core (default, 28 tools), meetings, comms, admin, power, diagnostics, or all (93 tools)",
+          "isRequired": false,
+          "isSecret": false
         },
         {
           "name": "ATTIO_WORKSPACE_ID",

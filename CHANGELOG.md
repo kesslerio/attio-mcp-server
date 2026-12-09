@@ -7,19 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Breaking Changes (v3.0.0)
+## [3.0.0] - 2026-12-08
 
-- **Composable domain toolsets (`MCP_TOOLSETS` / `MCP_ALLOWED_TOOLSETS`) with lean `core` default** — reduces default zero-config sessions from 107 tools (578 KB / ~148K wire tokens) to 28 `core` tools (48.2 KB / ~11.2K wire tokens; 24.8 KB / ~5.7K LLM prompt tokens). Opt into `meetings`, `comms`, `admin`, `power`, `diagnostics`, or `all` via `MCP_TOOLSETS` (or `?toolsets=` / `X-MCP-Toolsets` bounded by `MCP_ALLOWED_TOOLSETS` on Cloudflare Workers). Invalid, empty, duplicate, conflicting, or over-ceiling selectors fail closed with HTTP `400`, and `tools/call` enforces active toolsets fail-closed before elicitation or upstream calls.
-- **Consolidated tool catalog (107 → 93 tools) and removal of all v2 call-only aliases** — retires 14 overlapping/dead tools (`records_search_advanced`, `records_search_by_timeframe`, `records_search_by_content`, `list_entries_filter`, `list_entries_filter_advanced`, `list_entries_filter_by_parent`, `list_entries_filter_by_parent_id`, `list_entries_manage`, `companies_create`, `companies_update`, `deals_create`, `deals_update`, `records_get_info`, `records_get_attributes`) and all v2 migration aliases; consolidates single-object search into `records_search`, list filtering into `list_entries_list`, and record attribute lookup into `records_discover_attributes`. See `docs/migration/v2-to-v3.md` for before-and-after request examples and the `records_search` approval cutover notice.
+**TL;DR for Users**: Cuts the default `tools/list` footprint by **92%** (from 107 tools / 578 KB / ~148K wire tokens down to **28 `core` tools / 48.2 KB / ~11.2K wire tokens / ~5.7K LLM prompt tokens**), introduces 6 composable domain toolsets (`MCP_TOOLSETS`), consolidates 14 overlapping v2 tools and removes all v2 call-only aliases (93 canonical tools total), adds optional hosted multi-tenant Cloudflare Worker guardrails (`DEPLOYMENT_MODE=multi-tenant`) and `STRICT_REDIRECT_ALLOWLIST`, and ships a full v2→v3 migration guide.
+
+### Breaking Changes
+
+- **Composable domain toolsets (`MCP_TOOLSETS` / `MCP_ALLOWED_TOOLSETS`) with lean `core` default** — reduces default zero-config sessions from 107 tools (578 KB / ~148K wire tokens) to 28 `core` tools (48.2 KB / ~11.2K wire tokens; 24.8 KB / ~5.7K LLM prompt tokens). Opt into `meetings`, `comms`, `admin`, `power`, `diagnostics`, or `all` via `MCP_TOOLSETS` (or `?toolsets=` / `X-MCP-Toolsets` bounded by `MCP_ALLOWED_TOOLSETS` on Cloudflare Workers). Invalid, empty, duplicate, conflicting, or over-ceiling selectors fail closed with HTTP `400`, and `tools/call` enforces active toolsets fail-closed before elicitation or upstream calls (#1455)
+- **Consolidated tool catalog (107 → 93 tools) and removal of all v2 call-only aliases** — retires 14 overlapping/dead tools (`records_search_advanced`, `records_search_by_timeframe`, `records_search_by_content`, `list_entries_filter`, `list_entries_filter_advanced`, `list_entries_filter_by_parent`, `list_entries_filter_by_parent_id`, `list_entries_manage`, `companies_create`, `companies_update`, `deals_create`, `deals_update`, `records_get_info`, `records_get_attributes`) and all v2 migration aliases; consolidates single-object search into `records_search`, list filtering into `list_entries_list`, and record attribute lookup into `records_discover_attributes`. See `docs/migration/v2-to-v3.md` for before-and-after request examples and the `records_search` approval cutover notice (#1455)
 
 ### Added
 
-- **Optional hosted multi-tenant Cloudflare Worker deployment mode (`DEPLOYMENT_MODE=multi-tenant`)** — adds isolate-local per-tenant rate limiting (`TENANT_RATE_LIMIT_MAX_REQUESTS` / `TENANT_RATE_LIMIT_WINDOW_SECONDS`), per-tenant concurrency caps (`TENANT_MAX_CONCURRENT_REQUESTS`), request body-size guardrails (`MAX_REQUEST_BODY_BYTES`), `/ready` operational readiness endpoint, responsive light/dark OAuth consent UI, workerd rate-limit isolation tests, and multi-tenant operations/revocation runbook (#1387)
+- **Optional hosted multi-tenant Cloudflare Worker deployment mode (`DEPLOYMENT_MODE=multi-tenant`)** — adds isolate-local per-tenant rate limiting (`TENANT_RATE_LIMIT_MAX_REQUESTS` / `TENANT_RATE_LIMIT_WINDOW_SECONDS`), per-tenant concurrency caps (`TENANT_MAX_CONCURRENT_REQUESTS`), request body-size guardrails (`MAX_REQUEST_BODY_BYTES`), `/ready` operational readiness endpoint, responsive light/dark OAuth consent UI, workerd rate-limit isolation tests, and multi-tenant operations/revocation runbook (#1387, #1454)
+- **Strict Cloudflare Worker OAuth redirect allowlist (`STRICT_REDIRECT_ALLOWLIST=true`)** — disables built-in `claude.ai` / `chatgpt.com` / `localhost` redirect defaults so Workers deployed behind Cloudflare Zero Trust MCP Portals only complete OAuth against explicitly configured `ALLOWED_REDIRECT_URIS` exact URLs or trailing-slash prefixes
 
 ### Changed
 
-- **Compact `outputSchema` on `tools/list` and concise tool descriptions** — eliminates 2x `outputSchema` duplication and unrolled recursive schemas on `tools/list` while preserving full runtime Zod `resultSchema` validation; fixes `bun run analyze:token-footprint` and adds `--check` prompt and wire budget ceilings.
-- **Worker discovery cache safety** — adds `X-MCP-Toolsets` to `Vary` and `Access-Control-Allow-Headers` on Cloudflare Workers and marks header-selected discovery responses `cacheScope: 'private'`.
+- **Compact `outputSchema` on `tools/list` and concise tool descriptions** — eliminates 2x `outputSchema` duplication and unrolled recursive schemas on `tools/list` while preserving full runtime Zod `resultSchema` validation; fixes `bun run analyze:token-footprint` and adds `--check` prompt and wire budget ceilings (#1455)
+- **Worker discovery cache safety** — adds `X-MCP-Toolsets` to `Vary` and `Access-Control-Allow-Headers` on Cloudflare Workers and marks header-selected discovery responses `cacheScope: 'private'` (#1455)
 
 ## [2.5.0] - 2026-12-08
 
@@ -1148,7 +1153,8 @@ Users upgrading from v0.1.x should note:
 - Troubleshooting guides
 - Development and contribution guidelines
 
-[Unreleased]: https://github.com/kesslerio/attio-mcp-server/compare/v2.5.0...HEAD
+[Unreleased]: https://github.com/kesslerio/attio-mcp-server/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/kesslerio/attio-mcp-server/compare/v2.5.0...v3.0.0
 [2.5.0]: https://github.com/kesslerio/attio-mcp-server/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/kesslerio/attio-mcp-server/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/kesslerio/attio-mcp-server/compare/v2.2.0...v2.3.0

@@ -78,15 +78,28 @@ async function createPkcePair(): Promise<{
   return { codeVerifier, codeChallenge };
 }
 
+export function parseStrictRedirectAllowlist(
+  value: string | undefined
+): boolean {
+  if (!value) return false;
+  const normalized = value.trim().toLowerCase();
+  return normalized === 'true' || normalized === '1';
+}
+
 /**
  * Validate redirect_uri against the Attio MCP Worker allowlist to prevent open
- * redirects. Pre-approves known MCP clients (Claude.ai, ChatGPT), loopback
- * development callbacks, and explicitly configured `ALLOWED_REDIRECT_URIS`.
+ * redirects. By default pre-approves known MCP clients (Claude.ai, ChatGPT),
+ * loopback development callbacks, and explicitly configured
+ * `ALLOWED_REDIRECT_URIS`. When `strictAllowlist` is true, built-in hosts and
+ * loopback callbacks are disabled and only exact `ALLOWED_REDIRECT_URIS` URLs
+ * (or trailing-slash path prefixes) plus the Worker's own `/oauth/callback`
+ * are accepted.
  */
 export function isAllowedRedirectUri(
   uri: string,
   allowedRedirectUris: string | undefined,
-  canonicalBaseUrl: string
+  canonicalBaseUrl: string,
+  strictAllowlist = false
 ): boolean {
   const baseUrl = normalizeUrl(canonicalBaseUrl);
   if (uri === `${baseUrl}/oauth/callback`) {
@@ -97,20 +110,22 @@ export function isAllowedRedirectUri(
     const parsed = new URL(uri);
     const { protocol, hostname, pathname } = parsed;
 
-    if (
-      protocol === 'https:' &&
-      KNOWN_MCP_CLIENT_HOSTS.includes(hostname.toLowerCase())
-    ) {
-      return true;
-    }
+    if (!strictAllowlist) {
+      if (
+        protocol === 'https:' &&
+        KNOWN_MCP_CLIENT_HOSTS.includes(hostname.toLowerCase())
+      ) {
+        return true;
+      }
 
-    if (
-      (protocol === 'http:' || protocol === 'https:') &&
-      (hostname === 'localhost' ||
-        hostname === '127.0.0.1' ||
-        hostname === '[::1]')
-    ) {
-      return true;
+      if (
+        (protocol === 'http:' || protocol === 'https:') &&
+        (hostname === 'localhost' ||
+          hostname === '127.0.0.1' ||
+          hostname === '[::1]')
+      ) {
+        return true;
+      }
     }
 
     if (allowedRedirectUris) {
@@ -120,14 +135,30 @@ export function isAllowedRedirectUri(
         try {
           const allowedParsed = new URL(entry);
           if (
-            protocol === allowedParsed.protocol &&
-            hostname === allowedParsed.hostname &&
-            pathname.startsWith(allowedParsed.pathname || '/')
+            protocol !== allowedParsed.protocol ||
+            hostname.toLowerCase() !== allowedParsed.hostname.toLowerCase() ||
+            parsed.port !== allowedParsed.port
           ) {
+            continue;
+          }
+          if (strictAllowlist) {
+            const allowedPath = allowedParsed.pathname || '/';
+            if (allowedPath.endsWith('/')) {
+              if (pathname.startsWith(allowedPath)) {
+                return true;
+              }
+            } else if (pathname === allowedPath) {
+              return true;
+            }
+          } else if (pathname.startsWith(allowedParsed.pathname || '/')) {
             return true;
           }
         } catch {
-          if (protocol === 'https:' && hostname === entry) {
+          if (
+            !strictAllowlist &&
+            protocol === 'https:' &&
+            hostname.toLowerCase() === entry.toLowerCase()
+          ) {
             return true;
           }
         }
@@ -298,7 +329,8 @@ export async function handleAuthorizeGet(
       !isAllowedRedirectUri(
         authRequest.redirectUri,
         env.ALLOWED_REDIRECT_URIS,
-        canonicalBaseUrl
+        canonicalBaseUrl,
+        parseStrictRedirectAllowlist(env.STRICT_REDIRECT_ALLOWLIST)
       )
     ) {
       return renderHtmlError(
