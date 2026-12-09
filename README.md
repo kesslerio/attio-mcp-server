@@ -200,16 +200,16 @@ See the full [Tools Reference](./docs/tools/attio-tools-reference.md) and [v2 �
 
 Attio's hosted MCP (`mcp.attio.com`) is great for quick interactive browser chats. `attio-mcp` is built for coding agents, local workflows, self-hosting, and tighter safety controls. *(Verified against `mcp.attio.com` on `2026-12-08`.)*
 
-| Feature                         | Official Attio MCP (`mcp.attio.com`) | `attio-mcp` (v3.0)                                                            |
-| ------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------- |
-| Default context size            | 62 tools loaded at once (~35–40K prompt tokens\*) | **28 `core` tools (5.7K prompt tokens, ~6× smaller)**; even all 93 tools = 18.2K tokens |
-| Local CLI & API-key automation  | Hosted browser OAuth only            | Local stdio + self-hosted Cloudflare Worker                                   |
-| Safety guardrails               | OAuth scopes                         | Read-only mode, disable deletes, protected fields, dry-run merge previews     |
-| Bulk & idempotent writes        | Single-record writes only            | Batch writes, rollbacks, ambiguity-safe upserts                               |
-| Deletes                         | Tasks, comments & views only         | Records, list entries, comments, views, meetings & call recordings            |
-| Webhooks & files                | Not exposed                          | Full webhooks CRUD (`webhooks_*`) & files read/download (`files_*`)           |
-| Reports, notes & transcripts    | Built-in private Attio APIs          | Client-side reports (all plans) + BM25 / opt-in semantic search               |
-| Interactive UI cards (MCP Apps) | `render-*` cards                     | Attio-styled briefing, merge-diff & report views + interactive confirmations  |
+| Feature                         | Official Attio MCP (`mcp.attio.com`)                                 | `attio-mcp` (v3.0)                                                                    |
+| ------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Default context size            | All 62 tools loaded eagerly (~35–40K prompt tokens\*, no toolsets)   | **28 `core` tools (5.7K prompt tokens, ~6× smaller)**; even all 93 tools = 18.2K      |
+| Local CLI & automation          | Browser OAuth only (no stdio, scripts, or CI)                        | Local stdio + API-key scripts + self-hosted Cloudflare Worker                         |
+| Safety guardrails               | OAuth scopes only; merges apply immediately with no preview          | Dry-run merge previews, read-only mode, disable deletes & protected fields            |
+| Bulk & idempotent writes        | Single-record writes only                                            | Batch writes, rollbacks & ambiguity-safe upserts                                      |
+| Deletes                         | Tasks, comments & views only (no record or list-entry deletes)       | Records, list entries, comments, views, meetings & call recordings                    |
+| Webhooks & files                | Not exposed                                                          | Full webhooks CRUD (`webhooks_*`) & files read/download (`files_*`)                   |
+| Reports, emails & search        | Private Attio APIs (email metadata excludes workspace domains)       | Client-side reports (all plans), BM25 + opt-in semantic search & mailbox bridge       |
+| Interactive UI cards (MCP Apps) | `render-*` cards                                                     | Attio-styled briefing, merge-diff & report views + interactive confirmations          |
 
 See [VISION.md](./VISION.md) for project scope and design principles.
 
