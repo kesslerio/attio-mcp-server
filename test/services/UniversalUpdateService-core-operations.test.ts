@@ -38,11 +38,12 @@ vi.mock('@services/ValidationService.js', () => ({
     validateEmailAddresses: vi.fn(),
   },
 }));
-vi.mock('@services/MockService.js', () => ({
-  MockService: {
-    updateTask: vi.fn(),
-    isUsingMockData: vi.fn().mockReturnValue(true),
-  },
+const mockUpdateTask = vi.fn();
+vi.mock('@services/create/index.js', () => ({
+  getCreateService: vi.fn(() => ({
+    updateTask: mockUpdateTask,
+  })),
+  shouldUseMockData: vi.fn().mockReturnValue(true),
 }));
 vi.mock('@/utils/config-loader.js', () => ({
   loadMappingConfig: vi.fn(() => ({
@@ -67,7 +68,6 @@ import {
   applyDealDefaultsWithValidationLegacy,
 } from '@config/deal-defaults.js';
 import { ValidationService } from '@services/ValidationService.js';
-import { MockService } from '@services/MockService.js';
 import {
   mapRecordFields,
   validateFields,
@@ -245,7 +245,7 @@ describe('UniversalUpdateService', () => {
         id: { record_id: 'task_ghi', task_id: 'task_ghi' },
         values: { title: 'Updated Task Status' },
       } as any;
-      vi.mocked(MockService.updateTask).mockResolvedValue(mockTaskRecord);
+      mockUpdateTask.mockResolvedValue(mockTaskRecord);
 
       vi.mocked(mapRecordFields).mockReturnValue({
         mapped: {

@@ -257,20 +257,3 @@ export const extractMultipleDisplayValues = (
 
   return result;
 };
-
-/**
- * Legacy compatibility function
- * @deprecated Use extractDisplayValue instead
- */
-export const coerceScalar = (value: unknown): string | undefined => {
-  return extractDisplayValue(value);
-};
-
-/**
- * Legacy compatibility function
- * @deprecated Use extractFromAttioFieldValueArray instead
- */
-export const coerceArrayValue = (value: unknown): string | undefined => {
-  if (!Array.isArray(value)) return undefined;
-  return extractDisplayValue(value);
-};

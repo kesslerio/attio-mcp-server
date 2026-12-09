@@ -27,10 +27,6 @@ vi.mock('../../../../src/api/attio-client.js', () => ({
     get: vi.fn(() => Promise.resolve({ data: { data: [] } })),
   })),
 }));
-vi.mock('../../../../src/handlers/tool-configs/universal/config.js', () => ({
-  strictModeFor: vi.fn(() => false),
-}));
-
 describe('field-mapper – record mapping & collisions', () => {
   beforeEach(() => {
     vi.clearAllMocks();

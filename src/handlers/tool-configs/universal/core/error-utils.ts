@@ -4,5 +4,4 @@ export {
   handleUpdateError,
   handleDeleteError,
   handleSearchError,
-  handleCoreOperationError, // Legacy compatibility
 } from './crud-error-handlers.js';

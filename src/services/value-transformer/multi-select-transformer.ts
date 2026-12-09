@@ -58,14 +58,6 @@ export function isMultiSelectAttribute(meta: AttributeMetadata): boolean {
 }
 
 /**
- * Check if an attribute type is multi-select
- * @deprecated Use isMultiSelectAttribute() instead for proper detection with metadata
- */
-export function isMultiSelectType(type: string): boolean {
-  return isMultiSelectTypeName(type);
-}
-
-/**
  * Check if a value is already an array
  */
 function isArray(value: unknown): value is unknown[] {
@@ -139,21 +131,6 @@ export async function transformMultiSelectValue(
     transformedValue,
     description: `Wrapped single value "${value}" in array for multi-select field ${attributeSlug}`,
   };
-}
-
-/**
- * Check if a value needs to be wrapped for multi-select
- * (Useful for validation without transformation)
- * @deprecated Use needsArrayWrappingForAttribute() instead for proper detection
- */
-export function needsArrayWrapping(
-  value: unknown,
-  attributeType: string
-): boolean {
-  if (!isMultiSelectTypeName(attributeType)) return false;
-  if (isArray(value)) return false;
-  if (value === null || value === undefined) return false;
-  return true;
 }
 
 /**

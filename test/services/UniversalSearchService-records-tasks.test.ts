@@ -31,9 +31,6 @@ vi.mock('@/api/lazy-client.js', () => ({
   getLazyAttioClient: vi.fn(),
 }));
 vi.mock('@/objects/tasks.js', () => ({ listTasks: vi.fn() }));
-vi.mock('@services/MockService.js', () => ({
-  MockService: { isUsingMockData: vi.fn().mockReturnValue(false) },
-}));
 
 import { UniversalSearchService } from '@services/UniversalSearchService.js';
 import { UniversalResourceType } from '@handlers/tool-configs/universal/types.js';

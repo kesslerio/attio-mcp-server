@@ -9,11 +9,6 @@ import {
   validateFields,
 } from '../../../../src/handlers/tool-configs/universal/field-mapper.js';
 
-// Minimal config mock to match original environment
-vi.mock('../../../../src/handlers/tool-configs/universal/config.js', () => ({
-  strictModeFor: vi.fn(() => false),
-}));
-
 describe('field-mapper – validation and suggestions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
