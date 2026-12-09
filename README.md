@@ -7,12 +7,21 @@
 [![MCP Protocol](https://img.shields.io/badge/MCP-2026--07--28%20%2B%20legacy-blue)](./docs/mcp-protocol-communication.md)
 [![Glama MCP Server](https://glama.ai/mcp/servers/kesslerio/attio-mcp-server/badges/score.svg)](https://glama.ai/mcp/servers/kesslerio/attio-mcp-server)
 [![mcpindex](https://mcpindex.ai/api/v1/badge/io-github-kesslerio-attio-mcp-server)](https://mcpindex.ai/server/io-github-kesslerio-attio-mcp-server)
-[![Node.js Version](https://img.shields.io/badge/node-%3E%3D20.0.0-brightgreen.svg)](https://nodejs.org/)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
-![attio-mcp connects MCP clients to Attio CRM over local stdio or self-hosted Cloudflare Workers](./docs/assets/hero-banner.png)
+![attio-mcp connects AI assistants to Attio CRM locally or on Cloudflare Workers](./docs/assets/hero-banner.png)
 
-Model Context Protocol (MCP) server for [Attio](https://attio.com/). It lets AI agents and scripts read, update, and manage Attio CRM directly without anyone clicking through the web UI.
+Connect **Claude, Cursor, Codex, VS Code, or ChatGPT** directly to your [Attio](https://attio.com/) CRM. Search companies and deals, prep for calls, update records, dedupe contacts safely, and run pipeline reports — without clicking through the Attio UI.
+
+- **Lightweight by default:** Loads only **28 everyday CRM tools** (~5.7K prompt tokens) out of the box, with 6 opt-in toolsets for meetings, email/threads, admin, and power workflows.
+- **Built for real work & automation:** Runs locally over stdio with your Attio API key, or self-hosted on Cloudflare Workers with OAuth sign-in.
+- **Safe writes:** Preview record merges before applying them, block deletes or read-only sessions, and protect sensitive fields from accidental edits.
+
+---
+
+## Quick start
+
+You need **Node.js 20+** and an [Attio API key](https://app.attio.com/settings/api).
 
 [![Install in VS Code](https://img.shields.io/badge/VS%20Code-Install%20attio--mcp-007ACC?logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=attio-mcp&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22attio-mcp%22%5D%2C%22env%22%3A%7B%22ATTIO_API_KEY%22%3A%22%24%7Binput%3Aattio-api-key%7D%22%7D%7D)
 
@@ -24,353 +33,245 @@ claude mcp add attio -e ATTIO_API_KEY=your_api_key_here -- npx -y attio-mcp
 codex mcp add attio --env ATTIO_API_KEY=your_api_key_here -- npx -y attio-mcp
 ```
 
-## Who this is for
+> **Package name:** The npm package is `attio-mcp` (this repo is `attio-mcp-server`). Upgrading from v2? See the [v2 → v3 migration guide](./docs/migration/v2-to-v3.md).
 
-See [VISION.md](./VISION.md) for the full scope and acceptance policy.
+<details>
+<summary><strong>Claude Desktop, Cursor, one-line installers &amp; other clients</strong></summary>
 
-`attio-mcp-server` is built for GTM engineers, RevOps builders, and technical founders running autonomous or high-volume agents (Claude Code, Codex, cron or webhook workers, and internal bots) against Attio.
+#### Standard JSON config (Claude Desktop, Cursor, Windsurf, etc.)
 
-Attio's official hosted MCP (`mcp.attio.com`, [tool catalog](https://docs.attio.com/mcp/overview)) is built for interactive browser chat. `attio-mcp` is built for local, self-hosted, and automated agent workflows. Verified against Attio's live `mcp.attio.com` `tools/list` on `2026-12-08`:
+- **Claude Desktop:** `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS), `~/.config/Claude/claude_desktop_config.json` (Linux), or `%APPDATA%\Claude\claude_desktop_config.json` (Windows)
+- **Cursor:** `~/.cursor/mcp.json`
 
-| Capability                                      | Official Attio MCP (`mcp.attio.com`)      | `attio-mcp` (v3.0)                                                                                                                                                                                                    |
-| ----------------------------------------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Default tool surface & LLM prompt footprint     | 61 tools loaded eagerly (no toolsets)     | **28 `core` tools by default (~24.8 KB / ~5.7K prompt tokens)**; opt into 93 total across 6 composable `MCP_TOOLSETS`                                                                                                 |
-| Hosted by Attio (browser OAuth)                 | Yes                                       | No (self-hosted Cloudflare Worker with OAuth 2.1 + `STRICT_REDIRECT_ALLOWLIST` for Zero Trust MCP Portals)                                                                                                            |
-| Local stdio & API-key automation                | No                                        | Yes                                                                                                                                                                                                                   |
-| Records, notes, tasks & list create/read/update | Yes                                       | Yes                                                                                                                                                                                                                   |
-| Dry-run merge preview & `plan_fingerprint` gate | No (direct `merge-records`)               | Yes (`deals`, `people`, `companies`, and custom objects)                                                                                                                                                              |
-| Batch writes, rollbacks & ambiguity-safe upsert | No batch writes                           | Yes (`records_batch`, `records_batch_rollback`, `records_upsert`)                                                                                                                                                     |
-| Record, note & list-entry deletes               | Tasks, comments & views only              | Yes (`records_delete`, `list_entries_remove`, `comments_delete`, `views_delete`, `meetings_delete`, `call_recordings_delete`)                                                                                         |
-| Meetings, call recordings & transcripts         | Search/read + link records (`update-meeting`) | Read & write (`meetings_*`, `call_recordings_*`, `call_transcripts_get`)                                                                                                                                         |
-| Threads & comments                              | Read & write                              | Read & write (`threads_list/get`, `comments_get/create/delete`)                                                                                                                                                       |
-| Activities, saved views, files & Particle SQL   | Activities, views & Particle SQL (no files) | Yes (`activities_*`, `activity_records_*`, `views_*`, `files_*`, `sql_query`)                                                                                                                                       |
-| Aggregate reporting (all plans)                 | `run-basic-report`                        | Yes (`reports_run` with `count`/`sum`/`avg`/`min`/`max`, `group_by`, UTC date buckets)                                                                                                                                |
-| Note & call-transcript content search           | Private semantic APIs                     | Yes (`notes_search_content`, `transcripts_search` — BM25 + opt-in RRF semantic rerank via Ollama/OpenAI/Workers AI)                                                                                                   |
-| Webhooks CRUD & schema/attribute writes         | Transactional `update-data-model` (no webhooks) | Webhooks CRUD (`webhooks_*`) + attribute/option/status writes (`attributes_*`, `attribute_options_*`, `attribute_statuses_*`)                                                                                    |
-| Email metadata & full email bodies              | Yes (private Attio APIs)                  | Metadata via REST v2 (`emails_list_metadata`) + opt-in mailbox bridge (`emails_search_bodies`, `emails_get_body`)                                                                                                     |
-| MCP `2026-07-28` interactive UI & guardrails    | Interactive `render-*` cards (`render-record`, `render-tasks`, etc.) | Attio-styled MCP Apps (`ui://` briefing, merge-diff, report), Elicitation, Progress, Completions, CIMD OAuth, `MCP_READ_ONLY_MODE`, `MCP_DISABLE_DELETES`, `MCP_PROTECTED_FIELDS`                          |
-
-- Confirmation-checked writes: `records_merge` defaults to `dry_run: true` with `plan_fingerprint` confirmation and per-object safety rules; `records_upsert` stops on ambiguous matches; `records_batch` and `records_delete` run directly; uncertain writes never auto-retry.
-- Structured output and offline discovery: every tool returns Zod-validated `structuredContent` alongside a short readable summary, JSON output schemas, MCP safety annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`), and an optional text opt-out (`MCP_TEXT_RESULTS=false`). Clients can inspect available tools without calling Attio.
-- Tenant and mode isolation: each request uses its own credentials with no host fallback, `MCP_TOOLSETS` defaults to the lean 28-tool `core` surface (~5.7K LLM prompt tokens; opt into `meetings`, `comms`, `admin`, `power`, `diagnostics`, or `all`, bounded by `MCP_ALLOWED_TOOLSETS` on Cloudflare Workers — see [v2→v3 migration guide](./docs/migration/v2-to-v3.md)), `ATTIO_MCP_TOOL_MODE=search` pins the 3-tool OpenAI connector preset (`search`, `fetch`, `aaa-health-check`), notes/comments/transcripts are marked as untrusted data, and HTTP requests enforce exact `Origin` checks.
-- Same server locally and remotely: runs over local stdio (`dist/cli.js`), API-key scripts, or self-hosted Cloudflare Workers (`/mcp`) with OAuth 2.1 and shared pagination cursors across replicas.
-
-### Example workflows
-
-1. Dedupe duplicate people or companies without losing synced activity.
-   A RevOps agent finds two duplicate person records (one from a form, one from email enrichment). Calling `records_merge` with `resource_type: "people"` returns a dry-run field plan flagging `email_addresses` uniqueness and `company` mismatches, plus `plan.fingerprint`. After review, passing `dry_run: false`, `confirm: true`, `override_linked_mismatch: true` (when a linked company differs), and `plan_fingerprint` runs Attio's native merge so synced emails and calendar meetings survive.
-2. Idempotent lead enrichment from a webhook or coding agent.
-   An enrichment worker calls `records_upsert` matched on `email_addresses` or `domains`:
-
-   | Match result              | Outcome   | Behavior                                           |
-   | ------------------------- | --------- | -------------------------------------------------- |
-   | 0 matches                 | `created` | Creates a new record (when creation is allowed)    |
-   | 1 match, fields changed   | `updated` | Patches only changed fields                        |
-   | 1 match, fields identical | `noop`    | Skips the write (0 mutations on sequential replay) |
-   | 2+ matches                | `error`   | Stops without writing and returns candidate IDs    |
-
-3. Deal prep and note updates in one session.
-   Before a renewal call, an agent calls `workspace_identity_get` to confirm the active workspace, reads record discussions with `threads_list` and `threads_get`, opens a copied Attio call link with `call_transcripts_get`, fetches the full discovery note with `notes_get`, and updates it in markdown with `notes_update`.
-4. Paginating large lists on Cloudflare Workers.
-   A GTM bot queries a large prospecting list through a Worker. `list_entries_list` returns concise summaries with `structuredContent`, steps down page size on Attio `429` / `Retry-After` limits, and continues `next_cursor` across Worker isolates using the shared `CURSOR_KEYRING`.
-
-## Architecture
-
-Local stdio (`dist/cli.js`) and Cloudflare Worker HTTP (`/mcp`) share one `createServer` factory backed by the Attio REST API v2.
-
-```mermaid
-flowchart TD
-    subgraph Local["Local (stdio)"]
-        LC["Claude Code, Codex,<br/>Grok Build, Claude Desktop"] --> STDIO["dist/cli.js<br/>serveStdio"]
-    end
-
-    subgraph Remote["Remote (Cloudflare Worker /mcp)"]
-        RC["Claude Web / Mobile,<br/>ChatGPT"] --> ORIG["Origin check"] --> OAUTH["@cloudflare/workers-oauth-provider"] --> CK["CURSOR_KEYRING"]
-    end
-
-    STDIO --> CORE["Shared createServer factory<br/>MCP 2026-07-28 + legacy<br/>Static zero-CRM discovery<br/>Request-local credentials<br/>Zod-validated structuredContent"]
-    CK --> CORE
-    CORE --> ATTIO[("Attio REST API v2")]
+```json
+{
+  "mcpServers": {
+    "attio": {
+      "command": "npx",
+      "args": ["-y", "attio-mcp"],
+      "env": {
+        "ATTIO_API_KEY": "your_api_key_here"
+      }
+    }
+  }
+}
 ```
 
-## Tool catalog (v3.0)
-
-Full mode (`ATTIO_MCP_TOOL_MODE=full`, default) organizes **93 canonical tools** into 6 composable domain toolsets via `MCP_TOOLSETS` (default: **`core` — 28 tools**, ~24.8 KB / ~5.7K LLM prompt tokens; 48.2 KB / ~11.2K wire tokens). Opt into additional domains with comma-separated selectors (`MCP_TOOLSETS=core,meetings,comms` or `MCP_TOOLSETS=all`), or per-request `?toolsets=` / `X-MCP-Toolsets` bounded by `MCP_ALLOWED_TOOLSETS` on Cloudflare Workers. Search mode (`ATTIO_MCP_TOOL_MODE=search`) fixes the 3 read-only OpenAI connector tools (`search`, `fetch`, `aaa-health-check`).
-
-Every tool publishes MCP safety annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`). Setting `MCP_READ_ONLY_MODE=true` restricts discovery and dispatch to read-only tools, `MCP_DISABLE_DELETES=true` hides and blocks all destructive delete operations (`records_delete`, `list_entries_remove`, `comments_delete`, `views_delete`, `meetings_delete`, `call_recordings_delete`, plus delete ops inside `records_batch`), and `MCP_PROTECTED_FIELDS` blocks mutations to protected field slugs before any upstream request. Calls to tools outside the active toolset fail closed before elicitation or upstream API execution. Run `tools/list` or call `capabilities_get` for exact input/output schemas and `activeToolsets` / `availableToolsets`.
-
-| Toolset (`MCP_TOOLSETS`) | Count | Default | Tools |
-| ------------------------ | ----: | ------- | ----- |
-| **`core`**               |    28 | **Yes** | `records_search`, `records_fuzzy_search`, `records_get_details`, `records_create`, `records_update`, `records_upsert`, `records_delete`, `records_merge`, `records_discover_attributes`, `records_get_attribute_options`, `notes_create`, `notes_list`, `notes_get`, `notes_update`, `notes_search_content`, `lists_list`, `lists_get`, `list_entries_list`, `list_entries_get`, `list_entries_add`, `list_entries_update`, `list_entries_remove`, `list_entries_upsert`, `account_brief`, `deal_brief`, `person_brief`, `reports_run`, `capabilities_get` |
-| `meetings`               |    11 | Opt-in  | `meetings_list`, `meetings_get`, `meetings_create`, `meetings_update`, `meetings_delete`, `call_recordings_list`, `call_recordings_get`, `call_recordings_create`, `call_recordings_delete`, `call_transcripts_get`, `transcripts_search` |
-| `comms`                  |     8 | Opt-in  | `threads_list`, `threads_get`, `comments_get`, `comments_create`, `comments_delete`, `emails_list_metadata`, `emails_search_bodies`, `emails_get_body` |
-| `admin`                  |    27 | Opt-in  | `objects_list`, `objects_get`, `lists_create`, `lists_update_configuration`, `lists_get_attributes`, `attributes_create`, `attributes_update`, `attribute_options_create`, `attribute_options_update`, `attribute_statuses_create`, `attribute_statuses_update`, `webhooks_list`, `webhooks_get`, `webhooks_create`, `webhooks_update`, `webhooks_delete`, `views_list`, `views_get`, `views_create`, `views_update`, `views_delete`, `workspace_members_list`, `workspace_members_search`, `workspace_members_get`, `workspace_identity_get`, `activities_list`, `activities_get_attributes` |
-| `power`                  |    15 | Opt-in  | `sql_query`, `files_list`, `files_get`, `files_get_download`, `records_batch`, `records_batch_rollback`, `records_batch_search`, `records_search_by_relationship`, `records_get_interactions`, `records_get_list_memberships`, `activity_records_list`, `activity_records_get`, `activity_records_create`, `activity_records_update`, `activity_records_upsert` |
-| `diagnostics`            |     2 | Opt-in  | `diagnostics_get`, `aaa-health-check` |
-| `all` (meta-selector)    |    93 | Opt-in  | All 6 toolsets above plus OpenAI connector `search` and `fetch` |
-
-### Capabilities
-
-- Records and custom objects: CRUD, idempotent `records_upsert`, batch operations, relationship and timeframe queries, attribute discovery, and option lookup across standard objects (`companies`, `people`, `deals`, `tasks`, `records`) and configured custom object slugs.
-- Safe record merge (`records_merge`): merges duplicate `deals`, `people`, `companies`, and custom workspace objects through Attio's native `POST /v2/objects/{object}/records/merge` endpoint. Defaults to `dry_run: true`; applying the merge requires `dry_run: false`, `confirm: true`, and the `plan_fingerprint` from the dry run, after checking per-object dangerous-fill and linked-mismatch rules (or via native MCP Elicitation confirmation on supporting clients).
-- Notes (`notes_create`, `notes_list`, `notes_get`, `notes_update`, `notes_search_content`): create notes on records, list workspace-wide or per-record, read full bodies, update/append/prepend in `plaintext` or `markdown`, and search across note bodies with BM25 + opt-in RRF semantic rerank.
-- Threads and comments (`threads_list`, `threads_get`, `comments_get`, `comments_create`, `comments_delete`): read and reply to discussion threads on records and list entries, with normalized authors, timestamps, resolution status, parent links, and cursor pagination.
-- Meetings, call recordings, and transcripts (`meetings_*`, `call_recordings_*`, `call_transcripts_get`, `transcripts_search`): list, create, update, and delete meetings/recordings, inspect transcripts by ID or copied Attio URL, and search across call transcripts with speaker + timestamp attribution and opt-in RRF semantic rerank.
-- Analytics, Webhooks & Schema Writes (`reports_run`, `sql_query`, `webhooks_*`, `attributes_*`, `attribute_options_*`, `attribute_statuses_*`): run client-side aggregate reports on any Attio plan (or Particle SQL on Ultra), manage `/v2/webhooks`, and create/update attributes, select options, and pipeline statuses across objects and lists.
-- Lists and pipeline entries: create and configure lists with workspace and per-member access controls (`lists_create`, `lists_update_configuration`), filter and manage entries (`list_entries_list`, `list_entries_add`, `list_entries_update`, `list_entries_remove`, `list_entries_upsert`), and inspect record memberships (`records_get_list_memberships`). List-heavy reads back off on Attio `429` / `Retry-After` responses and step down page sizes automatically.
-- Workspace identity (`workspace_identity_get`): calls `GET /v2/self` and returns safe metadata for the active workspace (`workspace_id`, `workspace_name`, `workspace_slug`), authorizing member ID (`authorized_by_workspace_member_id`), `token_level`, and granted `scopes` without exposing raw tokens. Team listing is omitted because Attio REST API v2 has no teams endpoint (teams are only exposed through workspace-token SCIM `/scim/v2/Groups`).
-
-### Safe write guardrail flow (`records_merge`)
-
-```mermaid
-flowchart TD
-    CALL1["1. records_merge<br/>dry_run: true (default)"] --> OBJ{"Object in<br/>deals, people, companies?"}
-    OBJ -- No --> REJECT_OBJ["Fail closed<br/>unsupported object type"]
-    OBJ -- Yes --> PLAN["Compute field diff,<br/>dangerous-fill / mismatch flags,<br/>and plan.fingerprint"]
-    PLAN --> CALL2["2. records_merge<br/>dry_run: false, confirm: true,<br/>plan_fingerprint (+ override if linked mismatch)"]
-    CALL2 --> REDIFF{"Re-diff matches<br/>plan_fingerprint?"}
-    REDIFF -- No --> REJECT_STALE["Fail closed<br/>stale fingerprint"]
-    REDIFF -- Yes --> MERGE["POST /v2/objects/{object}/records/merge<br/>returns new_record_id (synced activity kept)"]
-```
-
-### Tool naming and v2 → v3 migration
-
-The catalog uses resource-first canonical names; `search`, `fetch`, and `aaa-health-check` are unchanged. All v2 call-only migration aliases and 14 overlapping v2 tools were removed in `v3.0.0`. See [docs/migration/v2-to-v3.md](./docs/migration/v2-to-v3.md) and `src/constants/tool-names.ts` for the complete v2 → v3 replacement table and toolset map.
-
-## Protocol support and discovery
-
-The server uses `@modelcontextprotocol/server@2.4.0` and `@modelcontextprotocol/core@2.3.1` to support MCP `2026-07-28` and legacy 2025-era clients from one `createServer` factory:
-
-- Native stdio (`dist/cli.js`): runs via `@modelcontextprotocol/server/stdio` (`serveStdio`) with `legacy: 'serve'`. Supports `server/discover`, direct `2026-07-28` requests with `io.modelcontextprotocol/` `_meta` envelopes, `resultType: "complete"`, and cache hints (`ttlMs`, `cacheScope`), while keeping legacy `initialize` clients working without 2026-only fields.
-- Cloudflare Worker HTTP (`/mcp`, `/`): routes through `@modelcontextprotocol/server`'s `createMcpHandler` for stateless `2026-07-28` POST requests (validating `MCP-Protocol-Version`, `Mcp-Method`, and `Mcp-Name` headers) and stateless legacy requests.
-- Static resource discovery & MCP Apps (`io.modelcontextprotocol/ui`, zero Attio API calls):
-  - `resources/list` publishes `attio://catalog/capabilities` (static JSON catalog of permitted tools, schemas, and URI templates) plus 3 self-contained, zero-egress Attio-styled MCP App UI views (`ui://attio-mcp/briefing.html`, `ui://attio-mcp/merge-diff.html`, `ui://attio-mcp/report.html`) linked via `_meta.ui.resourceUri` on briefings, `records_merge`, and `reports_run`.
-  - `resources/templates/list` advertises `attio://companies/{id}`, `attio://people/{id}`, and `attio://lists/{id}`.
-  - Supports MCP Elicitation (`inputRequired` / `acceptedContent`), monotonic `notifications/progress`, `completion/complete` argument autocomplete, inline SVG Attio server icon, and OAuth Client ID Metadata Documents (CIMD) on Cloudflare Workers.
-  - Static discovery and `attio://catalog/capabilities` return `cacheScope: "public"` with a 60s TTL on `2026-07-28` connections. Live CRM resource reads (`attio://companies/{id}`, `attio://people/{id}`, `attio://lists/{id}`) check authorization on every read and return `cacheScope: "private"` with `ttlMs: 0`.
-- Tool metadata without trial calls: `capabilities_get` (full mode) and `aaa-health-check` (full and search modes) return each tool's action, resource types, safety annotations, credential requirement, pagination style and cap, and recovery hints from the same registry `tools/list` reads.
-
-See [docs/mcp-protocol-communication.md](./docs/mcp-protocol-communication.md) and [docs/universal-tools/api-reference.md](./docs/universal-tools/api-reference.md#capability-discovery-capabilities_get-u7) for protocol details.
-
-## Installation
-
-> Package name: install `attio-mcp` from npm. The GitHub repository is `attio-mcp-server`, and the npm package is `attio-mcp`.
-
-### Prerequisites
-
-- Node.js 20 or higher (or Bun 1.1+ for local development)
-- An Attio API key ([create one in Attio settings](https://app.attio.com/settings/api)) or an Attio OAuth access token
-
-### Client support
-
-| Client               | Local Install (Tier 1-2) | Cloudflare Worker (Tier 3) |
-| -------------------- | ------------------------ | -------------------------- |
-| Claude Code (CLI)    | Supported (recommended)  | Partial                    |
-| Claude Desktop       | Supported (recommended)  | Supported                  |
-| Claude Web / Mobile  | N/A                      | Supported                  |
-| Codex (CLI)          | Supported (recommended)  | Supported                  |
-| ChatGPT (Pro / Plus) | N/A                      | Supported (recommended)    |
-| Grok Build           | Supported                | Supported                  |
-| Grok Bot             | Supported                | Supported                  |
-| Hermes Agent         | Supported                | Supported                  |
-| OpenClaw             | Supported                | Supported                  |
-| VS Code              | Supported                | Supported                  |
-
-### Tier 1: shell installers
-
-These scripts configure `attio-mcp` for your local client, back up existing config files, and prompt for `ATTIO_API_KEY`.
-
-Claude Desktop:
+#### One-line shell installers
 
 ```bash
+# Claude Desktop
 curl -fsSL https://raw.githubusercontent.com/kesslerio/attio-mcp-server/main/scripts/install-claude-desktop.sh | bash
-```
 
-Grok Build:
-
-```bash
+# Cursor
 curl -fsSL https://raw.githubusercontent.com/kesslerio/attio-mcp-server/main/scripts/install-cursor.sh | bash
-```
 
-Claude Code (CLI):
-
-```bash
+# Claude Code
 curl -fsSL https://raw.githubusercontent.com/kesslerio/attio-mcp-server/main/scripts/install-claude-code.sh | bash
 ```
 
-### Tier 2: manual configuration
+#### Supported clients
 
-Install globally with npm:
-
-```bash
-npm install -g attio-mcp
-```
-
-<details>
-<summary><strong>Claude Desktop</strong></summary>
-
-Edit your config file:
-
-- macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
-- Linux: `~/.config/Claude/claude_desktop_config.json`
-- Windows: `%APPDATA%\Claude\claude_desktop_config.json`
-
-```json
-{
-  "mcpServers": {
-    "attio-mcp": {
-      "command": "attio-mcp",
-      "env": {
-        "ATTIO_API_KEY": "your_api_key_here"
-      }
-    }
-  }
-}
-```
-
-Quit and reopen Claude Desktop after saving.
+| Client               | Local (npx / stdio) | Remote (Cloudflare Worker) |
+| -------------------- | ------------------- | -------------------------- |
+| Claude Code (CLI)    | Recommended         | Partial                    |
+| Claude Desktop       | Recommended         | Supported                  |
+| Claude Web / Mobile  | —                   | Supported                  |
+| Codex (CLI)          | Recommended         | Supported                  |
+| ChatGPT (Pro / Plus) | —                   | Recommended                |
+| Cursor / VS Code     | Supported           | Supported                  |
+| Grok Build / Bot     | Supported           | Supported                  |
+| Hermes / OpenClaw    | Supported           | Supported                  |
 
 </details>
 
 <details>
-<summary><strong>Grok Build</strong></summary>
+<summary><strong>Self-host remotely on Cloudflare Workers (Claude web/mobile, ChatGPT, teams)</strong></summary>
 
-Add `attio-mcp` to your Grok Build MCP config (`~/.cursor/mcp.json`):
-
-```json
-{
-  "mcpServers": {
-    "attio-mcp": {
-      "command": "attio-mcp",
-      "env": {
-        "ATTIO_API_KEY": "your_api_key_here"
-      }
-    }
-  }
-}
-```
-
-Restart Grok Build after saving.
-
-</details>
-
-<details>
-<summary><strong>Claude Code (CLI)</strong></summary>
-
-```bash
-echo '{"command":"attio-mcp","env":{"ATTIO_API_KEY":"your_key_here"}}' | claude mcp add-json attio-mcp --stdin -s user
-```
-
-Or add the `mcpServers.attio-mcp` entry manually to `~/.claude/settings.json`.
-
-</details>
-
-<details>
-<summary><strong>Building from Source</strong></summary>
-
-```bash
-git clone https://github.com/kesslerio/attio-mcp-server.git
-cd attio-mcp-server
-bun install
-bun run build
-ATTIO_API_KEY=your_key node dist/cli.js
-```
-
-</details>
-
-### Tier 3: Cloudflare Worker (remote deployment)
-
-Deploy a self-hosted remote MCP server on Cloudflare Workers for ChatGPT Developer Mode, Claude.ai web/mobile, and multi-user OAuth access:
-
-- Shared MCP HTTP handler: routes `/mcp` and `/` through `@modelcontextprotocol/server`'s `createMcpHandler` and `createServer`, matching local tool, resource, and prompt behavior.
-- OAuth 2.1 (`@cloudflare/workers-oauth-provider`): handles RFC 8414 discovery, RFC 9728 protected resource metadata, RFC 7591 dynamic client registration (with redirect URI allowlisting), PKCE S256 token exchange, refresh, revocation, and bearer validation, paired with an Attio upstream OAuth adapter.
-- Exact `Origin` checks: validates `Origin` on every request (including `OPTIONS` preflight) against `ALLOWED_ORIGINS` (defaulting to `https://claude.ai`, `https://www.claude.ai`, `https://chatgpt.com`, and `https://chat.openai.com`) and returns HTTP `403` for disallowed origins.
-- Shared `CURSOR_KEYRING` across replicas: uses a deployment-owned JSON keyring secret (HKDF-SHA256 + AEAD) so separate Worker isolates and restarts can continue each other's pagination cursors. A missing or invalid `CURSOR_KEYRING` returns HTTP `503` on `/mcp`.
-- Per-request credentials: each request runs with its session's Attio credential in request-local context, with no shared global state between tenants.
-
-Quick deploy:
+Deploy your own remote HTTPS endpoint (`/mcp`) with Attio OAuth 2.1, optional multi-tenant rate limits, and optional `STRICT_REDIRECT_ALLOWLIST` for Cloudflare Zero Trust MCP Portals:
 
 ```bash
 cd examples/cloudflare-mcp-server
 npm install
 cp wrangler.toml.example wrangler.toml
 wrangler kv:namespace create "TOKEN_STORE"
-# Update wrangler.toml with the returned KV namespace ID
+# Paste the returned KV namespace ID into wrangler.toml
 wrangler secret put ATTIO_CLIENT_ID
 wrangler secret put ATTIO_CLIENT_SECRET
-wrangler secret put TOKEN_ENCRYPTION_KEY
 wrangler secret put CURSOR_KEYRING
 wrangler deploy
 wrangler secret put WORKER_URL
 wrangler deploy
 ```
 
-See [examples/cloudflare-mcp-server/README.md](./examples/cloudflare-mcp-server/README.md) for key generation, keyring rotation, Attio redirect URI setup, and offline Worker verification, and [docs/chatgpt-developer-mode.md](./docs/chatgpt-developer-mode.md) for ChatGPT approval flow setup.
+Full setup, OAuth redirect URLs, key rotation, and multi-tenant options: [examples/cloudflare-mcp-server/README.md](./examples/cloudflare-mcp-server/README.md) and [ChatGPT Developer Mode guide](./docs/chatgpt-developer-mode.md).
 
-## Configuration
+</details>
 
-### Authentication and environment variables
+---
 
-| Variable                   | Default | Purpose                                                                             |
-| -------------------------- | ------- | ----------------------------------------------------------------------------------- |
-| `ATTIO_API_KEY`            | unset   | Attio API key (takes precedence over `ATTIO_ACCESS_TOKEN`)                          |
-| `ATTIO_ACCESS_TOKEN`       | unset   | Attio OAuth access token (see [OAuth Guide](./docs/guides/oauth-authentication.md)) |
-| `ATTIO_WORKSPACE_ID`       | unset   | Optional workspace identifier                                                       |
-| `ATTIO_MCP_TOOL_MODE`      | `full`  | `full` (57 tools) or `search` (`search`, `fetch`, `aaa-health-check`)               |
-| `MCP_DISABLE_TOOL_ALIASES` | `false` | Set `true` to reject prior v1 default-catalog alias names                           |
-| `MCP_TEXT_RESULTS`         | `true`  | Set `false` to omit companion prose text when `structuredContent` is returned       |
-| `ATTIO_DEFAULT_DEAL_STAGE` | unset   | Optional default stage for new deals                                                |
-| `ATTIO_DEFAULT_DEAL_OWNER` | unset   | Optional default owner email for new deals                                          |
-| `ATTIO_DEFAULT_CURRENCY`   | unset   | Optional default currency code for deal values                                      |
+## What you can ask it
 
-Before running writes (especially in remote or OAuth deployments), call `workspace_identity_get` to confirm the active workspace, authorizing member ID, token level, and granted scopes.
+Once connected, just ask in plain English:
 
-### Custom field mappings
+- *"Prep me for my renewal call with Acme Corp — pull their deal status, recent notes, and open tasks."*
+- *"Find all deals over $50k closing this quarter and group the total value by owner."*
+- *"Check if we have duplicate records for Stripe. Show me a merge preview first before changing anything."*
+- *"Add these 5 leads from my CSV to our Prospecting list, skipping anyone already in Attio."*
+- *"Search my call transcripts and meeting notes for mentions of SOC 2 compliance."* *(with `MCP_TOOLSETS=core,meetings`)*
 
-To map custom workspace attributes or list names, copy `configs/runtime/mappings/sample.json` to `configs/runtime/mappings/user.json` and include only your overrides and custom fields (standard fields in `default.json` are inherited automatically):
+---
+
+## Toolsets: small by default, expand when you need more
+
+Loading 100+ tools into every chat wastes context and hurts tool accuracy. Starting in **v3.0**, `attio-mcp` loads only the **28 everyday `core` tools** by default (~5.7K LLM prompt tokens). Turn on extra packs with `MCP_TOOLSETS`:
+
+```bash
+# Example: everyday CRM + meetings/transcripts + email/threads
+MCP_TOOLSETS=core,meetings,comms
+```
+
+| Toolset       | Tools | Default | What it covers                                                       |
+| ------------- | ----: | ------- | -------------------------------------------------------------------- |
+| **`core`**    |    28 | **Yes** | Records, notes, lists & entries, account/deal/person briefs, reports |
+| `meetings`    |    11 | Opt-in  | Meetings, call recordings, and transcript search                     |
+| `comms`       |     8 | Opt-in  | Comment threads and email metadata/bodies                            |
+| `admin`       |    27 | Opt-in  | Objects, schema/attribute edits, webhooks, saved views, team members |
+| `power`       |    15 | Opt-in  | Batch writes & rollbacks, files, Particle SQL, activity records      |
+| `diagnostics` |     2 | Opt-in  | Server diagnostics and health check                                  |
+| `all`         |    93 | Opt-in  | Everything above plus OpenAI connector `search` / `fetch`            |
+
+<details>
+<summary><strong>Browse all 93 tools by toolset</strong></summary>
+
+| Toolset       | Tools |
+| ------------- | ----- |
+| `core` (28)   | `records_search`, `records_fuzzy_search`, `records_get_details`, `records_create`, `records_update`, `records_upsert`, `records_delete`, `records_merge`, `records_discover_attributes`, `records_get_attribute_options`, `notes_create`, `notes_list`, `notes_get`, `notes_update`, `notes_search_content`, `lists_list`, `lists_get`, `list_entries_list`, `list_entries_get`, `list_entries_add`, `list_entries_update`, `list_entries_remove`, `list_entries_upsert`, `account_brief`, `deal_brief`, `person_brief`, `reports_run`, `capabilities_get` |
+| `meetings` (11) | `meetings_list`, `meetings_get`, `meetings_create`, `meetings_update`, `meetings_delete`, `call_recordings_list`, `call_recordings_get`, `call_recordings_create`, `call_recordings_delete`, `call_transcripts_get`, `transcripts_search` |
+| `comms` (8)   | `threads_list`, `threads_get`, `comments_get`, `comments_create`, `comments_delete`, `emails_list_metadata`, `emails_search_bodies`, `emails_get_body` |
+| `admin` (27)  | `objects_list`, `objects_get`, `lists_create`, `lists_update_configuration`, `lists_get_attributes`, `attributes_create`, `attributes_update`, `attribute_options_create`, `attribute_options_update`, `attribute_statuses_create`, `attribute_statuses_update`, `webhooks_list`, `webhooks_get`, `webhooks_create`, `webhooks_update`, `webhooks_delete`, `views_list`, `views_get`, `views_create`, `views_update`, `views_delete`, `workspace_members_list`, `workspace_members_search`, `workspace_members_get`, `workspace_identity_get`, `activities_list`, `activities_get_attributes` |
+| `power` (15)  | `sql_query`, `files_list`, `files_get`, `files_get_download`, `records_batch`, `records_batch_rollback`, `records_batch_search`, `records_search_by_relationship`, `records_get_interactions`, `records_get_list_memberships`, `activity_records_list`, `activity_records_get`, `activity_records_create`, `activity_records_update`, `activity_records_upsert` |
+| `diagnostics` (2) | `diagnostics_get`, `aaa-health-check` |
+| `all` (93)    | All 6 toolsets above plus `search` and `fetch` |
+
+See the full [Tools Reference](./docs/tools/attio-tools-reference.md) and [v2 → v3 migration guide](./docs/migration/v2-to-v3.md).
+
+</details>
+
+---
+
+## Official Attio MCP vs. `attio-mcp`
+
+Attio's hosted MCP (`mcp.attio.com`) is great for quick interactive browser chats. `attio-mcp` is built for coding agents, local workflows, self-hosting, and tighter safety controls. *(Verified against `mcp.attio.com` on `2026-12-08`.)*
+
+| Feature                         | Official Attio MCP (`mcp.attio.com`) | `attio-mcp` (v3.0)                                                            |
+| ------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------- |
+| Default context size            | 61 tools loaded at once              | **28 `core` tools (~5.7K prompt tokens)**; opt into 93 via `MCP_TOOLSETS`     |
+| Local CLI & API-key automation  | Hosted browser OAuth only            | Local stdio + self-hosted Cloudflare Worker                                   |
+| Safety guardrails               | OAuth scopes                         | Read-only mode, disable deletes, protected fields, dry-run merge previews     |
+| Bulk & idempotent writes        | Single-record writes only            | Batch writes, rollbacks, ambiguity-safe upserts                               |
+| Deletes                         | Tasks, comments & views only         | Records, list entries, comments, views, meetings & call recordings            |
+| Webhooks & files                | Not exposed                          | Full webhooks CRUD (`webhooks_*`) & files read/download (`files_*`)           |
+| Reports, notes & transcripts    | Built-in private Attio APIs          | Client-side reports (all plans) + BM25 / opt-in semantic search               |
+| Interactive UI cards (MCP Apps) | `render-*` cards                     | Attio-styled briefing, merge-diff & report views + interactive confirmations  |
+
+See [VISION.md](./VISION.md) for project scope and design principles.
+
+---
+
+## Safety & configuration
+
+Turn on guardrails with simple environment variables — no code changes required:
+
+- **`MCP_READ_ONLY_MODE=true`** — hides and blocks every write tool.
+- **`MCP_DISABLE_DELETES=true`** — allows creates and updates, but blocks all deletions.
+- **`MCP_PROTECTED_FIELDS=owner,deals.arr`** — stops agents from modifying specific fields.
+- **Dry-run merges** — `records_merge` always shows a diff preview first and requires explicit confirmation before merging.
+
+<details>
+<summary><strong>All environment variables, custom field mappings &amp; pre-built prompts</strong></summary>
+
+#### Environment variables
+
+| Variable                   | Default | What it does                                                                  |
+| -------------------------- | ------- | ----------------------------------------------------------------------------- |
+| `ATTIO_API_KEY`            | —       | Your Attio API key (takes precedence over `ATTIO_ACCESS_TOKEN`)               |
+| `ATTIO_ACCESS_TOKEN`       | —       | Attio OAuth token ([OAuth guide](./docs/guides/oauth-authentication.md))      |
+| `MCP_TOOLSETS`             | `core`  | Comma-separated toolsets (`core`, `meetings`, `comms`, `admin`, `power`, `diagnostics`, `all`) |
+| `MCP_ALLOWED_TOOLSETS`     | —       | Server-side ceiling for per-request toolsets on Cloudflare Workers            |
+| `ATTIO_MCP_TOOL_MODE`      | `full`  | `full` (uses `MCP_TOOLSETS`) or `search` (3-tool OpenAI connector preset)     |
+| `MCP_READ_ONLY_MODE`       | `false` | Advertise and allow read-only tools only                                      |
+| `MCP_DISABLE_DELETES`      | `false` | Hide and block all delete tools and batch delete operations                   |
+| `MCP_PROTECTED_FIELDS`     | —       | Comma-separated field slugs agents cannot edit (e.g. `owner,deals.arr`)       |
+| `MCP_TEXT_RESULTS`         | `true`  | Set `false` to return structured JSON only without companion text             |
+| `ATTIO_WORKSPACE_ID`       | —       | Optional workspace identifier                                                 |
+| `ATTIO_DEFAULT_DEAL_STAGE` | —       | Default stage for new deals                                                   |
+| `ATTIO_DEFAULT_DEAL_OWNER` | —       | Default owner email for new deals                                             |
+| `ATTIO_DEFAULT_CURRENCY`   | —       | Default currency code for deal values                                         |
+
+#### Custom workspace attributes &amp; Claude Skills
+
+Map custom attributes or generate a workspace-specific Claude Skill so your assistant never guesses field names:
 
 ```bash
 cp configs/runtime/mappings/sample.json configs/runtime/mappings/user.json
-attio-discover attributes
+npx attio-discover attributes
+npx attio-discover generate-skill --all --zip
 ```
 
-### Claude Skills and pre-built prompts
+Includes 10 ready-to-use sales prompts (`meeting_prep.v1`, `pipeline_health.v1`, `qualify_lead.v1`, `advance_deal.v1`, and more) — see [Prompts API](./docs/api/prompts-api.md) and [Skills guide](./docs/usage/skills/README.md).
 
-- Claude Skills: generate a workspace-specific schema skill with `npx attio-discover generate-skill --all --zip` to avoid custom field name mismatches. See [docs/usage/skills/README.md](./docs/usage/skills/README.md).
-- MCP Prompts: includes 10 v1 sales workflow prompts (`people_search.v1`, `company_search.v1`, `deal_search.v1`, `log_activity.v1`, `create_task.v1`, `advance_deal.v1`, `add_to_list.v1`, `qualify_lead.v1`, `meeting_prep.v1`, `pipeline_health.v1`) with `dry_run` support on write prompts, plus standard CRM prompt templates. See [docs/api/prompts-api.md](./docs/api/prompts-api.md) and [docs/examples/crm-prompt-examples.md](./docs/examples/crm-prompt-examples.md).
+</details>
 
-## Security and supply chain verification
+<details>
+<summary><strong>Architecture, protocol support &amp; safe merge flow</strong></summary>
 
-- No local CRM storage: the server proxies Attio directly, and Cloudflare Worker OAuth tokens are encrypted at rest in Workers KV.
-- npm provenance: releases are published with [Sigstore provenance](https://docs.npmjs.com/generating-provenance-statements) linking each package to its GitHub Actions workflow and source commit:
+Local stdio (`dist/cli.js`) and Cloudflare Worker HTTP (`/mcp`) share one server core supporting both **MCP `2026-07-28`** and legacy 2025 clients (including MCP Apps `ui://` views, interactive Elicitation confirmations, Progress Notifications, Completions, and OAuth CIMD).
+
+```mermaid
+flowchart LR
+    Local["Local clients (stdio)<br/>Claude, Cursor, Codex, VS Code"] --> Core["Shared Attio MCP Core<br/>Toolsets · Guardrails · Structured JSON"]
+    Remote["Remote clients (HTTPS /mcp)<br/>Claude Web, ChatGPT, Zero Trust Portal"] --> Worker["Cloudflare Worker<br/>OAuth 2.1 · Origin Check · Rate Limits"] --> Core
+    Core --> Attio[("Attio REST API v2")]
+```
+
+Every `records_merge` call defaults to `dry_run: true`, computes a diff and `plan.fingerprint`, and rejects execution if the records changed before confirmation.
+
+Full technical details: [MCP Protocol Communication](./docs/mcp-protocol-communication.md) and [API Reference](./docs/universal-tools/api-reference.md).
+
+</details>
+
+<details>
+<summary><strong>Security &amp; supply chain verification</strong></summary>
+
+- **No local CRM database:** Proxies Attio directly; Cloudflare Worker OAuth tokens are AES-256-GCM encrypted in Workers KV.
+- **Signed npm provenance:** Every release includes Sigstore attestations linking the npm package back to its GitHub Actions build and commit:
 
 ```bash
 npm view attio-mcp --json | jq .attestations
 ```
 
-See [SECURITY.md](./SECURITY.md) for vulnerability reporting and security policy details.
+See [SECURITY.md](./SECURITY.md) for vulnerability reporting and security policy.
+
+</details>
+
+---
 
 ## Documentation
 
-| Topic                                              | Document                                                                                                                                                                               |
-| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Documentation hub                                  | [docs/README.md](./docs/README.md)                                                                                                                                                     |
-| Tools reference                                    | [docs/tools/attio-tools-reference.md](./docs/tools/attio-tools-reference.md)                                                                                                           |
-| Universal tools API reference                      | [docs/universal-tools/api-reference.md](./docs/universal-tools/api-reference.md)                                                                                                       |
-| Migration guide (v2 tool names & legacy removal)   | [docs/MIGRATION-GUIDE.md](./docs/MIGRATION-GUIDE.md)                                                                                                                                   |
-| MCP protocol communication (`2026-07-28` & legacy) | [docs/mcp-protocol-communication.md](./docs/mcp-protocol-communication.md)                                                                                                             |
-| Cloudflare Worker remote deployment                | [examples/cloudflare-mcp-server/README.md](./examples/cloudflare-mcp-server/README.md)                                                                                                 |
-| ChatGPT Developer Mode                             | [docs/chatgpt-developer-mode.md](./docs/chatgpt-developer-mode.md)                                                                                                                     |
-| Getting started                                    | [docs/getting-started.md](./docs/getting-started.md)                                                                                                                                   |
-| Advanced search                                    | [docs/usage/advanced-search.md](./docs/usage/advanced-search.md)                                                                                                                       |
-| OAuth authentication                               | [docs/guides/oauth-authentication.md](./docs/guides/oauth-authentication.md)                                                                                                           |
-| Configuration                                      | [Warning Filters](./docs/configuration/warning-filters.md), [Field Verification](./docs/configuration/field-verification.md), [Search Scoring](./docs/configuration/search-scoring.md) |
-| Docker and security                                | [Docker Guide](./docs/deployment/docker-guide.md), [Security Guide](./docs/deployment/security-guide.md)                                                                               |
-| Troubleshooting                                    | [TROUBLESHOOTING.md](./TROUBLESHOOTING.md)                                                                                                                                             |
+| Topic                       | Guide                                                                        |
+| --------------------------- | ---------------------------------------------------------------------------- |
+| Full documentation index    | [docs/README.md](./docs/README.md)                                           |
+| Upgrading from v2 to v3     | [docs/migration/v2-to-v3.md](./docs/migration/v2-to-v3.md)                   |
+| Tools &amp; API reference   | [Tools Reference](./docs/tools/attio-tools-reference.md) · [Universal API](./docs/universal-tools/api-reference.md) |
+| Cloudflare Worker hosting   | [examples/cloudflare-mcp-server/README.md](./examples/cloudflare-mcp-server/README.md) |
+| Protocol &amp; OAuth guides | [MCP Protocol](./docs/mcp-protocol-communication.md) · [OAuth](./docs/guides/oauth-authentication.md) · [ChatGPT Mode](./docs/chatgpt-developer-mode.md) |
+| Troubleshooting             | [TROUBLESHOOTING.md](./TROUBLESHOOTING.md)                                   |
 
-## Development
+<details>
+<summary><strong>Local development &amp; contributing</strong></summary>
 
-This repository uses Bun for development scripts and testing.
+This repo uses **Bun** for development and testing:
 
 ```bash
 git clone https://github.com/kesslerio/attio-mcp-server.git
@@ -380,28 +281,19 @@ bun run build
 bun run test:offline
 ```
 
-### Common commands
+| Command                    | Purpose                                         |
+| -------------------------- | ----------------------------------------------- |
+| `bun run typecheck`        | Fast TypeScript check                           |
+| `bun run lint:check`       | Cached ESLint check                             |
+| `bun run test:offline`     | Full offline test suite (no live Attio calls)   |
+| `bun run test:integration` | Live Attio API integration tests (`ATTIO_API_KEY`) |
+| `bun run test:sdk:worker`  | Offline Cloudflare Worker compatibility suite   |
 
-```bash
-bun run typecheck            # Fast TypeScript check
-bun run lint:check           # Cached ESLint check
-bun run test                 # Unit test suite
-bun run test:offline         # Offline suite (no live Attio API calls)
-bun run test:integration     # Integration tests (requires ATTIO_API_KEY)
-bun run test:e2e             # End-to-end tests (requires ATTIO_API_KEY)
-bun run test:mcp             # Live MCP tool tests (requires ATTIO_API_KEY)
-bun run test:sdk:worker      # Offline Cloudflare Worker SDK compatibility suite
-```
+See [docs/testing.md](./docs/testing.md) and [CONTRIBUTING.md](./CONTRIBUTING.md).
 
-After building, run the SDK compatibility suite and Worker offline verification suites:
+</details>
 
-```bash
-bun run build
-bun run test:single test/server/sdk-compatibility.test.ts
-bun run test:sdk:worker
-```
-
-See [docs/testing.md](./docs/testing.md) and [CONTRIBUTING.md](./CONTRIBUTING.md) for testing and contribution guidelines.
+---
 
 ## License
 
