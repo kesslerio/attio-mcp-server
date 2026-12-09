@@ -11,15 +11,11 @@ import {
   getListAttributes,
   getListEntries,
   getListEntry,
-  filterListEntries,
-  advancedFilterListEntries,
   addRecordToList,
   upsertListEntry,
   removeRecordFromList,
   updateListEntry,
   getRecordListMemberships,
-  filterListEntriesByParent,
-  filterListEntriesByParentId,
 } from '@/objects/lists.js';
 import {
   GetListsToolConfig,
@@ -35,7 +31,6 @@ import {
   listDetailsResultContract,
   listEntryCollectionResultContract,
   listEntryDeleteResultContract,
-  listEntryMutationResultContract,
   listEntryResultContract,
   listMembershipCollectionResultContract,
   metadataResultContract,
@@ -47,7 +42,6 @@ import {
   normalizeListEntry,
   normalizeListEntryCollection,
   normalizeListEntryDelete,
-  normalizeListEntryMutation,
   normalizeListMemberships,
 } from '@/handlers/tool-configs/list-result-adapters.js';
 import { normalizeMetadata } from '@/handlers/tool-configs/universal/read-result-adapters.js';
@@ -59,7 +53,6 @@ import {
   splitLookaheadPage,
 } from '@/handlers/tools/result-cursor.js';
 import {
-  formatFilteredListEntries,
   formatListAttributes,
   formatListCreate,
   formatListDetails,
@@ -67,7 +60,6 @@ import {
   formatListEntryGet,
   formatListEntryUpsert,
   formatListEntryAdd,
-  formatListEntryManage,
   formatListEntryRemove,
   formatListEntryUpdate,
   formatListMemberships,
@@ -202,21 +194,6 @@ export const listsToolConfigs = {
     },
     formatResult: formatListEntriesPage,
   } as GetListEntriesToolConfig,
-  filterListEntries: {
-    name: 'list_entries_filter',
-    ...listEntryCollectionResultContract,
-    structuredOutput: normalizeListEntryCollection,
-    handler: filterListEntries,
-    formatResult: formatFilteredListEntries,
-  } as ToolConfig,
-
-  advancedFilterListEntries: {
-    name: 'list_entries_filter_advanced',
-    ...listEntryCollectionResultContract,
-    structuredOutput: normalizeListEntryCollection,
-    handler: advancedFilterListEntries,
-    formatResult: formatFilteredListEntries,
-  } as ToolConfig,
   getListEntry: {
     name: 'list_entries_get',
     ...listEntryResultContract,
@@ -318,35 +295,6 @@ export const listsToolConfigs = {
     structuredOutput: normalizeListEntry,
     handler: updateListEntry,
     formatResult: formatListEntryUpdate,
-  } as ToolConfig,
-
-  manageListEntry: {
-    name: 'list_entries_manage',
-    type: 'manageListEntry' as const,
-    ...listEntryMutationResultContract,
-    structuredOutput: normalizeListEntryMutation,
-    handler: () => {
-      // Placeholder - actual routing happens in dispatcher
-      throw new Error('Direct handler call not supported - use dispatcher');
-    },
-    idParams: ['listId'],
-    formatResult: formatListEntryManage,
-  } as ListActionToolConfig,
-
-  filterListEntriesByParent: {
-    name: 'list_entries_filter_by_parent',
-    ...listEntryCollectionResultContract,
-    structuredOutput: normalizeListEntryCollection,
-    handler: filterListEntriesByParent,
-    formatResult: formatFilteredListEntries,
-  } as ToolConfig,
-
-  filterListEntriesByParentId: {
-    name: 'list_entries_filter_by_parent_id',
-    ...listEntryCollectionResultContract,
-    structuredOutput: normalizeListEntryCollection,
-    handler: filterListEntriesByParentId,
-    formatResult: formatFilteredListEntries,
   } as ToolConfig,
 
   // Dedicated list configuration tools (Issue #1195)
@@ -551,68 +499,13 @@ export const listsToolDefinitions = [
         pagination: { kind: 'cursor', supported: true, cap: null },
       },
       guidance: {
-        capability: 'Page through the records held in one list.',
-        boundaries: 'filter entries or change memberships.',
-        constraints:
-          'Requires a list UUID (not a slug); default limit 20 under upstream page caps; continue with next_cursor only.',
-        recovery: 'Use the filter tools when a condition is needed.',
-        alternatives: ['list_entries_filter', 'list_entries_filter_advanced'],
-      },
-    },
-    inputSchema: {
-      type: 'object',
-      properties: {
-        listId: {
-          type: 'string',
-          description: 'UUID of the list to get entries for',
-          example: '550e8400-e29b-41d4-a716-446655440000',
-        },
-        limit: {
-          type: 'number',
-          description: 'Maximum number of entries to fetch (default: 20)',
-          example: 50,
-        },
-        offset: {
-          type: 'number',
-          description: 'Number of entries to skip for pagination (default: 0)',
-          example: 0,
-        },
-        cursor: {
-          type: 'string',
-          maxLength: 512,
-          description:
-            'Opaque continuation token from a previous page of this exact list query. Never combine with offset.',
-        },
-      },
-      required: ['listId'],
-      additionalProperties: false,
-    },
-  }),
-  defineOperationTool({
-    name: 'list_entries_filter',
-    facts: {
-      operation: {
-        customObjectSlugs: false,
-        authRequired: true,
-        action: 'search',
-        resourceTypes: ['lists'],
-        readOnly: true,
-        destructive: false,
-        idempotent: true,
-        pagination: { kind: 'offset', supported: false, cap: null },
-      },
-      guidance: {
         capability:
-          'Filter list entries by attribute, parent attribute, or parent record.',
-        boundaries: 'modify entries or search several lists at once.',
+          'List or filter entries in a list, including by attribute or parent record.',
+        boundaries: 'change memberships; use list entry write tools.',
         constraints:
-          'Mode auto-detects from the parameters supplied; exactly one mode per call. Offset-only live view; no continuation cursor.',
-        recovery: 'Confirm attribute slugs with records_discover_attributes.',
-        alternatives: [
-          'list_entries_list',
-          'list_entries_filter_advanced',
-          'list_entries_filter_by_parent_id',
-        ],
+          'Requires listId UUID; supports optional attributeSlug/condition/value, nested filters, parentObjectType/parentAttributeSlug, or parentRecordId. Cursor applies to unfiltered listing only.',
+        recovery: 'Confirm attribute slugs with lists_get_attributes.',
+        alternatives: ['list_entries_get', 'records_get_list_memberships'],
       },
     },
     inputSchema: {
@@ -620,21 +513,16 @@ export const listsToolDefinitions = [
       properties: {
         listId: {
           type: 'string',
-          description:
-            'UUID of the list to filter entries from (required for all modes)',
-          example: '550e8400-e29b-41d4-a716-446655440000',
+          description: 'UUID of the list',
         },
-        // Mode 1: Simple filtering parameters
         attributeSlug: {
           type: 'string',
-          description:
-            "Mode 1: Slug of the attribute to filter by (e.g., 'stage', 'status')",
-          example: 'stage',
+          description: 'Single-attribute filter slug (e.g., stage, status)',
         },
         condition: {
           type: 'string',
           description:
-            "Mode 1 & 3: Filter condition (e.g., 'equals', 'contains', 'greater_than')",
+            'Filter condition for attributeSlug or parentAttributeSlug',
           enum: [
             'equals',
             'not_equals',
@@ -651,225 +539,44 @@ export const listsToolDefinitions = [
             'is_set',
             'is_not_set',
           ],
-          example: 'equals',
         },
         value: {
-          description:
-            'Mode 1 & 3: Value to filter by (type depends on the attribute)',
-          example: 'Qualified',
+          description: 'Value for attributeSlug or parentAttributeSlug filter',
         },
-        // Mode 2: Advanced multi-condition filtering
         filters: {
           type: 'object',
           description:
-            'Mode 2: Advanced filter configuration with multiple conditions',
-          properties: {
-            filters: {
-              type: 'array',
-              description: 'Array of filter conditions to apply',
-              items: {
-                type: 'object',
-                properties: {
-                  attribute: {
-                    type: 'object',
-                    properties: {
-                      slug: {
-                        type: 'string',
-                        description:
-                          "Slug of the attribute to filter by (e.g., 'stage', 'status')",
-                      },
-                    },
-                    required: ['slug'],
-                  },
-                  condition: {
-                    type: 'string',
-                    description:
-                      "Filter condition (e.g., 'equals', 'contains', 'greater_than')",
-                    enum: [
-                      'equals',
-                      'not_equals',
-                      'contains',
-                      'not_contains',
-                      'starts_with',
-                      'ends_with',
-                      'greater_than',
-                      'less_than',
-                      'greater_than_or_equals',
-                      'less_than_or_equals',
-                      'is_empty',
-                      'is_not_empty',
-                      'is_set',
-                      'is_not_set',
-                    ],
-                  },
-                  value: {
-                    description:
-                      'Value to filter by (type depends on the attribute)',
-                  },
-                  logicalOperator: {
-                    type: 'string',
-                    description:
-                      "Logical operator to use with the next filter (default: 'and')",
-                    enum: ['and', 'or'],
-                  },
-                },
-                required: ['attribute', 'condition', 'value'],
-              },
-            },
-            matchAny: {
-              type: 'boolean',
-              description:
-                'When true, at least one filter must match (OR logic). When false, all filters must match (AND logic). Default: false',
-            },
-          },
-          required: ['filters'],
+            'Multi-condition filters: { filters: [{ attribute: { slug }, condition, value }], matchAny?: boolean }',
+          additionalProperties: true,
         },
-        // Mode 3: Parent attribute filtering
         parentObjectType: {
           type: 'string',
-          description:
-            'Mode 3: Type of the parent record (e.g., "companies", "people")',
           enum: ['companies', 'people'],
-          example: 'companies',
+          description: 'Parent object type for parent-attribute filtering',
         },
         parentAttributeSlug: {
           type: 'string',
-          description:
-            'Mode 3: Attribute of the parent record to filter by (e.g., "name", "email_addresses", "categories")',
-          example: 'categories',
+          description: 'Parent record attribute slug',
         },
-        // Mode 4: Parent UUID filtering
         parentRecordId: {
           type: 'string',
-          description:
-            'Mode 4: UUID of the parent record to filter by (fastest mode for exact record filtering)',
-          example: '660e8400-e29b-41d4-a716-446655440001',
+          description: 'Exact parent record UUID to filter by',
         },
-        // Common pagination parameters for all modes
         limit: {
           type: 'number',
-          description:
-            'Maximum number of entries to fetch (default: 20, applies to all modes)',
-          example: 50,
+          description: 'Max entries to fetch (default: 20)',
         },
         offset: {
           type: 'number',
-          description:
-            'Number of entries to skip for pagination (default: 0, applies to all modes)',
-          example: 0,
+          description: 'Offset for pagination (default: 0)',
+        },
+        cursor: {
+          type: 'string',
+          maxLength: 512,
+          description: 'Continuation cursor from previous unfiltered page',
         },
       },
       required: ['listId'],
-      additionalProperties: false,
-    },
-  }),
-  defineOperationTool({
-    name: 'list_entries_filter_advanced',
-    facts: {
-      operation: {
-        customObjectSlugs: false,
-        authRequired: true,
-        action: 'search',
-        resourceTypes: ['lists'],
-        readOnly: true,
-        destructive: false,
-        idempotent: true,
-        pagination: { kind: 'offset', supported: false, cap: null },
-      },
-      guidance: {
-        capability:
-          '[DEPRECATED] Filter list entries with nested filter groups.',
-        boundaries: 'mutate entries or search across multiple lists.',
-        constraints:
-          'Requires listId and a filters structure. Offset-only live view; no continuation cursor.',
-        recovery: 'Falling back to single-attribute filtering is cheaper.',
-        alternatives: ['list_entries_filter', 'list_entries_list'],
-      },
-    },
-    inputSchema: {
-      type: 'object',
-      properties: {
-        listId: {
-          type: 'string',
-          description: 'ID of the list to filter entries from',
-          example: '550e8400-e29b-41d4-a716-446655440000',
-        },
-        filters: {
-          type: 'object',
-          description: 'Advanced filter configuration',
-          properties: {
-            filters: {
-              type: 'array',
-              description: 'Array of filter conditions',
-              items: {
-                type: 'object',
-                properties: {
-                  attribute: {
-                    type: 'object',
-                    properties: {
-                      slug: {
-                        type: 'string',
-                        description:
-                          "Slug of the attribute to filter by (e.g., 'stage', 'status')",
-                      },
-                    },
-                    required: ['slug'],
-                  },
-                  condition: {
-                    type: 'string',
-                    description:
-                      "Filter condition (e.g., 'equals', 'contains', 'greater_than')",
-                    enum: [
-                      'equals',
-                      'not_equals',
-                      'contains',
-                      'not_contains',
-                      'starts_with',
-                      'ends_with',
-                      'greater_than',
-                      'less_than',
-                      'greater_than_or_equals',
-                      'less_than_or_equals',
-                      'is_empty',
-                      'is_not_empty',
-                      'is_set',
-                      'is_not_set',
-                    ],
-                  },
-                  value: {
-                    description:
-                      'Value to filter by (type depends on the attribute)',
-                  },
-                  logicalOperator: {
-                    type: 'string',
-                    description:
-                      "Logical operator to use with the next filter (default: 'and')",
-                    enum: ['and', 'or'],
-                  },
-                },
-                required: ['attribute', 'condition', 'value'],
-              },
-            },
-            matchAny: {
-              type: 'boolean',
-              description:
-                'When true, at least one filter must match (OR logic). When false, all filters must match (AND logic). Default: false',
-            },
-          },
-          required: ['filters'],
-        },
-        limit: {
-          type: 'number',
-          description: 'Maximum number of entries to fetch (default: 20)',
-          example: 50,
-        },
-        offset: {
-          type: 'number',
-          description: 'Number of entries to skip for pagination (default: 0)',
-          example: 0,
-        },
-      },
-      required: ['listId', 'filters'],
       additionalProperties: false,
     },
   }),
@@ -985,17 +692,12 @@ export const listsToolDefinitions = [
         idempotent: true,
       },
       guidance: {
-        capability:
-          '[DEPRECATED] Add an existing record to a list with initial values.',
+        capability: 'Add an existing record to a list with initial values.',
         boundaries: 'create the record itself, or delete anything.',
         constraints:
           'May require explicit user approval from the host. Requires list UUID, record UUID, and object type; the record must exist first.',
         recovery: 'Create the record, then add it to the list.',
-        alternatives: [
-          'list_entries_manage',
-          'list_entries_upsert',
-          'records_create',
-        ],
+        alternatives: ['list_entries_upsert', 'records_create'],
       },
     },
     inputSchema: {
@@ -1042,12 +744,12 @@ export const listsToolDefinitions = [
         idempotent: true,
       },
       guidance: {
-        capability: '[DEPRECATED] Remove a membership entry from a list.',
+        capability: 'Remove a membership entry from a list.',
         boundaries: 'delete the underlying record; only membership changes.',
         constraints:
           'May require explicit user approval from the host. Requires listId and entryId (not the record UUID).',
         recovery: 'Locate the entry identifier with list_entries_list.',
-        alternatives: ['list_entries_manage', 'list_entries_list'],
+        alternatives: ['list_entries_list'],
       },
     },
     inputSchema: {
@@ -1082,12 +784,12 @@ export const listsToolDefinitions = [
         idempotent: true,
       },
       guidance: {
-        capability: '[DEPRECATED] Update attributes on an existing list entry.',
+        capability: 'Update attributes on an existing list entry.',
         boundaries: 'update record attributes; use records_update for those.',
         constraints:
           'May require explicit user approval from the host. Requires listId, entryId, and an attributes object.',
         recovery: 'Read valid attributes and values with lists_get.',
-        alternatives: ['list_entries_manage', 'records_update'],
+        alternatives: ['list_entries_upsert', 'records_update'],
       },
     },
     inputSchema: {
@@ -1124,221 +826,6 @@ export const listsToolDefinitions = [
         },
       },
       required: ['listId', 'entryId', 'attributes'],
-      additionalProperties: false,
-    },
-  }),
-  defineOperationTool({
-    name: 'list_entries_manage',
-    facts: {
-      operation: {
-        customObjectSlugs: true,
-        authRequired: true,
-        pagination: { kind: 'none', supported: false, cap: null },
-        action: 'write',
-        resourceTypes: ['lists', 'companies', 'people', 'deals'],
-        readOnly: false,
-        destructive: true,
-        idempotent: false,
-      },
-      guidance: {
-        capability:
-          'Add, remove, or update list entries through one parameter-driven surface.',
-        boundaries:
-          'create records, change list configuration, or run more than one mode per call.',
-        constraints:
-          'Mode is inferred from the parameters given; supply parameters for exactly one mode.',
-        recovery: 'Re-read the list entries to confirm which mode applied.',
-        alternatives: [
-          'list_entries_upsert',
-          'list_entries_add',
-          'list_entries_remove',
-        ],
-      },
-    },
-
-    inputSchema: {
-      type: 'object',
-      properties: {
-        listId: {
-          type: 'string',
-          description: 'UUID of the list (required for all modes)',
-          example: '550e8400-e29b-41d4-a716-446655440000',
-        },
-        // Mode 1 parameters
-        recordId: {
-          type: 'string',
-          description: 'Mode 1: UUID of the record to add to the list',
-          example: '660e8400-e29b-41d4-a716-446655440001',
-        },
-        objectType: {
-          type: 'string',
-          description:
-            'Mode 1: Parent object API slug or UUID (e.g., "companies", "people", "deals", or a custom object slug)',
-          example: 'deals',
-        },
-        initialValues: {
-          type: 'object',
-          description: 'Mode 1: Initial attribute values for the list entry',
-          additionalProperties: true,
-        },
-        // Mode 2 & 3 parameters
-        entryId: {
-          type: 'string',
-          description: 'Mode 2 & 3: UUID of the list entry to remove or update',
-          example: '770e8400-e29b-41d4-a716-446655440002',
-        },
-        // Mode 3 parameters
-        attributes: {
-          type: 'object',
-          description: 'Mode 3: Attributes to update on the list entry',
-          additionalProperties: true,
-        },
-      },
-      required: ['listId'],
-      additionalProperties: false,
-    },
-  }),
-  defineOperationTool({
-    name: 'list_entries_filter_by_parent',
-    facts: {
-      operation: {
-        customObjectSlugs: false,
-        authRequired: true,
-        action: 'search',
-        resourceTypes: ['lists'],
-        readOnly: true,
-        destructive: false,
-        idempotent: true,
-        pagination: { kind: 'offset', supported: false, cap: null },
-      },
-      guidance: {
-        capability: '[DEPRECATED] Filter entries by a parent record attribute.',
-        boundaries: 'search multiple lists, or modify records.',
-        constraints:
-          'Requires listId, parentObjectType, parentAttributeSlug, condition, and value. Offset-only live view; no continuation cursor.',
-        recovery: 'Verify parent attribute slugs before filtering.',
-        alternatives: [
-          'list_entries_filter',
-          'list_entries_filter_by_parent_id',
-        ],
-      },
-    },
-    inputSchema: {
-      type: 'object',
-      properties: {
-        listId: {
-          type: 'string',
-          description: 'UUID of the list to filter entries from',
-          example: '550e8400-e29b-41d4-a716-446655440000',
-        },
-        parentObjectType: {
-          type: 'string',
-          description:
-            'Type of the parent record (e.g., "companies", "people")',
-          enum: ['companies', 'people'],
-          example: 'companies',
-        },
-        parentAttributeSlug: {
-          type: 'string',
-          description:
-            'Attribute of the parent record to filter by (e.g., "name", "email_addresses", "categories")',
-          example: 'categories',
-        },
-        condition: {
-          type: 'string',
-          description:
-            'Filter condition (e.g., "equals", "contains", "starts_with")',
-          enum: [
-            'equals',
-            'not_equals',
-            'contains',
-            'not_contains',
-            'starts_with',
-            'ends_with',
-            'greater_than',
-            'less_than',
-            'greater_than_or_equals',
-            'less_than_or_equals',
-            'is_empty',
-            'is_not_empty',
-            'is_set',
-            'is_not_set',
-          ],
-          example: 'contains',
-        },
-        value: {
-          description: 'Value to filter by (type depends on the attribute)',
-          example: 'Technology',
-        },
-        limit: {
-          type: 'number',
-          description: 'Maximum number of entries to fetch (default: 20)',
-          example: 50,
-        },
-        offset: {
-          type: 'number',
-          description: 'Number of entries to skip for pagination (default: 0)',
-          example: 0,
-        },
-      },
-      required: [
-        'listId',
-        'parentObjectType',
-        'parentAttributeSlug',
-        'condition',
-        'value',
-      ],
-      additionalProperties: false,
-    },
-  }),
-  defineOperationTool({
-    name: 'list_entries_filter_by_parent_id',
-    facts: {
-      operation: {
-        customObjectSlugs: false,
-        authRequired: true,
-        action: 'search',
-        resourceTypes: ['lists'],
-        readOnly: true,
-        destructive: false,
-        idempotent: true,
-        pagination: { kind: 'offset', supported: false, cap: null },
-      },
-      guidance: {
-        capability:
-          '[DEPRECATED] Filter entries by an exact parent record identifier.',
-        boundaries: 'search multiple lists.',
-        constraints:
-          'Requires listId and recordId; faster than attribute-based filtering. Offset-only live view; no continuation cursor.',
-        recovery: 'For workspace-wide membership, list memberships instead.',
-        alternatives: ['records_get_list_memberships', 'list_entries_filter'],
-      },
-    },
-    inputSchema: {
-      type: 'object',
-      properties: {
-        listId: {
-          type: 'string',
-          description: 'UUID of the list to filter entries from',
-          example: '550e8400-e29b-41d4-a716-446655440000',
-        },
-        recordId: {
-          type: 'string',
-          description: 'UUID of the parent record to filter by',
-          example: '660e8400-e29b-41d4-a716-446655440001',
-        },
-        limit: {
-          type: 'number',
-          description: 'Maximum number of entries to fetch (default: 20)',
-          example: 50,
-        },
-        offset: {
-          type: 'number',
-          description: 'Number of entries to skip for pagination (default: 0)',
-          example: 0,
-        },
-      },
-      required: ['listId', 'recordId'],
       additionalProperties: false,
     },
   }),

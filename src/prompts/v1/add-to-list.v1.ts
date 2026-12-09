@@ -66,7 +66,7 @@ Steps:
 
 2. Resolve list: If "${validated.list}" is not a UUID, call \`records_search\` with resource_type="lists" to find one list by exact name.
 
-3. For each resolved record, call \`list_entries_manage\` once with Mode 1 (add) parameters:
+3. For each resolved record, call \`list_entries_add\` once with:
    - List ID from step 2
    - One recordId from step 1
    - objectType matching each record's supported resource type ("companies" or "people")

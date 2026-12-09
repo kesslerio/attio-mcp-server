@@ -34,6 +34,7 @@ describe('codemode composition with safe continuation', () => {
 
   beforeEach(async () => {
     vi.stubEnv('ATTIO_MCP_TOOL_MODE', 'full');
+    vi.stubEnv('MCP_TOOLSETS', 'all');
     vi.stubEnv('MCP_TEXT_RESULTS', 'false');
     vi.stubEnv('ATTIO_API_KEY', 'composition-tenant-key');
     vi.stubEnv('ATTIO_ACCESS_TOKEN', '');
@@ -255,13 +256,15 @@ describe('codemode composition with safe continuation', () => {
 
     const metadataConfig =
       (await import('@/handlers/tool-configs/universal/core/metadata-operations.js')) as unknown as {
-        getAttributesConfig: { handler: (args: unknown) => Promise<unknown> };
+        discoverAttributesConfig: {
+          handler: (args: unknown) => Promise<unknown>;
+        };
       };
     vi.spyOn(
-      metadataConfig.getAttributesConfig,
+      metadataConfig.discoverAttributesConfig,
       'handler'
     ).mockResolvedValueOnce([]);
-    const attrs = await call('records_get_attributes', {
+    const attrs = await call('records_discover_attributes', {
       resource_type: 'companies',
     });
     expect(attrs.isError).toBe(false);

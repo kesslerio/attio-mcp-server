@@ -50,6 +50,9 @@ export interface Env {
   MCP_READ_ONLY_MODE?: string;
   MCP_DISABLE_DELETES?: string;
   MCP_PROTECTED_FIELDS?: string;
+  // Composable v3.0 toolsets (default active set and optional Worker ceiling):
+  MCP_TOOLSETS?: string;
+  MCP_ALLOWED_TOOLSETS?: string;
 
   // Optional semantic rerank for notes_search_content & transcripts_search (#1423):
   // - AI: Cloudflare Workers AI binding (runs @cf/baai/bge-small-en-v1.5 at edge).

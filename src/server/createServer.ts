@@ -49,6 +49,9 @@ export interface ServerContext {
    * (`companies.owner,deals.arr`).
    */
   protectedFields?: string | readonly string[];
+  activeToolsets?: readonly string[];
+  toolsetsIncludeAll?: boolean;
+  toolsetSelectedByHeader?: boolean;
   [key: string]: unknown;
 }
 

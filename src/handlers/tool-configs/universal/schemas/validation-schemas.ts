@@ -38,15 +38,14 @@ export const discoverAttributesSchema = {
       items: { type: 'string' as const },
       description: 'Attribute categories',
     },
+    record_id: {
+      type: 'string' as const,
+      description:
+        'Optional record UUID to inspect attribute values on one record',
+    },
   },
   required: ['resource_type' as const],
   additionalProperties: false,
-  examples: [
-    {
-      resource_type: 'people',
-      categories: ['custom'],
-    },
-  ],
 };
 
 export const getAttributeOptionsSchema = {

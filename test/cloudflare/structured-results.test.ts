@@ -37,6 +37,7 @@ describe('Worker serialized structured results', () => {
   function start(text = true, mode = 'full') {
     return harness.start({
       banner: `${text ? 'delete process.env.MCP_TEXT_RESULTS' : "process.env.MCP_TEXT_RESULTS = 'false'"}; process.env.ATTIO_MCP_TOOL_MODE = ${JSON.stringify(mode)}; process.env.LOG_LEVEL = 'error';`,
+      bindings: { MCP_TOOLSETS: 'all' },
       sessions: { [bearer]: attioToken },
       outboundService: async (request) => {
         requests++;

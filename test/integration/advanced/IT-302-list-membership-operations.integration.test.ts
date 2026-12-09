@@ -38,7 +38,7 @@ describe.skipIf(!shouldRunIntegrationTests())(
     ): CallToolRequest => ({
       method: 'tools/call',
       params: {
-        name: 'list_entries_manage',
+        name: 'list_entries_add',
         arguments: {
           listId: testListId,
           recordId: testRecordId,

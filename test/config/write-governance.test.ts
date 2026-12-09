@@ -44,6 +44,7 @@ describe('write governance policy parsing and matching', () => {
     delete process.env.MCP_READ_ONLY_MODE;
     delete process.env.MCP_PROTECTED_FIELDS;
     delete process.env.ATTIO_MCP_TOOL_MODE;
+    process.env.MCP_TOOLSETS = 'all';
   });
 
   afterEach(() => {
@@ -121,8 +122,9 @@ describe('write governance policy parsing and matching', () => {
   it('detects nested Attio values objects inside record payloads', () => {
     const rules = parseProtectedFields('companies.owner');
     const violations = findProtectedFieldViolations(
-      'companies_update',
+      'records_update',
       {
+        resource_type: 'companies',
         record_id: 'comp-1',
         record_data: { values: { OWNER: 'member-1' } },
       },
@@ -144,12 +146,13 @@ describe('write governance policy parsing and matching', () => {
     let caught: unknown;
     try {
       assertProtectedFieldsAllowed(
-        'deals_update',
+        'records_update',
         {
+          resource_type: 'deals',
           record_id: 'deal-1',
           record_data: { arr: secretLikeValue },
         },
-        'update_deal'
+        'records_update'
       );
     } catch (error) {
       caught = error;
@@ -160,8 +163,7 @@ describe('write governance policy parsing and matching', () => {
     expect(err.code).toBe('PERMISSION_DENIED');
     expect(err.retryable).toBe(false);
     expect(err.status).toBe(403);
-    expect(err.message).toContain('deals_update');
-    expect(err.message).toContain('update_deal');
+    expect(err.message).toContain('records_update');
     expect(err.message).toContain('arr');
     expect(err.message).toContain('deals.arr');
     expect(err.message).not.toContain(secretLikeValue);
@@ -173,6 +175,7 @@ describe('MCP_READ_ONLY_MODE discovery and dispatch enforcement', () => {
     delete process.env.MCP_READ_ONLY_MODE;
     delete process.env.MCP_PROTECTED_FIELDS;
     delete process.env.ATTIO_MCP_TOOL_MODE;
+    process.env.MCP_TOOLSETS = 'all';
   });
 
   afterEach(() => {
@@ -264,17 +267,9 @@ describe('MCP_READ_ONLY_MODE discovery and dispatch enforcement', () => {
           record_data: { name: 'Blocked' },
         },
       ],
-      [
-        'update_record',
-        {
-          resource_type: 'companies',
-          record_id: 'comp-1',
-          record_data: { name: 'Blocked via alias' },
-        },
-      ],
       ['records_delete', { resource_type: 'companies', record_id: 'comp-1' }],
       [
-        'update-list-entry',
+        'list_entries_update',
         {
           listId: '550e8400-e29b-41d4-a716-446655440000',
           entryId: '770e8400-e29b-41d4-a716-446655440002',
@@ -304,6 +299,7 @@ describe('MCP_PROTECTED_FIELDS dispatcher enforcement', () => {
     delete process.env.MCP_READ_ONLY_MODE;
     delete process.env.MCP_PROTECTED_FIELDS;
     delete process.env.ATTIO_MCP_TOOL_MODE;
+    process.env.MCP_TOOLSETS = 'all';
   });
 
   afterEach(() => {
@@ -339,7 +335,7 @@ describe('MCP_PROTECTED_FIELDS dispatcher enforcement', () => {
         expectedRule: 'companies.owner',
       },
       {
-        tool: 'update_record',
+        tool: 'records_update',
         args: {
           resource_type: 'people',
           record_id: 'person-1',
@@ -348,32 +344,9 @@ describe('MCP_PROTECTED_FIELDS dispatcher enforcement', () => {
         expectedRule: 'consent_to_contact',
       },
       {
-        tool: 'companies_update',
+        tool: 'records_update',
         args: {
-          record_id: 'comp-1',
-          record_data: { owner: 'member-1' },
-        },
-        expectedRule: 'companies.owner',
-      },
-      {
-        tool: 'update_company',
-        args: {
-          record_id: 'comp-1',
-          record_data: { owner: 'member-1' },
-        },
-        expectedRule: 'companies.owner',
-      },
-      {
-        tool: 'deals_update',
-        args: {
-          record_id: 'deal-1',
-          record_data: { arr: 120000 },
-        },
-        expectedRule: 'deals.arr',
-      },
-      {
-        tool: 'update_deal',
-        args: {
+          resource_type: 'deals',
           record_id: 'deal-1',
           record_data: { arr: 120000 },
         },
@@ -387,15 +360,6 @@ describe('MCP_PROTECTED_FIELDS dispatcher enforcement', () => {
           values: { email_addresses: ['other@acme.com'] },
         },
         expectedRule: 'people.email_addresses',
-      },
-      {
-        tool: 'upsert_record',
-        args: {
-          resource_type: 'deals',
-          match: { attribute: 'name', value: 'Acme' },
-          values: { arr: 50000 },
-        },
-        expectedRule: 'deals.arr',
       },
       {
         tool: 'records_batch',
@@ -412,15 +376,6 @@ describe('MCP_PROTECTED_FIELDS dispatcher enforcement', () => {
         expectedRule: 'companies.owner',
       },
       {
-        tool: 'batch_records',
-        args: {
-          resource_type: 'deals',
-          operation_type: 'create',
-          records: [{ name: 'Deal 1', arr: 99000 }],
-        },
-        expectedRule: 'deals.arr',
-      },
-      {
         tool: 'records_merge',
         args: {
           resource_type: 'deals',
@@ -434,7 +389,7 @@ describe('MCP_PROTECTED_FIELDS dispatcher enforcement', () => {
         expectedRule: 'deals.arr',
       },
       {
-        tool: 'merge_records',
+        tool: 'records_merge',
         args: {
           resource_type: 'companies',
           record_id: '550e8400-e29b-41d4-a716-446655440000',
@@ -453,20 +408,11 @@ describe('MCP_PROTECTED_FIELDS dispatcher enforcement', () => {
         expectedRule: 'lists.stage',
       },
       {
-        tool: 'update-list-entry',
+        tool: 'list_entries_update',
         args: {
           listId: '550e8400-e29b-41d4-a716-446655440000',
           entryId: '770e8400-e29b-41d4-a716-446655440002',
           attributes: { stage: 'Won' },
-        },
-        expectedRule: 'lists.stage',
-      },
-      {
-        tool: 'list_entries_manage',
-        args: {
-          listId: '550e8400-e29b-41d4-a716-446655440000',
-          entryId: '770e8400-e29b-41d4-a716-446655440002',
-          attributes: { stage: 'Lost' },
         },
         expectedRule: 'lists.stage',
       },
@@ -527,8 +473,9 @@ describe('MCP_PROTECTED_FIELDS dispatcher enforcement', () => {
     const result = await executeToolRequest({
       method: 'tools/call',
       params: {
-        name: 'deals_update',
+        name: 'records_update',
         arguments: {
+          resource_type: 'deals',
           record_id: 'deal-1',
           record_data: { owner: 'member-2', name: 'Updated Deal' },
         },
@@ -621,14 +568,12 @@ describe('MCP_DISABLE_DELETES guardrail and openWorldHint annotations (#1424)', 
     expect(isDeletesDisabled()).toBe(false);
   });
 
-  it('blocks dedicated delete tools and v1 delete aliases with PERMISSION_DENIED at dispatch', async () => {
+  it('blocks dedicated delete tools with PERMISSION_DENIED at dispatch', async () => {
     process.env.MCP_DISABLE_DELETES = '1';
 
     for (const toolName of [
       'records_delete',
-      'delete_record',
       'list_entries_remove',
-      'remove-record-from-list',
       'comments_delete',
       'views_delete',
       'meetings_delete',
@@ -649,7 +594,7 @@ describe('MCP_DISABLE_DELETES guardrail and openWorldHint annotations (#1424)', 
     }
   });
 
-  it('blocks delete sub-operations inside records_batch and list_entries_manage', async () => {
+  it('blocks delete sub-operations inside records_batch', async () => {
     process.env.MCP_DISABLE_DELETES = 'true';
 
     expect(() =>
@@ -670,26 +615,11 @@ describe('MCP_DISABLE_DELETES guardrail and openWorldHint annotations (#1424)', 
       })
     ).toThrow(WriteGovernanceError);
 
-    expect(() =>
-      assertDeletesAllowed('list_entries_manage', {
-        action: 'remove',
-        listId: 'list-1',
-        entryId: 'entry-1',
-      })
-    ).toThrow(WriteGovernanceError);
-
-    // Non-delete batch/manage actions remain allowed
+    // Non-delete batch actions remain allowed
     expect(() =>
       assertDeletesAllowed('records_batch', {
         resource_type: 'companies',
         operations: [{ operation: 'create', record_data: { name: 'Acme' } }],
-      })
-    ).not.toThrow();
-    expect(() =>
-      assertDeletesAllowed('list_entries_manage', {
-        action: 'add',
-        listId: 'list-1',
-        recordId: 'rec-1',
       })
     ).not.toThrow();
   });
@@ -698,6 +628,7 @@ describe('MCP_DISABLE_DELETES guardrail and openWorldHint annotations (#1424)', 
     delete process.env.MCP_DISABLE_DELETES;
     delete process.env.MCP_READ_ONLY_MODE;
     delete process.env.ATTIO_MCP_TOOL_MODE;
+    process.env.MCP_TOOLSETS = 'all';
 
     const advertised = getToolsListPayload().tools;
     const byName = new Map(advertised.map((t) => [t.name, t]));

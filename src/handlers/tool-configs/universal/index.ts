@@ -157,30 +157,21 @@ export const universalToolDefinitions = {
 export const coreUniversalTools = [
   'records_search',
   'records_get_details',
-  'companies_create',
-  'companies_update',
-  'deals_create',
-  'deals_update',
   'records_create',
   'records_update',
   'records_upsert',
   'records_delete',
-  'records_get_attributes',
   'records_discover_attributes',
-  'records_get_info',
+  'records_get_attribute_options',
   'records_get_interactions',
   'records_merge',
 ];
 
 /**
- * Advanced universal operations (6 tools)
- * These provide sophisticated search and batch capabilities
+ * Advanced universal operations
  */
 export const advancedUniversalTools = [
-  'records_search_advanced',
   'records_search_by_relationship',
-  'records_search_by_content',
-  'records_search_by_timeframe',
   'records_batch',
   'records_batch_rollback',
   'records_batch_search',

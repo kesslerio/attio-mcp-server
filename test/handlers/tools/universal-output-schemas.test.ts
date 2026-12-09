@@ -46,14 +46,11 @@ const attribute = {
   type: 'status',
 };
 const cases = [
-  ...[
-    'records_search',
-    'records_search_advanced',
-    'records_search_by_relationship',
-    'records_search_by_content',
-    'records_search_by_timeframe',
-  ].map((name) => ({ name, raw: [record], empty: [] })),
-  { name: 'records_get_attributes', raw: [attribute], empty: [] },
+  ...['records_search', 'records_search_by_relationship'].map((name) => ({
+    name,
+    raw: [record],
+    empty: [],
+  })),
   {
     name: 'records_discover_attributes',
     raw: { attributes: [attribute], mappings: { Stage: 'stage' }, count: 1 },
@@ -63,11 +60,6 @@ const cases = [
     name: 'records_get_attribute_options',
     raw: { options: [option], attributeType: 'status' },
     empty: { options: [], attributeType: 'status' },
-  },
-  {
-    name: 'records_get_info',
-    raw: record,
-    empty: { id: record.id, values: {} },
   },
   {
     name: 'records_get_interactions',
@@ -103,6 +95,7 @@ describe('universal read and batch output schemas over serialized MCP', () => {
   let server: Server;
   beforeEach(async () => {
     vi.stubEnv('ATTIO_MCP_TOOL_MODE', 'full');
+    vi.stubEnv('MCP_TOOLSETS', 'all');
     vi.stubEnv('MCP_TEXT_RESULTS', 'false');
     server = new Server(
       { name: 'reads', version: '1' },
@@ -277,7 +270,7 @@ describe('universal read and batch output schemas over serialized MCP', () => {
     (native) => {
       expect(
         buildStructuredToolResult(
-          universalToolConfigs.records_search_advanced,
+          universalToolConfigs.records_search,
           [native],
           {}
         ).structuredContent!.data
@@ -294,11 +287,11 @@ describe('universal read and batch output schemas over serialized MCP', () => {
         note: [{ value: 'Keep me' }],
       };
       vi.spyOn(
-        universalToolConfigs.records_get_attributes,
+        universalToolConfigs.records_discover_attributes,
         'handler'
       ).mockResolvedValueOnce(attributes);
       const result = await client.callTool({
-        name: 'records_get_attributes',
+        name: 'records_discover_attributes',
         arguments: {
           resource_type: resourceType,
           record_id: record.id.record_id,
@@ -340,9 +333,9 @@ describe('universal read and batch output schemas over serialized MCP', () => {
     }
     expect(
       buildStructuredToolResult(
-        universalToolConfigs.records_get_attributes,
+        universalToolConfigs.records_discover_attributes,
         { ...grouped, note: 'CRM note body' },
-        { resource_type: 'people' }
+        { resource_type: 'people', record_id: record.id.record_id }
       ).structuredContent
     ).toEqual({
       data: { ...grouped, note: 'CRM note body' },

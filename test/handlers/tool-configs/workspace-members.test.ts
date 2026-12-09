@@ -41,6 +41,7 @@ const mockMember: AttioWorkspaceMember = {
 
 describe('workspaceMembersToolConfigs', () => {
   beforeEach(() => {
+    vi.stubEnv('MCP_TOOLSETS', 'all');
     vi.clearAllMocks();
   });
 

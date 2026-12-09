@@ -23,6 +23,7 @@ describe('Pragmatic email-body adapter and metadata tools (#1386)', () => {
   const originalFetch = globalThis.fetch;
 
   beforeEach(() => {
+    vi.stubEnv('MCP_TOOLSETS', 'all');
     vi.stubEnv('ATTIO_MCP_TOOL_MODE', 'full');
     vi.mocked(createAttioClient).mockReturnValue({
       get,

@@ -321,14 +321,14 @@ describe('Universal Core Operations Search Tests', () => {
   });
 
   describe('legacy alias compatibility', () => {
-    it('resolves the prior default name and drops the removed kebab alias', () => {
+    it('drops removed v1 and v2 aliases in v3.0.0', () => {
       const removed = resolveToolName('search-records');
       expect(removed.name).toBe('search-records');
       expect(removed.alias).toBeUndefined();
 
       const prior = resolveToolName('search_records');
-      expect(prior.name).toBe('records_search');
-      expect(prior.alias?.alias).toBe('search_records');
+      expect(prior.name).toBe('search_records');
+      expect(prior.alias).toBeUndefined();
     });
   });
 });

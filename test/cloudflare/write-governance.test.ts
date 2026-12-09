@@ -40,7 +40,7 @@ describe('Worker MCP-boundary write governance', () => {
     requests = 0;
     return harness.start({
       banner: "process.env.LOG_LEVEL = 'error';",
-      bindings,
+      bindings: { MCP_TOOLSETS: 'all', ...bindings },
       sessions: { [bearer]: attioToken },
       outboundService: async (request) => {
         requests++;
@@ -99,18 +99,21 @@ describe('Worker MCP-boundary write governance', () => {
       catalogJson.tools.some((tool) => tool.name === 'records_update')
     ).toBe(false);
 
-    // Canonical write and v1 alias are both blocked before upstream HTTP
+    // Canonical write tools are blocked before upstream HTTP
     for (const [name, args] of [
       [
-        'companies_update',
-        { record_id: recordId, record_data: { name: 'Blocked' } },
-      ],
-      [
-        'update_record',
+        'records_update',
         {
           resource_type: 'companies',
           record_id: recordId,
-          record_data: { name: 'Blocked alias' },
+          record_data: { name: 'Blocked' },
+        },
+      ],
+      [
+        'records_delete',
+        {
+          resource_type: 'companies',
+          record_id: recordId,
         },
       ],
     ] as const) {
@@ -149,8 +152,9 @@ describe('Worker MCP-boundary write governance', () => {
 
     // Blocked object-scoped field on canonical tool
     const blockedCompany = await rpc(worker, 'tools/call', {
-      name: 'companies_update',
+      name: 'records_update',
       arguments: {
+        resource_type: 'companies',
         record_id: recordId,
         record_data: { owner: 'member-1' },
       },
@@ -170,17 +174,17 @@ describe('Worker MCP-boundary write governance', () => {
       ).error.message
     ).toContain('companies.owner');
 
-    // Blocked global field via v1 alias
-    const blockedAlias = await rpc(worker, 'tools/call', {
-      name: 'update_record',
+    // Blocked global field on people via canonical tool
+    const blockedGlobal = await rpc(worker, 'tools/call', {
+      name: 'records_update',
       arguments: {
         resource_type: 'people',
         record_id: recordId,
         record_data: { consent_to_contact: false },
       },
     });
-    expect(blockedAlias.result?.isError).toBe(true);
-    expect(blockedAlias.result?.structuredContent).toMatchObject({
+    expect(blockedGlobal.result?.isError).toBe(true);
+    expect(blockedGlobal.result?.structuredContent).toMatchObject({
       error: {
         code: 'PERMISSION_DENIED',
         retryable: false,
@@ -190,8 +194,9 @@ describe('Worker MCP-boundary write governance', () => {
 
     // Unprotected field write succeeds and reaches Attio
     const allowedCreate = await rpc(worker, 'tools/call', {
-      name: 'companies_create',
+      name: 'records_create',
       arguments: {
+        resource_type: 'companies',
         record_data: { name: 'Worker governance fixture' },
       },
     });

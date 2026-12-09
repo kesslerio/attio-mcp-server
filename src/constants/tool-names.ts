@@ -1,137 +1,97 @@
 /**
- * Canonical v2 tool names and the one migration map.
+ * Canonical v3.0 tool names and removed historical names.
  *
  * Advertised names are plural resource nouns plus a verb. `search`, `fetch`,
- * and `aaa-health-check` stay unchanged. `previous` is a prior default-catalog
- * name accepted only as a call-only alias. An alias renames; it does not
- * change arguments or resource_type, and it is never listed.
+ * and `aaa-health-check` stay unchanged for OpenAI connector compatibility.
  *
- * Pre-v2 historical aliases (kebab names that were never the default catalog,
- * and `records_search_batch`) are removed. They do not resolve.
+ * In v3.0.0:
+ * - All v2 call-only migration aliases were removed (`migrationAliasMap()` is empty).
+ * - 14 overlapping/dead v2 canonical tools were consolidated or retired.
  */
 
 export interface ToolNameMigrationEntry {
-  /** Name advertised by tools/list and dispatched after alias resolution. */
+  /** Name advertised by tools/list and dispatched directly. */
   canonical: string;
-  /** Prior default-catalog name. Absent when the name did not change. */
+  /** Retained in the type for schema compatibility; always absent in v3.0+. */
   previous?: string;
 }
 
 export const TOOL_NAME_MIGRATION = [
-  { previous: 'search_records', canonical: 'records_search' },
-  { previous: 'get_record_details', canonical: 'records_get_details' },
-  { previous: 'create_record', canonical: 'records_create' },
-  { previous: 'update_record', canonical: 'records_update' },
-  { previous: 'upsert_record', canonical: 'records_upsert' },
-  { previous: 'delete_record', canonical: 'records_delete' },
-  { previous: 'merge_records', canonical: 'records_merge' },
-  { previous: 'create_company', canonical: 'companies_create' },
-  { previous: 'update_company', canonical: 'companies_update' },
-  { previous: 'create_deal', canonical: 'deals_create' },
-  { previous: 'update_deal', canonical: 'deals_update' },
-  { previous: 'get_record_attributes', canonical: 'records_get_attributes' },
-  {
-    previous: 'discover_record_attributes',
-    canonical: 'records_discover_attributes',
-  },
-  {
-    previous: 'get_record_attribute_options',
-    canonical: 'records_get_attribute_options',
-  },
-  { previous: 'get_record_info', canonical: 'records_get_info' },
-  {
-    previous: 'get_record_interactions',
-    canonical: 'records_get_interactions',
-  },
-  { previous: 'create_note', canonical: 'notes_create' },
-  { previous: 'list_notes', canonical: 'notes_list' },
-  { previous: 'get_note_body', canonical: 'notes_get' },
-  { previous: 'update_note', canonical: 'notes_update' },
-  {
-    previous: 'search_records_advanced',
-    canonical: 'records_search_advanced',
-  },
-  {
-    previous: 'search_records_by_relationship',
-    canonical: 'records_search_by_relationship',
-  },
-  {
-    previous: 'search_records_by_content',
-    canonical: 'records_search_by_content',
-  },
-  {
-    previous: 'search_records_by_timeframe',
-    canonical: 'records_search_by_timeframe',
-  },
-  { previous: 'batch_records', canonical: 'records_batch' },
-  { previous: 'batch_search_records', canonical: 'records_batch_search' },
-  { previous: 'get-lists', canonical: 'lists_list' },
-  {
-    previous: 'get-record-list-memberships',
-    canonical: 'records_get_list_memberships',
-  },
-  { previous: 'get-list-details', canonical: 'lists_get' },
-  { previous: 'get-list-entries', canonical: 'list_entries_list' },
-  { previous: 'filter-list-entries', canonical: 'list_entries_filter' },
-  {
-    previous: 'advanced-filter-list-entries',
-    canonical: 'list_entries_filter_advanced',
-  },
-  { previous: 'add-record-to-list', canonical: 'list_entries_add' },
-  { previous: 'remove-record-from-list', canonical: 'list_entries_remove' },
-  { previous: 'update-list-entry', canonical: 'list_entries_update' },
-  { previous: 'manage-list-entry', canonical: 'list_entries_manage' },
-  {
-    previous: 'filter-list-entries-by-parent',
-    canonical: 'list_entries_filter_by_parent',
-  },
-  {
-    previous: 'filter-list-entries-by-parent-id',
-    canonical: 'list_entries_filter_by_parent_id',
-  },
-  { previous: 'create-list', canonical: 'lists_create' },
-  {
-    previous: 'update-list-configuration',
-    canonical: 'lists_update_configuration',
-  },
-  {
-    previous: 'list-workspace-members',
-    canonical: 'workspace_members_list',
-  },
-  {
-    previous: 'search-workspace-members',
-    canonical: 'workspace_members_search',
-  },
-  { previous: 'get-workspace-member', canonical: 'workspace_members_get' },
-  { previous: 'smithery_debug_config', canonical: 'diagnostics_get' },
+  // Core records & search
+  { canonical: 'records_search' },
+  { canonical: 'records_fuzzy_search' },
+  { canonical: 'records_search_by_relationship' },
+  { canonical: 'records_get_details' },
+  { canonical: 'records_create' },
+  { canonical: 'records_update' },
+  { canonical: 'records_upsert' },
+  { canonical: 'records_delete' },
+  { canonical: 'records_merge' },
+  { canonical: 'records_discover_attributes' },
+  { canonical: 'records_get_attribute_options' },
+  { canonical: 'records_get_interactions' },
+  { canonical: 'records_get_list_memberships' },
+  { canonical: 'records_batch' },
+  { canonical: 'records_batch_rollback' },
+  { canonical: 'records_batch_search' },
+  // Notes
+  { canonical: 'notes_create' },
+  { canonical: 'notes_list' },
+  { canonical: 'notes_get' },
+  { canonical: 'notes_update' },
+  { canonical: 'notes_search_content' },
+  // Lists & entries
+  { canonical: 'lists_list' },
+  { canonical: 'lists_get' },
+  { canonical: 'lists_create' },
+  { canonical: 'lists_update_configuration' },
+  { canonical: 'lists_get_attributes' },
+  { canonical: 'list_entries_list' },
+  { canonical: 'list_entries_get' },
+  { canonical: 'list_entries_add' },
+  { canonical: 'list_entries_update' },
+  { canonical: 'list_entries_remove' },
+  { canonical: 'list_entries_upsert' },
+  // Briefings & reports
+  { canonical: 'account_brief' },
+  { canonical: 'deal_brief' },
+  { canonical: 'person_brief' },
+  { canonical: 'reports_run' },
+  // Discovery & diagnostics & connectors
+  { canonical: 'capabilities_get' },
+  { canonical: 'diagnostics_get' },
   { canonical: 'aaa-health-check' },
   { canonical: 'search' },
   { canonical: 'fetch' },
-  // New in the v2 static-discovery surface (U7/KTD8): no prior default name,
-  // so it has no migration alias.
-  { canonical: 'capabilities_get' },
+  // Meetings, call recordings & transcripts
   { canonical: 'meetings_list' },
   { canonical: 'meetings_get' },
+  { canonical: 'meetings_create' },
+  { canonical: 'meetings_update' },
+  { canonical: 'meetings_delete' },
   { canonical: 'call_recordings_list' },
   { canonical: 'call_recordings_get' },
+  { canonical: 'call_recordings_create' },
+  { canonical: 'call_recordings_delete' },
   { canonical: 'call_transcripts_get' },
+  { canonical: 'transcripts_search' },
+  // Threads, comments & emails
   { canonical: 'threads_list' },
   { canonical: 'threads_get' },
   { canonical: 'comments_get' },
   { canonical: 'comments_create' },
   { canonical: 'comments_delete' },
+  { canonical: 'emails_list_metadata' },
+  { canonical: 'emails_search_bodies' },
+  { canonical: 'emails_get_body' },
+  // Workspace & objects
+  { canonical: 'workspace_members_list' },
+  { canonical: 'workspace_members_search' },
+  { canonical: 'workspace_members_get' },
   { canonical: 'workspace_identity_get' },
   { canonical: 'objects_list' },
   { canonical: 'objects_get' },
-  { canonical: 'records_fuzzy_search' },
-  { canonical: 'lists_get_attributes' },
-  { canonical: 'list_entries_get' },
-  { canonical: 'list_entries_upsert' },
-  // Compound read-only briefing tools (Issue #1382): no prior default name.
-  { canonical: 'account_brief' },
-  { canonical: 'deal_brief' },
-  { canonical: 'person_brief' },
-  // Attio Beta Activities API tools (Issue #1374): no prior default name.
+  // Activities & views
   { canonical: 'activities_list' },
   { canonical: 'activities_get_attributes' },
   { canonical: 'activity_records_list' },
@@ -139,27 +99,17 @@ export const TOOL_NAME_MIGRATION = [
   { canonical: 'activity_records_create' },
   { canonical: 'activity_records_update' },
   { canonical: 'activity_records_upsert' },
-  // Attio Beta Saved Views CRUD tools (Issue #1375): no prior default name.
   { canonical: 'views_list' },
   { canonical: 'views_get' },
   { canonical: 'views_create' },
   { canonical: 'views_update' },
   { canonical: 'views_delete' },
-  // Opt-in batch write rollback tool (Issue #1385): no prior default name.
-  { canonical: 'records_batch_rollback' },
-  // Email metadata & pragmatic email-body adapter tools (Issue #1386): no prior default name.
-  { canonical: 'emails_list_metadata' },
-  { canonical: 'emails_search_bodies' },
-  { canonical: 'emails_get_body' },
-  // Read-only file lookup tools (Issue #1153): no prior default name.
+  // Files & SQL
   { canonical: 'files_list' },
   { canonical: 'files_get' },
   { canonical: 'files_get_download' },
-  // Power-user REST v2 tools (Issue #1379): no prior default name.
   { canonical: 'sql_query' },
-  { canonical: 'reports_run' },
-  { canonical: 'notes_search_content' },
-  { canonical: 'transcripts_search' },
+  // Webhooks & schema writes
   { canonical: 'webhooks_list' },
   { canonical: 'webhooks_get' },
   { canonical: 'webhooks_create' },
@@ -171,16 +121,30 @@ export const TOOL_NAME_MIGRATION = [
   { canonical: 'attribute_options_update' },
   { canonical: 'attribute_statuses_create' },
   { canonical: 'attribute_statuses_update' },
-  { canonical: 'meetings_create' },
-  { canonical: 'meetings_update' },
-  { canonical: 'meetings_delete' },
-  { canonical: 'call_recordings_create' },
-  { canonical: 'call_recordings_delete' },
 ] as const satisfies readonly ToolNameMigrationEntry[];
 
 /**
- * Historical aliases removed rather than pointed at the new canonical names.
- * Calling one fails. They are not tools/list entries.
+ * v2 tools consolidated or retired in v3.0.0. Calling any of these fails cleanly.
+ */
+export const REMOVED_V2_TOOLS = [
+  'records_search_advanced',
+  'records_search_by_timeframe',
+  'records_search_by_content',
+  'list_entries_filter',
+  'list_entries_filter_advanced',
+  'list_entries_filter_by_parent',
+  'list_entries_filter_by_parent_id',
+  'list_entries_manage',
+  'companies_create',
+  'companies_update',
+  'deals_create',
+  'deals_update',
+  'records_get_info',
+  'records_get_attributes',
+] as const;
+
+/**
+ * Historical v1/v2 aliases removed in v2 and v3.0.0. Calling one fails.
  */
 export const REMOVED_PRE_V2_TOOL_ALIASES = [
   'search-records',
@@ -202,6 +166,51 @@ export const REMOVED_PRE_V2_TOOL_ALIASES = [
   'list-notes',
   'smithery-debug-config',
   'records_search_batch',
+  // Retired v2 call-only migration aliases (removed in v3.0.0)
+  'search_records',
+  'get_record_details',
+  'create_record',
+  'update_record',
+  'upsert_record',
+  'delete_record',
+  'merge_records',
+  'create_company',
+  'update_company',
+  'create_deal',
+  'update_deal',
+  'get_record_attributes',
+  'discover_record_attributes',
+  'get_record_attribute_options',
+  'get_record_info',
+  'get_record_interactions',
+  'create_note',
+  'list_notes',
+  'get_note_body',
+  'update_note',
+  'search_records_advanced',
+  'search_records_by_relationship',
+  'search_records_by_content',
+  'search_records_by_timeframe',
+  'batch_records',
+  'batch_search_records',
+  'get-lists',
+  'get-record-list-memberships',
+  'get-list-details',
+  'get-list-entries',
+  'filter-list-entries',
+  'advanced-filter-list-entries',
+  'add-record-to-list',
+  'remove-record-from-list',
+  'update-list-entry',
+  'manage-list-entry',
+  'filter-list-entries-by-parent',
+  'filter-list-entries-by-parent-id',
+  'create-list',
+  'update-list-configuration',
+  'list-workspace-members',
+  'search-workspace-members',
+  'get-workspace-member',
+  'smithery_debug_config',
 ] as const;
 
 /** Search-only mode allows these canonical operations and no aliases. */
@@ -222,17 +231,12 @@ const canonicalName = (name: string): string => {
 export const TOOL_NAMES = {
   SEARCH_RECORDS: canonicalName('records_search'),
   GET_RECORD_DETAILS: canonicalName('records_get_details'),
-  GET_RECORD_ATTRIBUTES: canonicalName('records_get_attributes'),
   DISCOVER_RECORD_ATTRIBUTES: canonicalName('records_discover_attributes'),
   GET_RECORD_ATTRIBUTE_OPTIONS: canonicalName('records_get_attribute_options'),
-  GET_RECORD_INFO: canonicalName('records_get_info'),
   GET_RECORD_INTERACTIONS: canonicalName('records_get_interactions'),
-  SEARCH_RECORDS_ADVANCED: canonicalName('records_search_advanced'),
   SEARCH_RECORDS_BY_RELATIONSHIP: canonicalName(
     'records_search_by_relationship'
   ),
-  SEARCH_RECORDS_BY_CONTENT: canonicalName('records_search_by_content'),
-  SEARCH_RECORDS_BY_TIMEFRAME: canonicalName('records_search_by_timeframe'),
   BATCH_RECORDS: canonicalName('records_batch'),
   BATCH_SEARCH_RECORDS: canonicalName('records_batch_search'),
   CREATE_RECORD: canonicalName('records_create'),
@@ -240,10 +244,6 @@ export const TOOL_NAMES = {
   UPSERT_RECORD: canonicalName('records_upsert'),
   DELETE_RECORD: canonicalName('records_delete'),
   MERGE_RECORDS: canonicalName('records_merge'),
-  CREATE_COMPANY: canonicalName('companies_create'),
-  UPDATE_COMPANY: canonicalName('companies_update'),
-  CREATE_DEAL: canonicalName('deals_create'),
-  UPDATE_DEAL: canonicalName('deals_update'),
   CREATE_NOTE: canonicalName('notes_create'),
   LIST_NOTES: canonicalName('notes_list'),
   GET_NOTE: canonicalName('notes_get'),
@@ -256,16 +256,9 @@ export const TOOL_NAMES = {
   LIST_ENTRIES_GET: canonicalName('list_entries_get'),
   LIST_ENTRIES_UPSERT: canonicalName('list_entries_upsert'),
   LIST_ENTRIES_LIST: canonicalName('list_entries_list'),
-  LIST_ENTRIES_FILTER: canonicalName('list_entries_filter'),
-  LIST_ENTRIES_FILTER_ADVANCED: canonicalName('list_entries_filter_advanced'),
   LIST_ENTRIES_ADD: canonicalName('list_entries_add'),
   LIST_ENTRIES_REMOVE: canonicalName('list_entries_remove'),
   LIST_ENTRIES_UPDATE: canonicalName('list_entries_update'),
-  LIST_ENTRIES_MANAGE: canonicalName('list_entries_manage'),
-  LIST_ENTRIES_FILTER_BY_PARENT: canonicalName('list_entries_filter_by_parent'),
-  LIST_ENTRIES_FILTER_BY_PARENT_ID: canonicalName(
-    'list_entries_filter_by_parent_id'
-  ),
   LISTS_CREATE: canonicalName('lists_create'),
   LISTS_UPDATE_CONFIGURATION: canonicalName('lists_update_configuration'),
   WORKSPACE_MEMBERS_LIST: canonicalName('workspace_members_list'),
@@ -346,82 +339,31 @@ export function canonicalToolNames(): readonly string[] {
   return TOOL_NAME_MIGRATION.map((entry) => entry.canonical);
 }
 
-function previousOf(
-  entry: (typeof TOOL_NAME_MIGRATION)[number]
-): string | undefined {
-  if (!('previous' in entry)) {
-    return undefined;
-  }
-  return entry.previous;
-}
-
 export function migrationAliasMap(): ReadonlyMap<string, string> {
-  const aliases = new Map<string, string>();
-  for (const entry of TOOL_NAME_MIGRATION) {
-    const previous = previousOf(entry);
-    if (previous) {
-      aliases.set(previous, entry.canonical);
-    }
-  }
-  return aliases;
+  return new Map<string, string>();
 }
 
 export function assertToolNameMigrationIntegrity(): void {
   const canonicals = new Set<string>();
-  const previousNames = new Set<string>();
 
   for (const entry of TOOL_NAME_MIGRATION) {
     if (canonicals.has(entry.canonical)) {
       throw new Error(`Duplicate canonical tool name: ${entry.canonical}`);
     }
     canonicals.add(entry.canonical);
-
-    const previous = previousOf(entry);
-    if (!previous) {
-      continue;
-    }
-    if (previous === entry.canonical) {
-      throw new Error(`Self-target tool alias: ${previous}`);
-    }
-    if (previousNames.has(previous)) {
-      throw new Error(`Duplicate migration alias: ${previous}`);
-    }
-    previousNames.add(previous);
   }
 
-  for (const previous of previousNames) {
-    if (canonicals.has(previous)) {
+  for (const removed of [...REMOVED_PRE_V2_TOOL_ALIASES, ...REMOVED_V2_TOOLS]) {
+    if (canonicals.has(removed)) {
       throw new Error(
-        `Migration alias collides with a canonical name: ${previous}`
+        `Removed historical tool name overlaps canonical catalog: ${removed}`
       );
-    }
-  }
-
-  for (const removed of REMOVED_PRE_V2_TOOL_ALIASES) {
-    if (canonicals.has(removed) || previousNames.has(removed)) {
-      throw new Error(
-        `Removed pre-v2 alias overlaps the migration map: ${removed}`
-      );
-    }
-  }
-
-  const aliasTargets = new Set(migrationAliasMap().values());
-  for (const target of aliasTargets) {
-    if (!canonicals.has(target)) {
-      throw new Error(`Alias target is not canonical: ${target}`);
-    }
-    if (previousNames.has(target)) {
-      throw new Error(`Alias target is itself an alias: ${target}`);
     }
   }
 
   for (const name of SEARCH_ONLY_CANONICAL_TOOL_NAMES) {
-    const entry = TOOL_NAME_MIGRATION.find((item) => item.canonical === name);
-    if (!entry) {
-      throw new Error(`Search-only tool is not in the migration map: ${name}`);
-    }
-    if (previousOf(entry)) {
-      throw new Error(`Search-only tool must not have an alias: ${name}`);
+    if (!canonicals.has(name)) {
+      throw new Error(`Search-only tool is not in the canonical map: ${name}`);
     }
   }
 }
@@ -439,7 +381,7 @@ function tokenPattern(token: string): RegExp {
 
 /**
  * Catalog agreement for tools/list, the schema linter, and CLI discovery.
- * Alias names and removed historical names must not be advertised or suggested.
+ * Removed historical aliases and retired v2 names must not be advertised.
  */
 export function findAdvertisedNameViolations(
   tools: ReadonlyArray<{ name?: string; description?: string }>
@@ -448,10 +390,7 @@ export function findAdvertisedNameViolations(
   const violations: AdvertisedNameViolation[] = [];
   const seen = new Set<string>();
   const canonical = new Set(canonicalToolNames());
-  const forbiddenAdvice = [
-    ...migrationAliasMap().keys(),
-    ...REMOVED_PRE_V2_TOOL_ALIASES,
-  ];
+  const forbiddenAdvice = [...REMOVED_PRE_V2_TOOL_ALIASES, ...REMOVED_V2_TOOLS];
 
   for (const tool of tools) {
     const name = tool.name ?? '';
@@ -471,7 +410,7 @@ export function findAdvertisedNameViolations(
       violations.push({
         tool: name,
         code: 'tool.name_not_canonical',
-        message: `Advertised name ${name} is not in the v2 canonical map`,
+        message: `Advertised name ${name} is not in the v3 canonical map`,
       });
     }
 
@@ -481,7 +420,7 @@ export function findAdvertisedNameViolations(
         violations.push({
           tool: name,
           code: 'tool.description_historical_alias',
-          message: `Description mentions historical name ${token}`,
+          message: `Description mentions retired name ${token}`,
         });
       }
     }

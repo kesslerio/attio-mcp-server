@@ -25,6 +25,7 @@ describe('semantic-rerank and content/transcript search (#1423)', () => {
   const ORIGINAL_READ_ONLY = process.env.MCP_READ_ONLY_MODE;
 
   beforeEach(() => {
+    vi.stubEnv('MCP_TOOLSETS', 'all');
     delete process.env.MCP_EMBEDDINGS_API_URL;
     delete process.env.MCP_EMBEDDINGS_API_KEY;
     delete process.env.MCP_EMBEDDINGS_MODEL;

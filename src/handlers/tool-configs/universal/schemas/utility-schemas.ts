@@ -21,13 +21,12 @@ export const createNoteSchema = {
     content: {
       type: 'string' as const,
       description:
-        'Note content. Use \\n for line breaks. With format="markdown": supports # headings, - bullets, 1. numbered lists, **bold**, `code`, nested lists (2-space indent).',
+        'Note content (use \\n for line breaks; markdown supported when format="markdown")',
     },
     format: {
       type: 'string' as const,
       enum: ['plaintext', 'markdown'],
-      description:
-        'Content format. Use "markdown" for rich text: headings, lists, bold, code blocks. Default: plaintext.',
+      description: 'Content format: plaintext (default) or markdown',
       // Note: Default value 'plaintext' is enforced in src/api/operations/notes.ts:57
       default: 'plaintext',
     },
@@ -94,20 +93,18 @@ export const updateNoteSchema = {
     content: {
       type: 'string' as const,
       description:
-        'Updated note content that replaces the entire note body (optional). Use \\n for line breaks. With format="markdown": supports # headings (levels 1-3), - bullets, 1. numbered lists, **bold**, *italic*, ~~strikethrough~~, ==highlighted==, and [links](url).',
+        'Updated note content (supports markdown when format="markdown")',
     },
     format: {
       type: 'string' as const,
       enum: ['plaintext', 'markdown'],
-      description:
-        'Content format when updating content ("plaintext" or "markdown"). Defaults to "plaintext" when content is provided.',
+      description: 'Content format: plaintext (default) or markdown',
     },
     mode: {
       type: 'string' as const,
       enum: ['replace', 'append', 'prepend'],
       default: 'replace',
-      description:
-        'How to apply content updates: "replace" (default), "append" (adds after existing body), or "prepend" (adds before existing body).',
+      description: 'Update mode: replace (default), append, or prepend',
     },
   },
   required: ['note_id' as const],

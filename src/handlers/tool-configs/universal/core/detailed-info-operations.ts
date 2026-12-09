@@ -1,4 +1,3 @@
-import { defineOperationTool } from '@/handlers/tools/operation-descriptor.js';
 import { extractResourceTypeFromFormatArgs } from '@/handlers/tool-configs/universal/core/utils.js';
 import { detailedInfoResultContract } from '@/handlers/tools/result-schemas.js';
 import { assertReadSuccess } from '@/handlers/tool-configs/universal/read-result-adapters.js';
@@ -7,10 +6,7 @@ import {
   UniversalToolConfig,
   UniversalDetailedInfoParams,
 } from '@/handlers/tool-configs/universal/types.js';
-import {
-  getDetailedInfoSchema,
-  validateUniversalToolParams,
-} from '@/handlers/tool-configs/universal/schemas.js';
+import { validateUniversalToolParams } from '@/handlers/tool-configs/universal/schemas.js';
 import {
   handleUniversalGetDetailedInfo,
   getSingularResourceType,
@@ -95,35 +91,3 @@ export const getDetailedInfoConfig: UniversalToolConfig<
     return result;
   },
 };
-
-export const getDetailedInfoDefinition = defineOperationTool({
-  name: 'records_get_info',
-  facts: {
-    operation: {
-      customObjectSlugs: false,
-      pagination: { kind: 'none', supported: false, cap: null },
-      action: 'read',
-      resourceTypes: [
-        'companies',
-        'people',
-        'deals',
-        'tasks',
-        'lists',
-        'records',
-      ],
-      authRequired: true,
-      readOnly: true,
-      destructive: false,
-      idempotent: true,
-    },
-    guidance: {
-      capability: 'Read the full record using its standard resource endpoint.',
-      boundaries: 'search record lists or mutate data.',
-      constraints:
-        'Requires resource_type and record_id; no info_type selector is applied.',
-      recovery: 'Use records_get_details for enriched attribute formatting.',
-      alternatives: ['records_get_details'],
-    },
-  },
-  inputSchema: getDetailedInfoSchema,
-});

@@ -54,6 +54,7 @@ const CUSTOM_SUBSCRIPTION_OBJECT = {
 
 describe('Object discovery operations and tools (Issue #1373)', () => {
   beforeEach(() => {
+    vi.stubEnv('MCP_TOOLSETS', 'all');
     vi.clearAllMocks();
   });
 

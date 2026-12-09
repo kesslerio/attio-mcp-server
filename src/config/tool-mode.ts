@@ -1,14 +1,11 @@
 /**
  * Determines which MCP tool set should be exposed to clients.
  *
- * By default we expose the complete universal tool catalogue. Setting
- * `ATTIO_MCP_TOOL_MODE=search` limits the surface area to the lightweight
- * search/fetch compatibility tools that match OpenAI's baseline MCP support.
- *
- * The allowlist is the three canonical names only. Callers must resolve
- * migration aliases first (`resolveToolName`) and then call `isToolAllowed`
- * on that canonical name. Checking the alias string itself fails closed:
- * a prior name is not in this set, so it cannot widen search-only mode.
+ * - `ATTIO_MCP_TOOL_MODE=search`: dedicated OpenAI connector preset exposing
+ *   only `search`, `fetch`, and `aaa-health-check` regardless of `MCP_TOOLSETS`.
+ * - Otherwise: active composable domain toolsets resolved from `MCP_TOOLSETS`
+ *   (defaulting to `core`) intersected strictly with write-governance policies
+ *   (`MCP_READ_ONLY_MODE`, `MCP_DISABLE_DELETES`).
  */
 
 import { SEARCH_ONLY_CANONICAL_TOOL_NAMES } from '@/constants/tool-names.js';
@@ -17,6 +14,7 @@ import {
   isDeletesDisabled,
   isReadOnlyMode,
 } from '@/config/write-governance.js';
+import { resolveActiveToolsets } from '@/config/toolsets.js';
 
 const SEARCH_ONLY_ENV_VALUE = 'search';
 
@@ -42,28 +40,29 @@ export function isSearchOnlyMode(): boolean {
 }
 
 /**
- * Determines whether a canonical tool name may be exposed in the current mode.
- * Pass the name returned by `resolveToolName`, not the caller's raw alias.
+ * Determines whether a canonical tool name may be exposed and called in the
+ * active mode, toolset, and write-governance configuration.
  */
 export function isToolAllowed(
   toolName: string,
   options: ToolModeCheckOptions = {}
 ): boolean {
-  if (isSearchOnlyMode() && !SEARCH_ONLY_TOOL_NAMES.has(toolName)) {
-    return false;
-  }
   if (isReadOnlyMode() && options.readOnly !== true) {
     return false;
   }
   if (isDeletesDisabled() && isDeleteOnlyTool(toolName)) {
     return false;
   }
-  return true;
+  if (isSearchOnlyMode()) {
+    return SEARCH_ONLY_TOOL_NAMES.has(toolName);
+  }
+  const { allowedTools } = resolveActiveToolsets();
+  return allowedTools.has(toolName);
 }
 
 /**
  * Filters an array of tool definitions/configurations so only the allowed
- * tools are returned for the active server mode.
+ * tools are returned for the active server mode and toolsets.
  */
 export function filterAllowedTools<
   T extends {
@@ -72,9 +71,6 @@ export function filterAllowedTools<
     facts?: { operation?: { readOnly?: boolean } };
   },
 >(tools: T[]): T[] {
-  if (!isSearchOnlyMode() && !isReadOnlyMode() && !isDeletesDisabled()) {
-    return tools;
-  }
   return tools.filter((tool) =>
     isToolAllowed(tool.name, {
       readOnly:

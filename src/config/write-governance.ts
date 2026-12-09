@@ -400,24 +400,6 @@ function extractMutatedFieldTargets(
         },
       ];
 
-    case TOOL_NAMES.CREATE_COMPANY:
-    case TOOL_NAMES.UPDATE_COMPANY:
-      return [
-        {
-          resourceType: 'companies',
-          fields: extractKeysFromPayloadObject(args.record_data),
-        },
-      ];
-
-    case TOOL_NAMES.CREATE_DEAL:
-    case TOOL_NAMES.UPDATE_DEAL:
-      return [
-        {
-          resourceType: 'deals',
-          fields: extractKeysFromPayloadObject(args.record_data),
-        },
-      ];
-
     case TOOL_NAMES.UPSERT_RECORD:
       return [
         {
@@ -494,14 +476,6 @@ function extractMutatedFieldTargets(
           fields: extractKeysFromPayloadObject(args.values),
         },
       ];
-    }
-
-    case TOOL_NAMES.LIST_ENTRIES_MANAGE: {
-      const fields = [
-        ...extractKeysFromPayloadObject(args.attributes),
-        ...extractKeysFromPayloadObject(args.initialValues),
-      ];
-      return [{ resourceType: 'lists', fields }];
     }
 
     case TOOL_NAMES.LISTS_CREATE:
@@ -614,17 +588,6 @@ export function assertDeletesAllowed(
           `operations[${deleteIndex}].operation="delete"`
         );
       }
-    }
-  }
-
-  if (canonicalToolName === TOOL_NAMES.LIST_ENTRIES_MANAGE) {
-    const action = asNonEmptyString(args.action)?.toLowerCase();
-    if (action === 'remove') {
-      throw createDeletesDisabledError(
-        canonicalToolName,
-        invokedAs,
-        'action="remove"'
-      );
     }
   }
 }

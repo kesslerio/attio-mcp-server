@@ -59,6 +59,7 @@ describe('structured tool protocol', () => {
 
   beforeEach(async () => {
     vi.stubEnv('ATTIO_MCP_TOOL_MODE', 'full');
+    vi.stubEnv('MCP_TOOLSETS', 'all');
     server = new Server(
       { name: 'contract-test', version: '1' },
       { capabilities: { tools: {} } }
@@ -544,18 +545,6 @@ describe('structured tool protocol', () => {
     ['list_entries_update', { entryId: 42, attributes: {} }],
     ['list_entries_update', { entryId: 'entry-id', attributes: [] }],
     ['list_entries_remove', { entryId: 42 }],
-    [
-      'list_entries_manage',
-      { listId: 42, recordId: 'record-id', objectType: 'companies' },
-    ],
-    [
-      'list_entries_manage',
-      { recordId: 'record-id', objectType: '../invalid' },
-    ],
-    ['list_entries_manage', { entryId: 42, attributes: {} }],
-    ['list_entries_manage', { entryId: 'entry-id', attributes: [] }],
-    ['list_entries_manage', { entryId: 42 }],
-    ['list_entries_manage', { recordId: 'record-id' }],
   ] as const)(
     'rejects semantic list input for %s before any request',
     async (name, args) => {
@@ -597,9 +586,6 @@ describe('structured tool protocol', () => {
       ['list_entries_add', { recordId: id, objectType: 'companies' }],
       ['list_entries_update', { entryId: id, attributes: { stage: 'New' } }],
       ['list_entries_remove', { entryId: id }],
-      ['list_entries_manage', { recordId: id, objectType: 'companies' }],
-      ['list_entries_manage', { entryId: id, attributes: { stage: 'New' } }],
-      ['list_entries_manage', { entryId: id }],
     ] as const) {
       const result = await client.callTool({
         name,
@@ -608,7 +594,7 @@ describe('structured tool protocol', () => {
       expect(result.isError).toBe(false);
     }
     for (const method of Object.values(api))
-      expect(method).toHaveBeenCalledTimes(2);
+      expect(method).toHaveBeenCalledTimes(1);
   });
 
   it.each(['absent', 'undefined', 0, 12] as const)(

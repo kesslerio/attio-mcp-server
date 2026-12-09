@@ -14,6 +14,11 @@ import {
 } from '@/handlers/tools/standards/index.js';
 import { isSearchOnlyMode } from '@/config/tool-mode.js';
 import {
+  NAMED_TOOLSETS,
+  resolveActiveToolsets,
+  type NamedToolset,
+} from '@/config/toolsets.js';
+import {
   isDeletesDisabled,
   isReadOnlyMode,
 } from '@/config/write-governance.js';
@@ -65,6 +70,8 @@ export interface CapabilityManifest {
   schemaVersion: number;
   mode: CapabilityManifestMode;
   disable_deletes: boolean;
+  activeToolsets: readonly NamedToolset[];
+  availableToolsets: readonly NamedToolset[];
   toolCount: number;
   authorization: {
     enforcedAt: 'call-time';
@@ -117,6 +124,10 @@ export function buildCapabilityManifest(
     };
   });
 
+  const toolsetState = isSearchOnlyMode()
+    ? { activeToolsets: [] as readonly NamedToolset[] }
+    : resolveActiveToolsets();
+
   return {
     schemaVersion: CAPABILITY_MANIFEST_VERSION,
     mode: isSearchOnlyMode()
@@ -125,6 +136,8 @@ export function buildCapabilityManifest(
         ? 'read-only'
         : 'full',
     disable_deletes: isDeletesDisabled(),
+    activeToolsets: toolsetState.activeToolsets,
+    availableToolsets: [...NAMED_TOOLSETS],
     toolCount: entries.length,
     authorization: {
       enforcedAt: 'call-time',

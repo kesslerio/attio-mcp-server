@@ -151,14 +151,25 @@ export const discoverAttributesConfig: UniversalToolConfig<
 > = {
   name: 'records_discover_attributes',
   ...metadataResultContract,
-  structuredOutput: normalizeDiscoveryMetadata,
+  structuredOutput: (result, _resourceType, args) =>
+    (args as { record_id?: string } | undefined)?.record_id
+      ? normalizeMetadata(result)
+      : normalizeDiscoveryMetadata(result),
   handler: async (params: {
     resource_type: UniversalResourceType;
     categories?: string[];
+    record_id?: string;
   }): Promise<
     Record<string, unknown> | { error: string; success: boolean }
   > => {
     try {
+      if (params?.record_id) {
+        const sanitized = validateUniversalToolParams(
+          'records_get_attributes',
+          params
+        );
+        return assertReadSuccess(await handleUniversalGetAttributes(sanitized));
+      }
       const sanitizedParams = validateUniversalToolParams(
         'records_discover_attributes',
         params

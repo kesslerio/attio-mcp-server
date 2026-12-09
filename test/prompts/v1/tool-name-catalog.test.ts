@@ -1,4 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+beforeEach(() => {
+  vi.stubEnv('MCP_TOOLSETS', 'all');
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 import { getToolAliasRegistry } from '@/config/tool-aliases.js';
 import { findToolConfig } from '@/handlers/tools/registry.js';
 import { getAllPromptsV1 } from '@/prompts/v1/index.js';

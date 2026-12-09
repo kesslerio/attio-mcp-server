@@ -78,40 +78,16 @@ describe('Tool Name Consistency Validation', () => {
   });
 
   describe('migration alias registry', () => {
-    it('points 44 prior default names at canonical targets', () => {
+    it('is empty and frozen in v3.0.0 after alias removal', () => {
       const registry = getToolAliasRegistry();
-      const entries = Object.entries(registry);
-      expect(entries).toHaveLength(44);
-      expect(registry.get_note_body?.target).toBe('notes_get');
-      expect(registry.update_note?.target).toBe('notes_update');
+      expect(Object.entries(registry)).toHaveLength(0);
+      expect(Object.isFrozen(registry)).toBe(true);
 
-      const canonical = new Set(canonicalToolNames());
-      for (const [alias, definition] of entries) {
-        expect(canonical.has(definition.target)).toBe(true);
-        expect(alias).not.toBe(definition.target);
-        expect(registry[definition.target]).toBeUndefined();
-        expect(definition.since).toBe('2026-10-05');
-        expect(definition.removal).toBe('v3.0.0');
-        expect(definition.reason).toContain('call-only migration alias');
-        expect(definition.reason ?? '').not.toContain('#1039');
-        expect(definition.reason ?? '').not.toContain('v2.0.0');
-      }
-    });
-
-    it('does not register removed pre-v2 names', () => {
-      const registry = getToolAliasRegistry();
       for (const removed of REMOVED_PRE_V2_TOOL_ALIASES) {
         expect(registry[removed]).toBeUndefined();
       }
-      expect(registry.records_search_batch).toBeUndefined();
-      expect(registry['search-records']).toBeUndefined();
-      expect(registry.search_records?.target).toBe('records_search');
-      expect(registry['get-lists']?.target).toBe('lists_list');
-    });
-
-    it('freezes the alias registry', () => {
-      const registry = getToolAliasRegistry();
-      expect(Object.isFrozen(registry)).toBe(true);
+      expect(registry.search_records).toBeUndefined();
+      expect(registry['get-lists']).toBeUndefined();
 
       expect(() => {
         // @ts-expect-error runtime immutability check
@@ -121,11 +97,6 @@ describe('Tool Name Consistency Validation', () => {
           since: '2026-10-05',
           removal: 'v3.0.0',
         };
-      }).toThrow();
-
-      expect(() => {
-        // @ts-expect-error runtime immutability check
-        delete registry.search_records;
       }).toThrow();
     });
   });

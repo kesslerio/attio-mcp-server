@@ -121,15 +121,17 @@ afterEach(() => {
 });
 
 describe('static discovery projection', () => {
+  beforeEach(() => {
+    vi.stubEnv('MCP_TOOLSETS', 'all');
+  });
   it('projects a descriptor-owned input fact into both discovery views without stale copies', () => {
-    const descriptor =
-      advancedOperationsToolDefinitions.records_search_advanced;
+    const descriptor = advancedOperationsToolDefinitions.records_batch;
     const facts: ToolOperationFacts = descriptor.facts;
     expect(facts).toBeDefined();
-    const original = facts.guidance.constraints;
+    const original = facts.guidance.capability;
     const originalDestructive = facts.operation.destructive;
     try {
-      facts.guidance.constraints =
+      facts.guidance.capability =
         'Characterization: sort_by and sort_order are unsupported inputs.';
       facts.operation.destructive = true;
       const tool = getToolsListPayload().tools.find(
@@ -138,15 +140,14 @@ describe('static discovery projection', () => {
       const entry = getCapabilityManifest().tools.find(
         (item) => item.name === descriptor.name
       )!;
-      expect(tool.description).toContain(facts.guidance.constraints);
+      expect(tool.description).toContain(facts.guidance.capability);
       expect(entry.description).toBe(tool.description);
-      expect(entry.guidance?.constraints).toBe(facts.guidance.constraints);
-      expect(entry.guidance?.summary).toBe(tool.description);
+      expect(entry.guidance?.capability).toBe(facts.guidance.capability);
       expect(tool.annotations?.destructiveHint).toBe(true);
       expect(entry.operation?.destructive).toBe(true);
       expect(tool).not.toHaveProperty('facts');
     } finally {
-      facts.guidance.constraints = original;
+      facts.guidance.capability = original;
       facts.operation.destructive = originalDestructive;
     }
     const restored = getToolsListPayload().tools.find(

@@ -435,7 +435,7 @@ const reportsRunTool = definePowerTool({
     'Paginates public REST v2 query endpoints with score-aware 429 backoff up to max_records (default 500, cap 2000). Reports truncated/has_more honestly when the scan cap is reached.',
   recovery:
     'Narrow filters, increase max_records (up to 2000), or use sql_query on Attio Ultra workspaces for full-table analytics.',
-  alternatives: ['sql_query', 'records_search_advanced', 'list_entries_filter'],
+  alternatives: ['sql_query', 'records_search', 'list_entries_list'],
   input: reportRunInputSchema,
   example: {
     target_type: 'object',

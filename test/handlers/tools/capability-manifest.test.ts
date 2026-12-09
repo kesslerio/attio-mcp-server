@@ -46,6 +46,7 @@ describe('capability manifest consistency', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     delete process.env.ATTIO_MCP_TOOL_MODE;
+    vi.stubEnv('MCP_TOOLSETS', 'all');
   });
 
   afterEach(() => {
@@ -198,7 +199,9 @@ describe('capability manifest consistency', () => {
         );
         expect(entry.operation, entry.name).not.toBeNull();
         expect(entry.guidance, entry.name).not.toBeNull();
-        expect(entry.guidance?.summary, entry.name).toBe(tool.description);
+        expect(tool.description, entry.name).toContain(
+          entry.guidance!.capability
+        );
 
         // The published annotations are the authored operation flags, so a
         // client reading tools/list and one reading the manifest cannot differ.
@@ -238,7 +241,7 @@ describe('capability manifest consistency', () => {
         expect(notes).toBeDefined();
         expect(tool).toBeDefined();
         expect(notes!.guidance?.alternatives ?? []).toEqual([]);
-        expect(tool!.description).toBe(notes!.guidance?.summary);
+        expect(tool!.description).toContain(notes!.guidance!.capability);
         expect(tool!.description).not.toContain('records_search_by_content');
       } else {
         expect(notes).toBeUndefined();
@@ -378,17 +381,9 @@ describe('capability manifest consistency', () => {
         'lists'
       );
     }
-    for (const name of [
-      'records_get_attributes',
-      'records_discover_attributes',
-    ]) {
-      expect(entries.get(name)!.operation!.resourceTypes).not.toContain(
-        'notes'
-      );
-    }
     expect(
-      entries.get('records_get_attributes')!.operation!.customObjectSlugs
-    ).toBe(false);
+      entries.get('records_discover_attributes')!.operation!.resourceTypes
+    ).not.toContain('notes');
     for (const name of [
       'records_discover_attributes',
       'notes_list',
@@ -402,9 +397,6 @@ describe('capability manifest consistency', () => {
     expect(
       entries.get('records_update')!.operation!.resourceTypes
     ).not.toContain('notes');
-    expect(
-      entries.get('records_search_by_timeframe')!.operation!.resourceTypes
-    ).toEqual(['companies', 'people', 'deals', 'records']);
     for (const name of ['notes_create', 'notes_list']) {
       expect(entries.get(name)!.operation!.resourceTypes).toEqual([
         'companies',
@@ -419,34 +411,17 @@ describe('capability manifest consistency', () => {
     expect(
       entries.get('records_get_attribute_options')!.operation!.resourceTypes
     ).toContain('lists');
-    expect(entries.get('records_get_info')!.operation!.resourceTypes).toEqual([
-      'companies',
-      'people',
-      'deals',
-      'tasks',
-      'lists',
-      'records',
-    ]);
     expect(
       entries.get('records_search_by_relationship')!.operation!.resourceTypes
     ).toEqual(['companies', 'people', 'deals']);
-    expect(
-      entries.get('records_search_by_content')!.operation!.resourceTypes
-    ).toEqual([]);
     expect(
       entries.get('records_batch_search')!.operation!.resourceTypes
     ).toEqual(['companies', 'people', 'deals', 'tasks', 'lists', 'records']);
     for (const name of [
       'records_search',
-      'records_search_advanced',
       'records_search_by_relationship',
-      'records_search_by_content',
       'records_batch',
       'records_batch_search',
-      'list_entries_filter',
-      'list_entries_filter_advanced',
-      'list_entries_filter_by_parent',
-      'list_entries_filter_by_parent_id',
     ]) {
       expect(entries.get(name)!.operation!.pagination.supported).toBe(false);
     }
@@ -454,8 +429,12 @@ describe('capability manifest consistency', () => {
 });
 
 describe('operation semantics for tool selection', () => {
+  beforeEach(() => {
+    vi.stubEnv('MCP_TOOLSETS', 'all');
+  });
   afterEach(() => {
     delete process.env.ATTIO_MCP_TOOL_MODE;
+    vi.unstubAllEnvs();
   });
 
   type OperationExpectation = Partial<NonNullable<ManifestEntry['operation']>>;
@@ -464,21 +443,14 @@ describe('operation semantics for tool selection', () => {
       'records_search',
       { readOnly: true, destructive: false, action: 'search' },
     ],
-    [
-      'records_search_advanced',
-      { readOnly: true, destructive: false, action: 'search' },
-    ],
     ['records_batch_search', { readOnly: true, action: 'batch' }],
     ['records_get_details', { readOnly: true, action: 'read' }],
     ['notes_list', { readOnly: true, action: 'read' }],
-    ['companies_create', { readOnly: false, destructive: false }],
     ['records_create', { readOnly: false, destructive: false }],
     ['records_update', { readOnly: false, idempotent: true }],
-    ['companies_update', { readOnly: false }],
     ['records_delete', { readOnly: false, destructive: true }],
     ['records_merge', { readOnly: false, destructive: true }],
     ['list_entries_add', { readOnly: false }],
-    ['list_entries_manage', { readOnly: false }],
     ['records_batch', { readOnly: false, destructive: true, action: 'batch' }],
   ];
 
@@ -555,7 +527,7 @@ describe('operation semantics for tool selection', () => {
       'scoped write'
     );
     expect(scopedWrite).toEqual(
-      expect.arrayContaining(['companies_create', 'deals_update'])
+      expect.arrayContaining(['lists_create', 'list_entries_update'])
     );
 
     // 3. Custom-object operation: a write that accepts discovered slugs.
@@ -590,7 +562,7 @@ describe('operation semantics for tool selection', () => {
         entry.operation!.readOnly,
       'continuation-capable query'
     );
-    expect(continuable).toContain('records_search_by_timeframe');
+    expect(continuable).toContain('list_entries_list');
 
     // The whole set is finite and each rule is a real filter, not a guess: a
     // client choosing from these fields never has to make a trial call.
@@ -602,6 +574,7 @@ describe('a published capability grants nothing', () => {
   beforeEach(() => {
     delete process.env.ATTIO_MCP_TOOL_MODE;
     vi.stubEnv('ATTIO_MCP_TOOL_MODE', 'full');
+    vi.stubEnv('MCP_TOOLSETS', 'all');
   });
 
   afterEach(() => {
@@ -609,8 +582,8 @@ describe('a published capability grants nothing', () => {
     vi.unstubAllEnvs();
   });
 
-  it('still denies the scoped write that the manifest advertises', async () => {
-    const entry = catalog().get('companies_update')!;
+  it('still denies the record write that the manifest advertises', async () => {
+    const entry = catalog().get('records_update')!;
     expect(entry.operation!.readOnly).toBe(false);
 
     // A real credential rejection reaches the boundary as an EnhancedApiError,
@@ -636,13 +609,14 @@ describe('a published capability grants nothing', () => {
 
     const listed = await client.listTools();
     const advertised = listed.tools.find(
-      (tool) => tool.name === 'companies_update'
+      (tool) => tool.name === 'records_update'
     );
     expect(advertised).toBeDefined();
 
     const call = await client.callTool({
-      name: 'companies_update',
+      name: 'records_update',
       arguments: {
+        resource_type: 'companies',
         record_id: '550e8400-e29b-41d4-a716-446655440000',
         record_data: { name: 'Fixture Corp' },
       },
@@ -657,9 +631,9 @@ describe('a published capability grants nothing', () => {
 
     // Discovery is unchanged by the denial: the capability is configured, the
     // grant is not.
-    expect(catalog().get('companies_update')!.operation!.readOnly).toBe(false);
+    expect(catalog().get('records_update')!.operation!.readOnly).toBe(false);
     expect(getCapabilityManifest().tools.map((item) => item.name)).toContain(
-      'companies_update'
+      'records_update'
     );
   });
 });

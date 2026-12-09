@@ -264,7 +264,11 @@ describe('result contract serialization', () => {
       false
     );
     expect(
-      validator({ data: [{ id: {} }], count: 1, next_cursor: null }).valid
+      recordSearchResultContract.resultSchema.safeParse({
+        data: [{ id: {} }],
+        count: 1,
+        next_cursor: null,
+      }).success
     ).toBe(false);
     expect(() =>
       buildStructuredToolResult(

@@ -45,6 +45,7 @@ const MOCK_LIST_ATTRIBUTES = [
 
 describe('List attribute discovery (Issue #1373)', () => {
   beforeEach(() => {
+    vi.stubEnv('MCP_TOOLSETS', 'all');
     vi.clearAllMocks();
   });
 

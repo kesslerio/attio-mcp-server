@@ -51,6 +51,7 @@ describe.each([
           ATTIO_API_KEY: 'sdk-offline-fixture',
           ATTIO_BASE_URL: `http://127.0.0.1:${address.port}`,
           ATTIO_MCP_TOOL_MODE: 'full',
+          MCP_TOOLSETS: 'all',
           MCP_LOG_LEVEL: 'ERROR',
         },
         stderr: 'ignore',

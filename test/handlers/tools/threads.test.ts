@@ -1,6 +1,9 @@
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { AjvJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/ajv';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+beforeEach(() => {
+  vi.stubEnv('MCP_TOOLSETS', 'all');
+});
 import { createAttioClient } from '@/api/attio-client.js';
 import { DEFAULT_RETRY_CONFIG } from '@/api/operations/retry.js';
 import {
@@ -99,6 +102,12 @@ function call(name: string, args: Record<string, unknown>) {
 }
 
 describe('Attio thread and comment API operations', () => {
+  beforeEach(() => {
+    vi.stubEnv('MCP_TOOLSETS', 'all');
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
   afterEach(() => {
     vi.unstubAllEnvs();
     get.mockReset();

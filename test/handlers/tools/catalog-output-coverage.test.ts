@@ -30,23 +30,14 @@ const UNIVERSAL_SURFACE = [
   'records_upsert',
   'records_delete',
   'records_merge',
-  'companies_create',
-  'companies_update',
-  'deals_create',
-  'deals_update',
-  'records_get_attributes',
   'records_discover_attributes',
   'records_get_attribute_options',
-  'records_get_info',
   'records_get_interactions',
   'notes_create',
   'notes_get',
   'notes_list',
   'notes_update',
-  'records_search_advanced',
   'records_search_by_relationship',
-  'records_search_by_content',
-  'records_search_by_timeframe',
   'records_batch',
   'records_batch_rollback',
   'records_batch_search',
@@ -58,14 +49,11 @@ const LIST_SURFACE = [
   'lists_get',
   'lists_get_attributes',
   'list_entries_list',
-  'list_entries_filter',
-  'list_entries_filter_advanced',
+  'list_entries_get',
   'list_entries_add',
   'list_entries_remove',
   'list_entries_update',
-  'list_entries_manage',
-  'list_entries_filter_by_parent',
-  'list_entries_filter_by_parent_id',
+  'list_entries_upsert',
   'lists_create',
   'lists_update_configuration',
 ];
@@ -147,6 +135,7 @@ describe('registered tool surface output-contract coverage', () => {
 
   beforeEach(async () => {
     vi.stubEnv('ATTIO_MCP_TOOL_MODE', 'full');
+    vi.stubEnv('MCP_TOOLSETS', 'all');
     server = new Server(
       { name: 'coverage', version: '1' },
       { capabilities: { tools: {} } }
@@ -316,7 +305,6 @@ describe('registered tool surface output-contract coverage', () => {
       'objects_list',
       'objects_get',
       'list_entries_list',
-      'list_entries_filter',
       'records_get_list_memberships',
       'workspace_members_list',
       'workspace_members_search',
@@ -336,7 +324,6 @@ describe('registered tool surface output-contract coverage', () => {
       'list_entries_add',
       'list_entries_remove',
       'list_entries_update',
-      'list_entries_manage',
       'lists_create',
       'lists_update_configuration',
     ]) {

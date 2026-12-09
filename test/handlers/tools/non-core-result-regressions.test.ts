@@ -82,33 +82,27 @@ describe('non-core result boundary regressions', () => {
     }
   );
 
-  it.each([
-    'getListEntries',
-    'filterListEntries',
-    'advancedFilterListEntries',
-    'filterListEntriesByParent',
-    'filterListEntriesByParentId',
-    'addRecordToList',
-    'updateListEntry',
-    'manageListEntry',
-  ] as const)('omits absent entry fields for %s', (name) => {
-    const entry = ListMockFactory.createListEntry('list-1', 'record-1');
-    const raw = { ...entry, values: undefined, list_id: undefined };
-    const collection = name.includes('Entries');
-    const result = buildStructuredToolResult(
-      listsToolConfigs[name],
-      collection ? [raw] : raw,
-      { listId: 'list-1' }
-    );
-    const expected = collection ? { ...entry } : entry;
-    if (collection) delete expected.list_id;
-    expect(result.structuredContent?.data).toEqual(
-      collection ? [expected] : expected
-    );
-    expect(JSON.parse(result.content[0].text as string)).toEqual(
-      result.structuredContent
-    );
-  });
+  it.each(['getListEntries', 'addRecordToList', 'updateListEntry'] as const)(
+    'omits absent entry fields for %s',
+    (name) => {
+      const entry = ListMockFactory.createListEntry('list-1', 'record-1');
+      const raw = { ...entry, values: undefined, list_id: undefined };
+      const collection = name.includes('Entries');
+      const result = buildStructuredToolResult(
+        listsToolConfigs[name],
+        collection ? [raw] : raw,
+        { listId: 'list-1' }
+      );
+      const expected = collection ? { ...entry } : entry;
+      if (collection) delete expected.list_id;
+      expect(result.structuredContent?.data).toEqual(
+        collection ? [expected] : expected
+      );
+      expect(JSON.parse(result.content[0].text as string)).toEqual(
+        result.structuredContent
+      );
+    }
+  );
 
   it('omits an absent nested entry identifier when list_id identifies the entry', () => {
     const result = buildStructuredToolResult(

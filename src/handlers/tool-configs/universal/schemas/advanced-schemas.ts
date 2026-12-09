@@ -1,100 +1,13 @@
 import {
   resourceTypeProperty,
   paginationProperties,
-  cursorProperty,
 } from '@/handlers/tool-configs/universal/schemas/common/properties.js';
 import {
   UniversalResourceType,
   RelationshipType,
   ContentSearchType,
-  TimeframeType,
   BatchOperationType,
 } from '@/handlers/tool-configs/universal/types.js';
-
-export const getDetailedInfoSchema = {
-  type: 'object' as const,
-  properties: {
-    resource_type: {
-      type: 'string' as const,
-      enum: Object.values(UniversalResourceType),
-      description: 'Type of resource',
-    },
-    record_id: {
-      type: 'string' as const,
-      description: 'Unique identifier of the record',
-    },
-  },
-  required: ['resource_type' as const, 'record_id' as const],
-  additionalProperties: false,
-  examples: [
-    {
-      resource_type: 'companies',
-      record_id: 'company_123456',
-    },
-  ],
-};
-
-export const advancedSearchSchema = {
-  type: 'object' as const,
-  properties: {
-    resource_type: resourceTypeProperty,
-    query: { type: 'string' as const, description: 'Search query string' },
-    filters: {
-      type: 'object' as const,
-      description: `Complex filter conditions with nested array structure.
-
-Required format:
-{
-  "filters": [
-    {
-      "attribute": {"slug": "field_name"}, 
-      "condition": "operator", 
-      "value": "search_value"
-    }
-  ]
-}
-
-Examples:
-- Single filter: {"filters": [{"attribute": {"slug": "name"}, "condition": "contains", "value": "Tech"}]}
-- Multiple filters: {"filters": [{"attribute": {"slug": "name"}, "condition": "contains", "value": "Tech"}, {"attribute": {"slug": "categories"}, "condition": "equals", "value": "Technology"}]}
-- Deals by owner+stage: {"filters": [{"attribute": {"slug": "owner"}, "condition": "equals", "value": "workspace-member-uuid"}, {"attribute": {"slug": "stage"}, "condition": "equals", "value": "Demo"}]}
-- OR logic: {"filters": [...], "matchAny": true}
-
-Supported canonical conditions: contains, equals, starts_with, ends_with, gt, gte, lt, lte, is_empty, is_not_empty
-Also accepted aliases: eq, greater_than, greater_than_or_equals, less_than, less_than_or_equals, not_empty, $gt, $gte, $lt, $lte`,
-      additionalProperties: true,
-    },
-    sort_by: {
-      type: 'string' as const,
-      description: 'Unsupported; omit sort_by. Explicit values are rejected.',
-    },
-    sort_order: {
-      type: 'string' as const,
-      enum: ['asc', 'desc'],
-      description:
-        'Unsupported; omit sort_order. Explicit values are rejected.',
-    },
-    ...paginationProperties,
-    cursor: cursorProperty,
-  },
-  required: ['resource_type' as const],
-  additionalProperties: false,
-  examples: [
-    {
-      resource_type: 'people',
-      filters: {
-        filters: [
-          {
-            attribute: { slug: 'email_addresses.email_address' },
-            condition: 'contains',
-            value: '@example.com',
-          },
-        ],
-      },
-      limit: 10,
-    },
-  ],
-};
 
 export const searchByRelationshipSchema = {
   type: 'object' as const,
@@ -155,51 +68,6 @@ export const searchByContentSchema = {
       content_type: ContentSearchType.NOTES,
       search_query: 'follow-up call',
       limit: 3,
-    },
-  ],
-};
-
-export const searchByTimeframeSchema = {
-  type: 'object' as const,
-  properties: {
-    resource_type: resourceTypeProperty,
-    timeframe_type: {
-      type: 'string' as const,
-      enum: Object.values(TimeframeType),
-      description: 'Timeframe filter type',
-    },
-    start_date: {
-      type: 'string' as const,
-      format: 'date',
-      description: 'Start date (ISO 8601 format)',
-    },
-    end_date: {
-      type: 'string' as const,
-      format: 'date',
-      description: 'End date (ISO 8601 format)',
-    },
-    date_field: {
-      type: 'string' as const,
-      enum: [
-        'created_at',
-        'updated_at',
-        'modified_at',
-        'last_interaction',
-      ] as const,
-      description:
-        'Optional explicit date field override. last_interaction is supported for people and companies; updated_at and modified_at remain accepted aliases but are not supported live on those objects.',
-    },
-    ...paginationProperties,
-    cursor: cursorProperty,
-  },
-  required: ['resource_type' as const],
-  additionalProperties: false,
-  examples: [
-    {
-      resource_type: 'deals',
-      timeframe_type: TimeframeType.CREATED,
-      start_date: '2025-01-01',
-      end_date: '2025-01-31',
     },
   ],
 };

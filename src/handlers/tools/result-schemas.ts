@@ -40,6 +40,97 @@ export const paginationMetadataSchema = z.strictObject({
   truncated: z.boolean(),
 });
 
+const COMPACT_ERROR_PROPERTY = {
+  type: 'object',
+  properties: {
+    code: { type: 'string' },
+    message: { type: 'string' },
+    retryable: { type: 'boolean' },
+  },
+  required: ['code', 'message', 'retryable'],
+  additionalProperties: false,
+} as const;
+
+function compactPropertySchema(
+  schema: Record<string, unknown>,
+  depth: number = 0
+): Record<string, unknown> {
+  if (!schema || typeof schema !== 'object') return {};
+
+  const type = schema.type;
+  if (
+    type === 'string' ||
+    type === 'number' ||
+    type === 'integer' ||
+    type === 'boolean' ||
+    type === 'null'
+  ) {
+    const out: Record<string, unknown> = { type };
+    if (Array.isArray(schema.enum) && schema.enum.length <= 12) {
+      out.enum = schema.enum;
+    }
+    return out;
+  }
+
+  if (Array.isArray(type)) {
+    return { type };
+  }
+
+  if (type === 'array') {
+    if (depth >= 1 || !schema.items || typeof schema.items !== 'object') {
+      return { type: 'array' };
+    }
+    const items = schema.items as Record<string, unknown>;
+    const itemType = items.type;
+    if (
+      itemType === 'string' ||
+      itemType === 'number' ||
+      itemType === 'integer' ||
+      itemType === 'boolean'
+    ) {
+      return { type: 'array', items: { type: itemType } };
+    }
+    if (itemType === 'object') {
+      return { type: 'array', items: { type: 'object' } };
+    }
+    return { type: 'array' };
+  }
+
+  if (type === 'object') {
+    if (depth >= 1) {
+      return { type: 'object' };
+    }
+    const rawProps = schema.properties as
+      | Record<string, Record<string, unknown>>
+      | undefined;
+    if (!rawProps || Object.keys(rawProps).length > 8) {
+      return { type: 'object' };
+    }
+    const props: Record<string, unknown> = {};
+    for (const [key, val] of Object.entries(rawProps)) {
+      props[key] = compactPropertySchema(val, depth + 1);
+    }
+    const out: Record<string, unknown> = { type: 'object', properties: props };
+    if (Array.isArray(schema.required) && schema.required.length > 0) {
+      out.required = schema.required;
+    }
+    return out;
+  }
+
+  if (Array.isArray(schema.anyOf)) {
+    const types = new Set<string>();
+    for (const branch of schema.anyOf as Record<string, unknown>[]) {
+      if (typeof branch?.type === 'string') types.add(branch.type);
+    }
+    if (types.size > 0 && types.size <= 3) {
+      return types.size === 1 ? { type: [...types][0] } : { type: [...types] };
+    }
+    return {};
+  }
+
+  return {};
+}
+
 export function resultContract(success: z.ZodType) {
   const successJson = z.toJSONSchema(success, {
     target: 'draft-7',
@@ -50,21 +141,86 @@ export function resultContract(success: z.ZodType) {
         }));
       }
     },
-  });
-  const errorJson = z.toJSONSchema(executionErrorSchema, { target: 'draft-7' });
+  }) as Record<string, unknown>;
+
+  const rawSuccessProps: Record<string, Record<string, unknown>> = {};
+  let successRequired: string[] = [];
+
+  if (successJson.properties && typeof successJson.properties === 'object') {
+    Object.assign(
+      rawSuccessProps,
+      successJson.properties as Record<string, Record<string, unknown>>
+    );
+    if (Array.isArray(successJson.required)) {
+      successRequired = successJson.required as string[];
+    }
+  } else if (Array.isArray(successJson.anyOf)) {
+    const branchRequiredSets: Set<string>[] = [];
+    for (const branch of successJson.anyOf as Record<string, unknown>[]) {
+      if (branch?.properties && typeof branch.properties === 'object') {
+        for (const [k, v] of Object.entries(
+          branch.properties as Record<string, Record<string, unknown>>
+        )) {
+          if (!rawSuccessProps[k]) {
+            rawSuccessProps[k] = v;
+          } else {
+            const existing = compactPropertySchema(rawSuccessProps[k], 0);
+            const incoming = compactPropertySchema(v, 0);
+            const types = new Set<string>();
+            for (const t of [existing.type, incoming.type]) {
+              if (typeof t === 'string') types.add(t);
+              else if (Array.isArray(t)) {
+                for (const item of t) {
+                  if (typeof item === 'string') types.add(item);
+                }
+              }
+            }
+            rawSuccessProps[k] =
+              types.size > 1 ? { type: [...types] } : incoming;
+          }
+        }
+      }
+      if (Array.isArray(branch?.required)) {
+        branchRequiredSets.push(new Set(branch.required as string[]));
+      }
+    }
+    if (branchRequiredSets.length > 0) {
+      successRequired = [...branchRequiredSets[0]].filter((key) =>
+        branchRequiredSets.every((s) => s.has(key))
+      );
+    }
+  }
+
+  const compactProps: Record<string, unknown> = {};
+  const successKeys = Object.keys(rawSuccessProps);
+  for (const key of successKeys) {
+    compactProps[key] = compactPropertySchema(rawSuccessProps[key], 0);
+  }
+
+  const allowsAdditional = successJson.additionalProperties !== false;
+
   return {
     resultSchema: z.union([success, executionErrorSchema]),
     outputSchema: {
       $schema: 'http://json-schema.org/draft-07/schema#',
       type: 'object' as const,
-      ...(successJson.definitions
-        ? { definitions: successJson.definitions }
-        : {}),
-      properties: { ...successJson.properties, ...errorJson.properties },
-      // An object root works with the installed SDK. Each branch is exclusive.
+      properties: {
+        ...compactProps,
+        error: COMPACT_ERROR_PROPERTY,
+      },
+      ...(allowsAdditional ? {} : { additionalProperties: false }),
+      // Exclusive success vs. error envelope without duplicating property trees.
       if: { required: ['error'] },
-      then: errorJson,
-      else: successJson,
+      then: {
+        required: ['error'],
+        ...(successKeys.length > 0
+          ? { not: { anyOf: successKeys.map((key) => ({ required: [key] })) } }
+          : {}),
+      },
+      else: {
+        ...(successRequired.length > 0 ? { required: successRequired } : {}),
+        not: { required: ['error'] },
+      },
     } as NonNullable<Tool['outputSchema']>,
   };
 }
@@ -396,17 +552,6 @@ export const listEntryDeleteResultContract = resultContract(
     entry_id: identifier,
   })
 );
-// Add/update return the entry; remove returns the affected identifiers only.
-export const listEntryMutationResultContract = resultContract(
-  z.union([
-    singular(listEntryDataSchema),
-    z.strictObject({
-      success: z.literal(true),
-      list_id: identifier,
-      entry_id: identifier,
-    }),
-  ])
-);
 export const listMembershipCollectionResultContract = resultContract(
   collection(listMembershipDataSchema)
 );
@@ -516,6 +661,8 @@ export const capabilityManifestDataSchema = z.strictObject({
   schemaVersion: z.number().int().positive(),
   mode: z.enum(['full', 'search-only', 'read-only']),
   disable_deletes: z.boolean().optional(),
+  activeToolsets: z.array(z.string()).optional(),
+  availableToolsets: z.array(z.string()).optional(),
   toolCount: z.number().int().nonnegative(),
   authorization: z.strictObject({
     enforcedAt: z.literal('call-time'),
