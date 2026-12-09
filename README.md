@@ -13,8 +13,8 @@
 
 Connect **Claude, Cursor, Codex, VS Code, or ChatGPT** directly to your [Attio](https://attio.com/) CRM. Search companies and deals, prep for calls, update records, dedupe contacts safely, and run pipeline reports — without clicking through the Attio UI.
 
-- **Lightweight by default:** Loads only **28 everyday CRM tools** (~5.7K prompt tokens) out of the box, with 6 opt-in toolsets for meetings, email/threads, admin, and power workflows.
-- **Built for real work & automation:** Runs locally over stdio with your Attio API key, or self-hosted on Cloudflare Workers with OAuth sign-in.
+- **~6× smaller context footprint than Official Attio MCP:** Loads only **28 everyday CRM tools** (**5.7K prompt tokens**) by default, compared to **62 tools (~35–40K prompt tokens)** on `mcp.attio.com` — with 6 opt-in toolsets for meetings, email/threads, admin, and power workflows.
+- **Works in every harness:** Runs locally via `npx` (Claude Code, Codex, Cursor, Grok Build, OpenClaw, Hermes, VS Code, T3 Code) or remotely on Cloudflare Workers (Grok Bot, Meta Muse, Instinct, Claude web/mobile, ChatGPT).
 - **Safe writes:** Preview record merges before applying them, block deletes or read-only sessions, and protect sensitive fields from accidental edits.
 
 ---
@@ -36,12 +36,44 @@ codex mcp add attio --env ATTIO_API_KEY=your_api_key_here -- npx -y attio-mcp
 > **Package name:** The npm package is `attio-mcp` (this repo is `attio-mcp-server`). Upgrading from v2? See the [v2 → v3 migration guide](./docs/migration/v2-to-v3.md).
 
 <details>
-<summary><strong>Claude Desktop, Cursor, one-line installers &amp; other clients</strong></summary>
+<summary><strong>Grok Build, OpenClaw, Hermes Agent, Cursor, Claude Desktop &amp; T3 Code</strong></summary>
 
-#### Standard JSON config (Claude Desktop, Cursor, Windsurf, etc.)
+#### Grok Build
 
-- **Claude Desktop:** `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS), `~/.config/Claude/claude_desktop_config.json` (Linux), or `%APPDATA%\Claude\claude_desktop_config.json` (Windows)
-- **Cursor:** `~/.cursor/mcp.json`
+Add to `~/.grok/config.toml` (or run `grok mcp add --transport http attio https://<your-worker>/mcp` for remote):
+
+```toml
+[mcp_servers.attio]
+command = "npx"
+args = ["-y", "attio-mcp"]
+env = { ATTIO_API_KEY = "your_api_key_here" }
+```
+
+#### OpenClaw
+
+```bash
+openclaw mcp add attio --command npx --arg -y --arg attio-mcp --env ATTIO_API_KEY=your_api_key_here
+openclaw mcp doctor attio --probe
+```
+
+*(Remote Worker: `openclaw mcp add attio --url https://<your-worker>/mcp --transport streamable-http --auth oauth && openclaw mcp login attio`.)*
+
+#### Hermes Agent
+
+Add under `mcp_servers` in `~/.hermes/config.yaml` (or run `hermes mcp add attio --url https://<your-worker>/mcp --auth oauth`):
+
+```yaml
+mcp_servers:
+  attio:
+    command: npx
+    args: ["-y", "attio-mcp"]
+    env:
+      ATTIO_API_KEY: "your_api_key_here"
+```
+
+#### Claude Desktop, Cursor, Windsurf &amp; T3 Code
+
+Add to `claude_desktop_config.json`, `~/.cursor/mcp.json`, or Windsurf's `mcp_config.json` (in T3 Code: **Settings → Tools → Add server**):
 
 ```json
 {
@@ -70,18 +102,22 @@ curl -fsSL https://raw.githubusercontent.com/kesslerio/attio-mcp-server/main/scr
 curl -fsSL https://raw.githubusercontent.com/kesslerio/attio-mcp-server/main/scripts/install-claude-code.sh | bash
 ```
 
-#### Supported clients
+Full step-by-step setup for every client: [docs/guides/client-setup.md](./docs/guides/client-setup.md).
 
-| Client               | Local (npx / stdio) | Remote (Cloudflare Worker) |
-| -------------------- | ------------------- | -------------------------- |
-| Claude Code (CLI)    | Recommended         | Partial                    |
-| Claude Desktop       | Recommended         | Supported                  |
-| Claude Web / Mobile  | —                   | Supported                  |
-| Codex (CLI)          | Recommended         | Supported                  |
-| ChatGPT (Pro / Plus) | —                   | Recommended                |
-| Cursor / VS Code     | Supported           | Supported                  |
-| Grok Build / Bot     | Supported           | Supported                  |
-| Hermes / OpenClaw    | Supported           | Supported                  |
+</details>
+
+<details>
+<summary><strong>Grok Bot, Meta Muse, Instinct, Claude Web &amp; ChatGPT (cloud agents)</strong></summary>
+
+Cloud agents connect to your self-hosted [Cloudflare Worker](./examples/cloudflare-mcp-server/README.md) (`https://<your-worker>/mcp`) with OAuth 2.1:
+
+- **Grok Bot:** Send in chat: `Add a custom MCP server called Attio at https://<your-worker>/mcp` (or **Connect apps → Add a custom connector**), then sign in via OAuth.
+- **Meta Muse:** Send in chat: `Create a Custom Connector for a remote MCP server. Name: Attio. Transport: remote streamable HTTP. URL: https://<your-worker>/mcp. Auth: OAuth.` then open the sign-in link.
+- **Instinct:** Message Instinct your Worker URL (`https://<your-worker>/mcp`), approve the OAuth link it sends back, and paste the callback URL back into chat.
+- **Claude Web / Mobile:** **Settings → Connectors → Add custom connector** → `https://<your-worker>/mcp`.
+- **ChatGPT (Pro / Plus):** Enable Developer Mode and add `https://<your-worker>/mcp` ([setup guide](./docs/chatgpt-developer-mode.md)).
+
+Full instructions and copy-paste prompts: [docs/guides/client-setup.md](./docs/guides/client-setup.md).
 
 </details>
 
@@ -166,7 +202,7 @@ Attio's hosted MCP (`mcp.attio.com`) is great for quick interactive browser chat
 
 | Feature                         | Official Attio MCP (`mcp.attio.com`) | `attio-mcp` (v3.0)                                                            |
 | ------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------- |
-| Default context size            | 61 tools loaded at once              | **28 `core` tools (~5.7K prompt tokens)**; opt into 93 via `MCP_TOOLSETS`     |
+| Default context size            | 62 tools loaded at once (~35–40K prompt tokens\*) | **28 `core` tools (5.7K prompt tokens, ~6× smaller)**; even all 93 tools = 18.2K tokens |
 | Local CLI & API-key automation  | Hosted browser OAuth only            | Local stdio + self-hosted Cloudflare Worker                                   |
 | Safety guardrails               | OAuth scopes                         | Read-only mode, disable deletes, protected fields, dry-run merge previews     |
 | Bulk & idempotent writes        | Single-record writes only            | Batch writes, rollbacks, ambiguity-safe upserts                               |
@@ -176,6 +212,8 @@ Attio's hosted MCP (`mcp.attio.com`) is great for quick interactive browser chat
 | Interactive UI cards (MCP Apps) | `render-*` cards                     | Attio-styled briefing, merge-diff & report views + interactive confirmations  |
 
 See [VISION.md](./VISION.md) for project scope and design principles.
+
+<sub>\*Measured on `2026-12-08` against live `mcp.attio.com` `tools/list` (`name` + `description` + `inputSchema`): Official Attio MCP repeats a ~600-token attribute-format guide across 10 write tools (~6K tokens for that block alone) plus 3-level nested filter schemas across 4 list/report tools and a large 11-branch `update-data-model` schema (~145–160 KB total). `attio-mcp` v3.0 `core` measures 24.8 KB / 5,712 prompt tokens (`bun run analyze:token-footprint`).</sub>
 
 ---
 
@@ -262,6 +300,7 @@ See [SECURITY.md](./SECURITY.md) for vulnerability reporting and security policy
 | Topic                       | Guide                                                                        |
 | --------------------------- | ---------------------------------------------------------------------------- |
 | Full documentation index    | [docs/README.md](./docs/README.md)                                           |
+| Client &amp; harness setup  | [docs/guides/client-setup.md](./docs/guides/client-setup.md)                 |
 | Upgrading from v2 to v3     | [docs/migration/v2-to-v3.md](./docs/migration/v2-to-v3.md)                   |
 | Tools &amp; API reference   | [Tools Reference](./docs/tools/attio-tools-reference.md) · [Universal API](./docs/universal-tools/api-reference.md) |
 | Cloudflare Worker hosting   | [examples/cloudflare-mcp-server/README.md](./examples/cloudflare-mcp-server/README.md) |
