@@ -23,6 +23,8 @@ CLAUDE.md
 # Build output
 dist/
 test-dist/
+reports/
+.stryker-tmp/
 
 # Skill generator output
 output/

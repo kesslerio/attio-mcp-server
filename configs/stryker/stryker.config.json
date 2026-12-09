@@ -1,0 +1,30 @@
+{
+  "$schema": "../../node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "vitest",
+  "vitest": {
+    "configFile": "configs/vitest/vitest.config.mutation.ts"
+  },
+  "mutate": [
+    "src/utils/filters/**/*.ts",
+    "!src/utils/filters/**/types.ts",
+    "!src/utils/filters/**/index.ts",
+    "src/utils/AttioFieldMapper.ts",
+    "src/utils/attribute-mapping/**/*.ts",
+    "!src/utils/attribute-mapping/**/index.ts",
+    "src/services/value-transformer/**/*.ts",
+    "!src/services/value-transformer/**/types.ts",
+    "src/validators/**/*.ts",
+    "!src/validators/**/types.ts"
+  ],
+  "reporters": ["clear-text", "json"],
+  "jsonReporter": {
+    "fileName": "reports/mutation/mutation.json"
+  },
+  "incremental": true,
+  "incrementalFile": "reports/mutation/stryker-incremental.json",
+  "coverageAnalysis": "perTest",
+  "concurrency": 4,
+  "timeoutMS": 15000,
+  "tempDirName": ".stryker-tmp",
+  "ignoreStatic": true
+}
