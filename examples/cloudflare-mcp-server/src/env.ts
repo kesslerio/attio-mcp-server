@@ -65,6 +65,18 @@ export interface Env {
   MCP_EMBEDDINGS_API_KEY?: string;
   MCP_EMBEDDINGS_MODEL?: string;
 
+  // Optional hosted multi-tenant deployment profile & abuse guardrails (#1387):
+  // - DEPLOYMENT_MODE: "self-hosted" (default) | "multi-tenant"
+  // - TENANT_RATE_LIMIT_MAX_REQUESTS: max requests per tenant per window (default 120 in multi-tenant, 0/off in self-hosted)
+  // - TENANT_RATE_LIMIT_WINDOW_SECONDS: sliding/fixed window duration in seconds (default 60)
+  // - TENANT_MAX_CONCURRENT_REQUESTS: max simultaneous in-flight MCP calls per tenant (default 10 in multi-tenant, 0/off in self-hosted)
+  // - MAX_REQUEST_BODY_BYTES: max HTTP request payload size in bytes (default 262144 in multi-tenant, 0/off in self-hosted)
+  DEPLOYMENT_MODE?: string;
+  TENANT_RATE_LIMIT_MAX_REQUESTS?: string;
+  TENANT_RATE_LIMIT_WINDOW_SECONDS?: string;
+  TENANT_MAX_CONCURRENT_REQUESTS?: string;
+  MAX_REQUEST_BODY_BYTES?: string;
+
   // Injected at request time by @cloudflare/workers-oauth-provider
   OAUTH_PROVIDER?: OAuthHelpers;
 }

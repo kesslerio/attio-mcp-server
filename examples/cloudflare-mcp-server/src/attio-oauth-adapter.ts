@@ -156,18 +156,33 @@ function renderHtmlError(
 <html lang="en">
   <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>${escapeHtml(title)}</title>
+    <style>
+      :root { color-scheme: light dark; }
+      body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; margin: 0; padding: 24px 16px; background: #f8fafc; color: #0f172a; }
+      .card { max-width: 520px; margin: 32px auto; padding: 24px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06); overflow-wrap: anywhere; }
+      h1 { font-size: 1.25rem; margin: 0 0 12px; }
+      p { margin: 0; line-height: 1.5; color: #475569; }
+      @media (prefers-color-scheme: dark) {
+        body { background: #0b1120; color: #f8fafc; }
+        .card { background: #111827; border-color: #1f2937; }
+        p { color: #cbd5e1; }
+      }
+    </style>
   </head>
-  <body style="font-family: system-ui, sans-serif; max-width: 560px; margin: 48px auto; padding: 20px;">
-    <h1>${escapeHtml(title)}</h1>
-    <p>${escapeHtml(message)}</p>
+  <body>
+    <main class="card">
+      <h1>${escapeHtml(title)}</h1>
+      <p>${escapeHtml(message)}</p>
+    </main>
   </body>
 </html>`,
     { status, headers }
   );
 }
 
-function renderConsentPage(
+export function renderConsentPage(
   details: ConsentDescription,
   handle: string,
   scopes: readonly string[]
@@ -177,12 +192,12 @@ function renderConsentPage(
     ? `Published by <strong>${escapeHtml(details.clientDomain)}</strong>.`
     : 'This client registered dynamically; verify you recognize it before continuing.';
   const loopbackWarning = details.redirectIsLoopback
-    ? '<p role="alert"><strong>Warning:</strong> Access will be sent to a local application on your computer. Continue only if you initiated this sign-in.</p>'
+    ? '<p class="alert" role="alert"><strong>Warning:</strong> Access will be sent to a local application on your computer. Continue only if you initiated this sign-in.</p>'
     : '';
   const scopeInputs = scopes
     .map(
       (scope) =>
-        `<label style="display: block; margin: 6px 0;"><input type="checkbox" name="scope" value="${escapeHtml(scope)}" checked> <code>${escapeHtml(scope)}</code></label>`
+        `<label class="scope-row"><input type="checkbox" name="scope" value="${escapeHtml(scope)}" checked> <code>${escapeHtml(scope)}</code></label>`
     )
     .join('\n');
 
@@ -190,24 +205,55 @@ function renderConsentPage(
 <html lang="en">
   <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Authorize ${clientName} — Attio MCP</title>
+    <style>
+      :root { color-scheme: light dark; }
+      * { box-sizing: border-box; }
+      body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; margin: 0; padding: 24px 16px; background: #f8fafc; color: #0f172a; line-height: 1.5; }
+      .card { max-width: 540px; margin: 24px auto; padding: 24px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06); overflow-wrap: anywhere; }
+      h1 { font-size: 1.35rem; line-height: 1.3; margin: 0 0 12px; }
+      p { margin: 0 0 12px; color: #334155; }
+      .alert { padding: 12px 14px; border-radius: 8px; background: #fef3c7; border: 1px solid #f59e0b; color: #78350f; }
+      fieldset { border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px 16px; margin: 16px 0 20px; }
+      legend { font-weight: 600; font-size: 0.9rem; padding: 0 6px; }
+      .scope-row { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 4px 0; cursor: pointer; }
+      .scope-row input[type="checkbox"] { width: 18px; height: 18px; flex: 0 0 auto; }
+      code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.875rem; word-break: break-word; }
+      .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+      button { min-height: 44px; padding: 10px 20px; border-radius: 8px; font-size: 0.95rem; font-weight: 600; cursor: pointer; flex: 1 1 140px; border: 1px solid transparent; }
+      button[value="approve"] { background: #1d4ed8; color: #ffffff; }
+      button[value="approve"]:hover { background: #1e40af; }
+      button[value="deny"] { background: #f1f5f9; color: #0f172a; border-color: #cbd5e1; }
+      button[value="deny"]:hover { background: #e2e8f0; }
+      @media (prefers-color-scheme: dark) {
+        body { background: #0b1120; color: #f8fafc; }
+        .card { background: #111827; border-color: #1f2937; }
+        p { color: #cbd5e1; }
+        fieldset { border-color: #334155; }
+        .alert { background: #451a03; border-color: #d97706; color: #fef3c7; }
+        button[value="deny"] { background: #1f2937; color: #f8fafc; border-color: #374151; }
+      }
+    </style>
   </head>
-  <body style="font-family: system-ui, sans-serif; max-width: 560px; margin: 48px auto; padding: 20px;">
-    <h1>Allow ${clientName} to access Attio?</h1>
-    <p>${provenance}</p>
-    <p>Authorization will redirect to <strong>${escapeHtml(details.redirectHost)}</strong>.</p>
-    ${loopbackWarning}
-    <form method="post" action="/oauth/authorize">
-      <input type="hidden" name="handle" value="${escapeHtml(handle)}">
-      <fieldset style="border: 1px solid #d0d7de; border-radius: 6px; padding: 12px 16px; margin: 16px 0;">
-        <legend>Requested Attio permissions</legend>
-        ${scopeInputs}
-      </fieldset>
-      <div style="display: flex; gap: 12px;">
-        <button type="submit" name="decision" value="approve">Allow</button>
-        <button type="submit" name="decision" value="deny">Deny</button>
-      </div>
-    </form>
+  <body>
+    <main class="card">
+      <h1>Allow ${clientName} to access Attio?</h1>
+      <p>${provenance}</p>
+      <p>Authorization will redirect to <strong>${escapeHtml(details.redirectHost)}</strong>.</p>
+      ${loopbackWarning}
+      <form method="post" action="/oauth/authorize">
+        <input type="hidden" name="handle" value="${escapeHtml(handle)}">
+        <fieldset>
+          <legend>Requested Attio permissions</legend>
+          ${scopeInputs}
+        </fieldset>
+        <div class="actions">
+          <button type="submit" name="decision" value="approve">Allow</button>
+          <button type="submit" name="decision" value="deny">Deny</button>
+        </div>
+      </form>
+    </main>
   </body>
 </html>`;
 }
