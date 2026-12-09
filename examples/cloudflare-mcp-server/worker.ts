@@ -37,6 +37,7 @@ import {
   handleUpstreamCallback,
   isAllowedRedirectUri,
   normalizeUrl,
+  parseStrictRedirectAllowlist,
   refreshAttioToken,
   type AttioAuthProps,
 } from './src/attio-oauth-adapter.js';
@@ -197,9 +198,10 @@ function handleReady(
 
 function getOAuthProvider(
   canonicalBaseUrl: string,
-  allowedRedirectUris?: string
+  allowedRedirectUris?: string,
+  strictRedirectAllowlist = false
 ): OAuthProvider<ProviderEnv> {
-  const cacheKey = `${canonicalBaseUrl}\0${allowedRedirectUris ?? ''}`;
+  const cacheKey = `${canonicalBaseUrl}\0${allowedRedirectUris ?? ''}\0${strictRedirectAllowlist ? '1' : '0'}`;
   const cached = providerCache.get(cacheKey);
   if (cached) {
     return cached;
@@ -478,12 +480,18 @@ function getOAuthProvider(
       for (const uri of redirectUris) {
         if (
           typeof uri !== 'string' ||
-          !isAllowedRedirectUri(uri, allowedRedirectUris, canonicalBaseUrl)
+          !isAllowedRedirectUri(
+            uri,
+            allowedRedirectUris,
+            canonicalBaseUrl,
+            strictRedirectAllowlist
+          )
         ) {
           return {
             code: 'invalid_redirect_uri',
-            description:
-              'redirect_uri is not in the allowlist. Only known MCP clients (Claude.ai, ChatGPT), localhost, and explicitly configured URIs are allowed.',
+            description: strictRedirectAllowlist
+              ? 'redirect_uri is not in STRICT_REDIRECT_ALLOWLIST / ALLOWED_REDIRECT_URIS.'
+              : 'redirect_uri is not in the allowlist. Only known MCP clients (Claude.ai, ChatGPT), localhost, and explicitly configured URIs are allowed.',
             status: 400,
           };
         }
@@ -617,7 +625,8 @@ export default {
     try {
       const provider = getOAuthProvider(
         canonicalBaseUrl,
-        env.ALLOWED_REDIRECT_URIS
+        env.ALLOWED_REDIRECT_URIS,
+        parseStrictRedirectAllowlist(env.STRICT_REDIRECT_ALLOWLIST)
       );
       const response = await provider.fetch(request, providerEnv, ctx);
       if (!response.headers.has('Vary')) {
