@@ -22,7 +22,7 @@
     "clean": "shx rm -rf dist test-dist",
     "build": "tsc && tsc-alias",
     "postbuild": "shx chmod +x dist/*.js && shx mkdir -p dist/templates && shx cp -r src/templates/* dist/templates/",
-    "prepare": "bun run build",
+    "prepare": "if command -v tsc >/dev/null 2>&1; then tsc && tsc-alias && shx chmod +x dist/*.js && shx mkdir -p dist/templates && shx cp -r src/templates/* dist/templates/; fi",
     "start:stdio": "node dist/cli.js",
     "start:http": "node dist/http.js",
     "check": "wireit",
