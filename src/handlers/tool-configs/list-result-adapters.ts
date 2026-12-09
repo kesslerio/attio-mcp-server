@@ -142,17 +142,6 @@ export function normalizeListEntryDelete(
   };
 }
 
-/** list_entries_manage reports either the written entry or the removal outcome. */
-export function normalizeListEntryMutation(
-  result: unknown,
-  resourceType?: string,
-  args?: Record<string, unknown>
-): Record<string, unknown> {
-  return typeof result === 'boolean'
-    ? normalizeListEntryDelete(result, resourceType, args)
-    : normalizeListEntry(result, resourceType, args);
-}
-
 export function normalizeListMemberships(
   result: unknown
 ): Record<string, unknown> {

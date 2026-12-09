@@ -6,10 +6,7 @@ export {
   HttpStatusCode,
   UniversalValidationError,
 } from './errors/validation-errors.js';
-export type {
-  SanitizedValue,
-  SanitizedObject,
-} from './schemas/common/types.js';
+export type { SanitizedObject } from './schemas/common/types.js';
 export {
   InputSanitizer,
   validateUniversalToolParams,
@@ -37,11 +34,7 @@ export {
 
 // Advanced and batch schemas
 export {
-  getDetailedInfoSchema,
-  advancedSearchSchema,
   searchByRelationshipSchema,
-  searchByContentSchema,
-  searchByTimeframeSchema,
   batchOperationsSchema,
 } from './schemas/advanced-schemas.js';
 

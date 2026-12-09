@@ -552,17 +552,6 @@ export const listEntryDeleteResultContract = resultContract(
     entry_id: identifier,
   })
 );
-// Add/update return the entry; remove returns the affected identifiers only.
-export const listEntryMutationResultContract = resultContract(
-  z.union([
-    singular(listEntryDataSchema),
-    z.strictObject({
-      success: z.literal(true),
-      list_id: identifier,
-      entry_id: identifier,
-    }),
-  ])
-);
 export const listMembershipCollectionResultContract = resultContract(
   collection(listMembershipDataSchema)
 );

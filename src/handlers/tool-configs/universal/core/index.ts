@@ -19,16 +19,6 @@ import {
   upsertRecordDefinition,
 } from './upsert-operations.js';
 import {
-  createCompanyConfig,
-  updateCompanyConfig,
-  createDealConfig,
-  updateDealConfig,
-  createCompanyDefinition,
-  updateCompanyDefinition,
-  createDealDefinition,
-  updateDealDefinition,
-} from './scoped-crud-operations.js';
-import {
   getAttributesConfig,
   discoverAttributesConfig,
   getAttributeOptionsConfig,
@@ -92,14 +82,6 @@ export const coreOperationsToolDefinitions = {
 export {
   searchRecordsConfig,
   getRecordDetailsConfig,
-  createCompanyConfig,
-  updateCompanyConfig,
-  createDealConfig,
-  updateDealConfig,
-  createCompanyDefinition,
-  updateCompanyDefinition,
-  createDealDefinition,
-  updateDealDefinition,
   createRecordConfig,
   updateRecordConfig,
   upsertRecordConfig,

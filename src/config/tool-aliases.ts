@@ -35,7 +35,3 @@ export function getToolAliasRegistry(): Readonly<
 > {
   return TOOL_ALIAS_REGISTRY;
 }
-
-export function getToolAliasEntries(): Array<[string, ToolAliasDefinition]> {
-  return [];
-}

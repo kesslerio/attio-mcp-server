@@ -12,10 +12,7 @@
  */
 
 import { getClientContext } from '@/api/client-context.js';
-import {
-  ALL_TOOL_NAMES,
-  SEARCH_ONLY_CANONICAL_TOOL_NAMES,
-} from '@/constants/tool-names.js';
+import { ALL_TOOL_NAMES } from '@/constants/tool-names.js';
 
 export const NAMED_TOOLSETS = [
   'core',
@@ -356,11 +353,4 @@ export function resolveWorkerRequestToolsets(params: {
     includesAll: chosenAll,
     selectedByHeader: hasHeader,
   };
-}
-
-export function isConnectorOnlyTool(name: string): boolean {
-  return (
-    (SEARCH_ONLY_CANONICAL_TOOL_NAMES as readonly string[]).includes(name) &&
-    name !== 'aaa-health-check'
-  );
 }
