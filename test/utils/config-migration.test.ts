@@ -27,6 +27,12 @@ vi.mock('../../src/utils/logger.js', () => ({
     info: vi.fn(),
     debug: vi.fn(),
   },
+  createScopedLogger: vi.fn(() => ({
+    debug: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+  })),
 }));
 
 const mockLogger = vi.mocked(logger);

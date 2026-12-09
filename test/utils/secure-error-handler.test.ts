@@ -17,6 +17,12 @@ import type { ErrorContext } from '@/utils/secure-error-handler.js';
 // Mock the logger
 vi.mock('@/utils/logger.js', () => ({
   error: vi.fn(),
+  createScopedLogger: vi.fn(() => ({
+    debug: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+  })),
   OperationType: {
     API_CALL: 'api_call',
   },

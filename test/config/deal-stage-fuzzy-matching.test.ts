@@ -15,6 +15,12 @@ vi.mock('../../src/utils/logger.js', () => ({
   warn: vi.fn(),
   error: vi.fn(),
   logError: vi.fn(),
+  createScopedLogger: vi.fn(() => ({
+    debug: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+  })),
 }));
 
 describe('Deal Stage Fuzzy Matching', () => {
