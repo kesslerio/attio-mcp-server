@@ -37,6 +37,7 @@ describe('Power-user REST v2 tools (#1379)', () => {
   const del = vi.fn();
 
   beforeEach(() => {
+    vi.stubEnv('MCP_TOOLSETS', 'all');
     vi.stubEnv('ATTIO_MCP_TOOL_MODE', 'full');
     const mockClient = { get, post, patch, put, delete: del };
     vi.mocked(createAttioClient).mockReturnValue(

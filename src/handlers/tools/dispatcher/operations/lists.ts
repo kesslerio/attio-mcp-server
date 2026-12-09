@@ -778,11 +778,22 @@ export async function handleGetListEntriesOperation(
   request: CallToolRequest,
   toolConfig: ToolConfig
 ) {
-  const listId = request.params.arguments?.listId as string;
-  const limit = request.params.arguments?.limit as number;
-  const offset = request.params.arguments?.offset as number;
-  const cursor = request.params.arguments?.cursor as string | undefined;
-  const filters = request.params.arguments?.filters;
+  const args = request.params.arguments ?? {};
+  const hasFilterParams =
+    args.filters !== undefined ||
+    args.attributeSlug !== undefined ||
+    args.parentObjectType !== undefined ||
+    args.parentRecordId !== undefined;
+
+  if (hasFilterParams) {
+    return handleFilterListEntriesOperation(request, toolConfig);
+  }
+
+  const listId = args.listId as string;
+  const limit = args.limit as number;
+  const offset = args.offset as number;
+  const cursor = args.cursor as string | undefined;
+  const filters = args.filters;
 
   if (!listId) {
     return createErrorResult(

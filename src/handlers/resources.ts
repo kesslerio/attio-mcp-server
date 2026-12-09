@@ -31,6 +31,7 @@ import {
   NON_CACHEABLE_HINT,
   STATIC_CACHEABLE_HINT,
 } from '@/utils/mcp-discovery.js';
+import { resolveActiveToolsets } from '@/config/toolsets.js';
 import {
   getMcpAppResourceHtml,
   isMcpAppResourceUri,
@@ -144,6 +145,13 @@ export function registerResourceHandlers(
             return { ...result, ...NON_CACHEABLE_HINT };
           }
           if (isModernRequest(extra)) {
+            if (resolveActiveToolsets().selectedByHeader) {
+              return {
+                ...result,
+                ttlMs: 60_000,
+                cacheScope: 'private' as const,
+              };
+            }
             return { ...result, ...STATIC_CACHEABLE_HINT };
           }
           return result;

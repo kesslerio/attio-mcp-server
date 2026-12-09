@@ -11,6 +11,7 @@ describe('Attio Webhooks CRUD tools (#1427)', () => {
   const ORIGINAL_DISABLE_DELETES = process.env.MCP_DISABLE_DELETES;
 
   beforeEach(() => {
+    vi.stubEnv('MCP_TOOLSETS', 'all');
     delete process.env.MCP_READ_ONLY_MODE;
     delete process.env.MCP_DISABLE_DELETES;
   });

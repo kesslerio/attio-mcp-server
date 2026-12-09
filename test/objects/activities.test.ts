@@ -36,6 +36,7 @@ describe('Attio Activities API tools (#1374)', () => {
   const put = vi.fn();
 
   beforeEach(() => {
+    vi.stubEnv('MCP_TOOLSETS', 'all');
     vi.stubEnv('ATTIO_MCP_TOOL_MODE', 'full');
     vi.mocked(createAttioClient).mockReturnValue({
       get,

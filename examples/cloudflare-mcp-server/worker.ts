@@ -27,6 +27,10 @@ import {
 } from './src/mcp-handler.js';
 import { CursorKeyringConfigError } from '../../dist/handlers/tools/result-cursor.js';
 import {
+  resolveWorkerRequestToolsets,
+  ToolsetConfigError,
+} from '../../dist/config/toolsets.js';
+import {
   ATTIO_OAUTH_SCOPES,
   handleAuthorizeGet,
   handleAuthorizePost,
@@ -289,6 +293,37 @@ function getOAuthProvider(
           );
         }
 
+        let resolvedToolsets;
+        try {
+          resolvedToolsets = resolveWorkerRequestToolsets({
+            url: new URL(request.url),
+            headers: request.headers,
+            defaultToolsetsEnv: env.MCP_TOOLSETS,
+            allowedToolsetsEnv: env.MCP_ALLOWED_TOOLSETS,
+          });
+        } catch (error) {
+          if (error instanceof ToolsetConfigError) {
+            return new Response(
+              JSON.stringify({
+                jsonrpc: '2.0',
+                id: null,
+                error: {
+                  code: -32602,
+                  message: error.message,
+                },
+              }),
+              {
+                status: 400,
+                headers: {
+                  'Content-Type': 'application/json',
+                  ...mcpCorsHeaders(origin),
+                },
+              }
+            );
+          }
+          throw error;
+        }
+
         const tenantKey = await deriveTenantKey(attioToken);
         const quota = tenantQuotaGuard.acquire(tenantKey, mtConfig);
         if (!quota.allowed) {
@@ -331,6 +366,9 @@ function getOAuthProvider(
             embeddingsApiUrl: env.MCP_EMBEDDINGS_API_URL,
             embeddingsApiKey: env.MCP_EMBEDDINGS_API_KEY,
             embeddingsModel: env.MCP_EMBEDDINGS_MODEL,
+            activeToolsets: resolvedToolsets.activeToolsets,
+            toolsetsIncludeAll: resolvedToolsets.includesAll,
+            toolsetSelectedByHeader: resolvedToolsets.selectedByHeader,
           });
           const response = await mcpHandler.handleHttpRequest(request);
           if (quota.limit > 0) {

@@ -35,6 +35,7 @@ const filters = {
 };
 
 beforeEach(() => {
+  vi.stubEnv('MCP_TOOLSETS', 'all');
   vi.spyOn(attioClient, 'getAttioClient').mockClear();
   vi.spyOn(StrategyFactory, 'getStrategy').mockResolvedValue(undefined);
   vi.spyOn(QueryApiService, 'searchByTimeframe').mockResolvedValue({
@@ -126,12 +127,7 @@ describe('search arguments are honored or rejected before upstream work', () => 
     'rejects ignored membership filters through universal wrappers for %s',
     async (resource_type) => {
       vi.stubEnv('ATTIO_MCP_TOOL_MODE', 'full');
-      for (const name of [
-        'records_search',
-        'search_records',
-        'records_search_advanced',
-        'search_records_advanced',
-      ]) {
+      for (const name of ['records_search']) {
         const result = await executeToolRequest({
           method: 'tools/call',
           params: {
@@ -345,7 +341,7 @@ describe('search arguments are honored or rejected before upstream work', () => 
     expect(StrategyFactory.getStrategy).not.toHaveBeenCalled();
   });
 
-  it.each(['records_search', 'search_records'])(
+  it.each(['records_search'])(
     'cannot bypass validation through %s',
     async (name) => {
       vi.stubEnv('ATTIO_MCP_TOOL_MODE', 'full');
@@ -365,26 +361,22 @@ describe('search arguments are honored or rejected before upstream work', () => 
   );
 
   it.each(['records_search_by_content', 'search_records_by_content'])(
-    'returns stable nonretryable content denial through %s',
+    'retires legacy content stub %s in v3.0.0',
     async (name) => {
       vi.stubEnv('ATTIO_MCP_TOOL_MODE', 'full');
-      const result = await executeToolRequest({
-        method: 'tools/call',
-        params: {
-          name,
-          arguments: {
-            resource_type: 'notes',
-            content_type: 'notes',
-            search_query: 'Acme',
+      await expect(
+        executeToolRequest({
+          method: 'tools/call',
+          params: {
+            name,
+            arguments: {
+              resource_type: 'notes',
+              content_type: 'notes',
+              search_query: 'Acme',
+            },
           },
-        },
-      });
-      expect(result).toMatchObject({
-        isError: true,
-        structuredContent: {
-          error: { code: 'VALIDATION_ERROR', retryable: false },
-        },
-      });
+        })
+      ).rejects.toThrow();
       expect(StrategyFactory.getStrategy).not.toHaveBeenCalled();
     }
   );
@@ -392,7 +384,6 @@ describe('search arguments are honored or rejected before upstream work', () => 
   it.each([
     'records_batch_search',
     'records_batch',
-    'records_search_by_timeframe',
     'records_search_by_relationship',
   ])(
     'rejects extra batch sort controls before execution through %s',
@@ -447,7 +438,7 @@ describe('search arguments are honored or rejected before upstream work', () => 
         const tool = listed.find((item) => item.name === entry.name)!;
         expect(entry.description).toBe(tool.description);
         expect(entry.inputSchema).toEqual(tool.inputSchema);
-        expect(entry.guidance?.summary).toBe(tool.description);
+        expect(tool.description).toContain(entry.guidance!.capability);
       }
       const search = manifest.tools.find((entry) => entry.name === 'search')!;
       expect(search.operation?.resourceTypes).toEqual(Object.keys(records));
@@ -545,28 +536,11 @@ describe('search arguments are honored or rejected before upstream work', () => 
       'Confirm the record exists with records_get_details; activity body search is unsupported.'
     );
     expect(interaction.guidance?.alternatives).toEqual(['records_get_details']);
-    const content = await executeToolRequest({
-      method: 'tools/call',
-      params: {
-        name: 'records_search_by_content',
-        arguments: {
-          resource_type: 'people',
-          content_type: 'activity',
-          search_query: 'Acme',
-        },
-      },
-    });
-    expect(content).toMatchObject({
-      isError: true,
-      structuredContent: {
-        error: { code: 'VALIDATION_ERROR', retryable: false },
-      },
-    });
     for (const entry of [batch, interaction]) {
       expect(
         getToolsListPayload().tools.find((tool) => tool.name === entry.name)
           ?.description
-      ).toBe(entry.guidance?.summary);
+      ).toContain(entry.guidance!.capability);
     }
     expect(StrategyFactory.getStrategy).not.toHaveBeenCalled();
   });

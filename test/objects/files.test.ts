@@ -24,6 +24,7 @@ describe('Read-only file lookup tools (#1153)', () => {
   const get = vi.fn();
 
   beforeEach(() => {
+    vi.stubEnv('MCP_TOOLSETS', 'all');
     vi.stubEnv('ATTIO_MCP_TOOL_MODE', 'full');
     vi.mocked(createAttioClient).mockReturnValue({
       get,

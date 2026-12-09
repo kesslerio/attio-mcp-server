@@ -59,19 +59,17 @@ describe('Complete list entry tools (#1377)', () => {
     vi.mocked(getLazyAttioClient).mockReset();
   });
 
-  it('removes companies/people enum restriction from list_entries_add and list_entries_manage', () => {
+  it('removes companies/people enum restriction from list_entries_add', () => {
     const tools = getToolsListPayload().tools;
-    for (const name of ['list_entries_add', 'list_entries_manage']) {
-      const def = tools.find((t) => t.name === name);
-      expect(def, name).toBeDefined();
-      const props = (def?.inputSchema as Record<string, unknown>)
-        ?.properties as Record<string, Record<string, unknown>>;
-      expect(props.objectType).toBeDefined();
-      expect(props.objectType.enum).toBeUndefined();
-    }
+    const def = tools.find((t) => t.name === 'list_entries_add');
+    expect(def).toBeDefined();
+    const props = (def?.inputSchema as Record<string, unknown>)
+      ?.properties as Record<string, Record<string, unknown>>;
+    expect(props.objectType).toBeDefined();
+    expect(props.objectType.enum).toBeUndefined();
   });
 
-  it('adds deals and custom object records via list_entries_add and list_entries_manage', async () => {
+  it('adds deals and custom object records via list_entries_add', async () => {
     post.mockResolvedValueOnce({ data: { data: makeEntry() } });
     const dealsRes = await call('list_entries_add', {
       listId: listUuid,
@@ -91,7 +89,7 @@ describe('Complete list entry tools (#1377)', () => {
     post.mockResolvedValueOnce({
       data: { data: makeEntry({ parent_object: 'partnerships' }) },
     });
-    const customRes = await call('list_entries_manage', {
+    const customRes = await call('list_entries_add', {
       listId: listUuid,
       recordId: recordUuid,
       objectType: 'partnerships',

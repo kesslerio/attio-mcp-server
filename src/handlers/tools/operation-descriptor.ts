@@ -48,7 +48,28 @@ export function permittedOperationGuidance(
   };
 }
 
-/** Strip internal facts and render only the ordinary MCP descriptor fields. */
+function stripSchemaExamples(node: unknown): unknown {
+  if (Array.isArray(node)) {
+    return node.map(stripSchemaExamples);
+  }
+  if (!node || typeof node !== 'object') {
+    return node;
+  }
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
+    if (key === 'example' || key === 'examples' || key === '$schema') continue;
+    out[key] = stripSchemaExamples(value);
+  }
+  return out;
+}
+
+function formatConciseToolDescription(guidance: CapabilityGuidance): string {
+  const cap = guidance.capability.trim();
+  const base = cap.endsWith('.') ? cap : `${cap}.`;
+  return base;
+}
+
+/** Strip internal facts and render concise MCP descriptor fields for tools/list (R2). */
 export function projectOperationTool(
   descriptor: OperationTool,
   permitted: ReadonlySet<string>
@@ -57,9 +78,15 @@ export function projectOperationTool(
   const guidance = permittedOperationGuidance(descriptor, permitted);
   const uiResourceUri = TOOL_UI_RESOURCE_URI[descriptor.name];
   const existingMeta = (tool as { _meta?: Record<string, unknown> })._meta;
+  const compactInputSchema = tool.inputSchema
+    ? (stripSchemaExamples(tool.inputSchema) as Tool['inputSchema'])
+    : tool.inputSchema;
   return {
     ...tool,
-    ...(guidance ? { description: formatCapabilityGuidance(guidance) } : {}),
+    ...(compactInputSchema ? { inputSchema: compactInputSchema } : {}),
+    ...(guidance
+      ? { description: formatConciseToolDescription(guidance) }
+      : {}),
     ...(uiResourceUri
       ? {
           _meta: {

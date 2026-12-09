@@ -8,6 +8,7 @@ describe('Schema & attribute write management tools (#1426)', () => {
   const ORIGINAL_READ_ONLY = process.env.MCP_READ_ONLY_MODE;
 
   beforeEach(() => {
+    vi.stubEnv('MCP_TOOLSETS', 'all');
     delete process.env.MCP_READ_ONLY_MODE;
   });
 

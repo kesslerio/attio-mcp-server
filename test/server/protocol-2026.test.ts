@@ -108,6 +108,7 @@ class RawStdioClient {
         ATTIO_API_KEY: 'proto-2026-offline-fixture',
         ATTIO_BASE_URL: baseUrl,
         ATTIO_MCP_TOOL_MODE: 'full',
+        MCP_TOOLSETS: 'all',
         MCP_LOG_LEVEL: 'ERROR',
       },
     });

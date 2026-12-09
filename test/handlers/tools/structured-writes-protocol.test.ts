@@ -31,10 +31,6 @@ const cases = [
   ['records_create', record],
   ['records_update', record],
   ['records_delete', { success: true, record_id: record.id.record_id }],
-  ['companies_create', record],
-  ['companies_update', record],
-  ['deals_create', record],
-  ['deals_update', record],
   ['records_upsert', upsert],
   ['records_merge', { mode: 'dry_run', plan, message: 'Preview' }],
   ['notes_create', note],
@@ -48,6 +44,7 @@ describe('core writes over serialized MCP transport', () => {
   let server: Server;
   beforeEach(async () => {
     vi.stubEnv('ATTIO_MCP_TOOL_MODE', 'full');
+    vi.stubEnv('MCP_TOOLSETS', 'all');
     server = new Server(
       { name: 'writes', version: '1' },
       { capabilities: { tools: {} } }
@@ -260,8 +257,9 @@ describe('core writes over serialized MCP transport', () => {
         Object.assign(new Error('Response lost'), { code: 'ECONNRESET' })
       );
     const result = await client.callTool({
-      name: 'deals_update',
+      name: 'records_update',
       arguments: {
+        resource_type: 'deals',
         record_id: record.id.record_id,
         record_data: { name: 'Updated' },
       },

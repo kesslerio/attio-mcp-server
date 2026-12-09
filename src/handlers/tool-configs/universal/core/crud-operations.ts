@@ -349,18 +349,13 @@ export const createRecordDefinition = defineOperationTool({
     },
     guidance: {
       capability:
-        'Create supported records, including configured custom objects; prefer companies_create/deals_create.',
+        'Create supported records, including configured custom objects.',
       boundaries: 'update, attach files or bypass required fields.',
       constraints:
         'Host approval may be required. Requires resource_type, record_data matching discovered schema; notes need content, parent_object, parent_record_id. Read back uncertain writes.',
       recovery:
         'Confirm required fields/enums; retry corrected values once. See docs/universal-tools/api-reference.md#record-write-guidance.',
-      alternatives: [
-        'companies_create',
-        'deals_create',
-        'records_upsert',
-        'records_batch',
-      ],
+      alternatives: ['records_upsert', 'records_batch'],
     },
   },
   inputSchema: createRecordSchema,
@@ -381,14 +376,14 @@ export const updateRecordDefinition = defineOperationTool({
     },
     guidance: {
       capability:
-        'Patch company/person/deal/task/record or configured custom object; prefer companies_update/deals_update.',
+        'Patch company/person/deal/task/record or configured custom object.',
       boundaries:
         'create/delete, manage list memberships or update notes/lists.',
       constraints:
         'Host approval may be required. Requires resource_type, record_id, record_data; partial updates validated against schema.',
       recovery:
         'Inspect current values, then retry same patch. See docs/universal-tools/api-reference.md#record-write-guidance.',
-      alternatives: ['companies_update', 'deals_update', 'records_batch'],
+      alternatives: ['records_upsert', 'records_batch'],
     },
   },
   inputSchema: updateRecordSchema,

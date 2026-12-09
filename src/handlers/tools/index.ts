@@ -28,7 +28,16 @@ import { ServerContext } from '@/server/createServer.js';
 import { withGlobalContext } from '@/api/lazy-client.js';
 
 // Import from modular components
-import { findToolConfig } from '@/handlers/tools/registry.js';
+import { findToolConfig, isReadOnlyTool } from '@/handlers/tools/registry.js';
+import { isToolAllowed } from '@/config/tool-mode.js';
+import {
+  createDeletesDisabledError,
+  createReadOnlyModeError,
+  isDeleteOnlyTool,
+  isDeletesDisabled,
+  isReadOnlyMode,
+} from '@/config/write-governance.js';
+import { resolveActiveToolsets } from '@/config/toolsets.js';
 import {
   getToolsListPayload,
   isNonCacheableModernRequest,
@@ -205,6 +214,14 @@ export function registerToolHandlers(
         ...NON_CACHEABLE_HINT,
       };
     }
+    if (resolveActiveToolsets().selectedByHeader) {
+      return {
+        tools,
+        _meta: {
+          cacheHint: { ttlMs: 60_000, cacheScope: 'private' as const },
+        },
+      };
+    }
     return {
       tools,
     };
@@ -227,6 +244,50 @@ export function registerToolHandlers(
             ProtocolErrorCode.InvalidParams,
             `Tool not found: ${toolName}`
           );
+        }
+        // Fail-closed toolset and governance check BEFORE elicitation or dispatch (R15).
+        const readOnly = isReadOnlyTool(toolName);
+        const evaluateAccess = () => {
+          if (isToolAllowed(toolName, { readOnly })) {
+            return { allowed: true as const };
+          }
+          if (!readOnly && isReadOnlyMode()) {
+            return {
+              allowed: false as const,
+              message: createReadOnlyModeError(toolName).message,
+            };
+          }
+          if (isDeletesDisabled() && isDeleteOnlyTool(toolName)) {
+            return {
+              allowed: false as const,
+              message: createDeletesDisabledError(toolName).message,
+            };
+          }
+          return {
+            allowed: false as const,
+            message: `Tool "${toolName}" is not enabled in the active toolset or mode.`,
+          };
+        };
+        const access = context
+          ? await withGlobalContext(context, async () => evaluateAccess())
+          : evaluateAccess();
+        if (!access.allowed) {
+          return {
+            content: [
+              {
+                type: 'text' as const,
+                text: access.message,
+              },
+            ],
+            structuredContent: {
+              error: {
+                code: 'PERMISSION_DENIED',
+                message: access.message,
+                retryable: false,
+              },
+            },
+            isError: true,
+          };
         }
         const correlationId = initializeToolContext(toolName);
 

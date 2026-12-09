@@ -51,11 +51,9 @@ describe('findToolConfig in search-only mode', () => {
     }
   });
 
-  it('rejects omitted tools called through an accepted alias', () => {
+  it('rejects omitted tools and removed aliases in search-only mode', () => {
     process.env.ATTIO_MCP_TOOL_MODE = 'search';
 
-    // Aliases resolve to canonical names before the mode filter runs, so an
-    // alias can never widen search-only mode (AE5).
     for (const name of [
       'lists_list',
       'lists_create',
@@ -63,40 +61,37 @@ describe('findToolConfig in search-only mode', () => {
     ]) {
       expect(findToolConfig(name), name).toBeUndefined();
     }
-    // A supported migration alias for a write resolves, then the allowlist
-    // rejects the canonical write. The removed kebab name does not resolve.
-    expect(resolveToolName('create_record').name).toBe('records_create');
+    expect(resolveToolName('create_record').name).toBe('create_record');
     expect(findToolConfig('create_record')).toBeUndefined();
     expect(resolveToolName('create-record').name).toBe('create-record');
     expect(findToolConfig('create-record')).toBeUndefined();
     expect(findToolConfig('search_records')).toBeUndefined();
     expect(findToolConfig('records_search')).toBeUndefined();
-    // The compatibility pair remains callable in search-only mode.
     expect(findToolConfig('search')).toBeDefined();
     expect(findToolConfig('fetch')).toBeDefined();
   });
 
-  it('keeps the credential-free surface available in every mode', () => {
-    for (const mode of ['search', 'universal', 'full']) {
-      process.env.ATTIO_MCP_TOOL_MODE = mode;
-      const advertised = getToolsListPayload().tools.map((tool) => tool.name);
+  it('keeps diagnostics available when diagnostics or all toolsets are enabled and in search mode', () => {
+    process.env.ATTIO_MCP_TOOL_MODE = 'search';
+    expect(getToolsListPayload().tools.map((t) => t.name)).toContain(
+      'aaa-health-check'
+    );
 
-      // The compatibility surface keeps its health probe in every mode.
-      expect(advertised, `aaa-health-check in ${mode}`).toContain(
-        'aaa-health-check'
-      );
-      // Static diagnostics are part of the full catalogue, not the search
-      // allowlist, so they appear as soon as mode stops narrowing.
-      expect(
-        advertised.includes('diagnostics_get'),
-        `diagnostics_get in ${mode}`
-      ).toBe(mode !== 'search');
-    }
+    process.env.ATTIO_MCP_TOOL_MODE = 'full';
+    process.env.MCP_TOOLSETS = 'all';
+    const fullAdvertised = getToolsListPayload().tools.map((tool) => tool.name);
+    expect(fullAdvertised).toContain('aaa-health-check');
+    expect(fullAdvertised).toContain('diagnostics_get');
+    delete process.env.MCP_TOOLSETS;
   });
 
-  it('exposes the full phase-1 surface only in full mode', () => {
+  it('exposes the full v3 surface with MCP_TOOLSETS=all and core by default', () => {
     process.env.ATTIO_MCP_TOOL_MODE = 'full';
-    expect(getToolsListPayload().tools.length).toBeGreaterThanOrEqual(45);
+    delete process.env.MCP_TOOLSETS;
+    expect(getToolsListPayload().tools.length).toBe(28);
+    process.env.MCP_TOOLSETS = 'all';
+    expect(getToolsListPayload().tools.length).toBe(93);
+    delete process.env.MCP_TOOLSETS;
   });
 });
 
@@ -114,11 +109,11 @@ describe('the retired DISABLE_UNIVERSAL_TOOLS flag', () => {
     vi.resetModules();
   });
 
-  it('registers one v2 catalogue for every flag value', async () => {
+  it('registers one v3 catalogue for every flag value', async () => {
     const baseline = getToolsListPayload()
       .tools.map((tool) => tool.name)
       .sort();
-    expect(baseline.length).toBeGreaterThanOrEqual(45);
+    expect(baseline.length).toBeGreaterThanOrEqual(22);
 
     for (const value of ['false', 'true']) {
       process.env.DISABLE_UNIVERSAL_TOOLS = value;
@@ -151,6 +146,6 @@ describe('the retired DISABLE_UNIVERSAL_TOOLS flag', () => {
     // The surviving routes are unaffected by the flag.
     expect(findToolConfig('lists_list')).toBeDefined();
     expect(findToolConfig('records_merge')).toBeDefined();
-    expect(findToolConfig('workspace_members_get')).toBeDefined();
+    expect(findToolConfig('records_search')).toBeDefined();
   });
 });

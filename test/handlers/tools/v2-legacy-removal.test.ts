@@ -218,35 +218,21 @@ describe('v2 legacy surface removal', () => {
     }
   });
 
-  it('keeps supported prior-default names call-only and mode-bound (KTD7)', async () => {
-    for (const [alias, canonical] of SUPPORTED_ALIASES) {
-      expect(resolveToolName(alias).name, alias).toBe(canonical);
-      expect(findToolConfig(alias)?.toolConfig, alias).toBe(
-        findToolConfig(canonical)?.toolConfig
-      );
-    }
-
+  it('retires v2 call-only aliases in v3.0.0', async () => {
+    vi.stubEnv('MCP_TOOLSETS', 'all');
     const names = await listToolNames();
     for (const [alias] of SUPPORTED_ALIASES) {
       expect(names, alias).not.toContain(alias);
-    }
-
-    // The compatibility control disables aliases without touching the catalogue.
-    vi.stubEnv('MCP_DISABLE_TOOL_ALIASES', 'true');
-    for (const [alias] of SUPPORTED_ALIASES) {
-      expect(resolveToolName(alias).name, alias).toBe(alias);
+      expect(resolveToolName(alias).alias, alias).toBeUndefined();
       expect(findToolConfig(alias), alias).toBeUndefined();
       await expect(
         client.callTool({ name: alias, arguments: {} })
       ).rejects.toThrow(/Tool not found/i);
     }
-    vi.stubEnv('MCP_DISABLE_TOOL_ALIASES', 'false');
-    for (const [alias, canonical] of SUPPORTED_ALIASES) {
-      expect(resolveToolName(alias).name, alias).toBe(canonical);
-    }
   });
 
   it('keeps surviving capabilities advertised and resolvable (AE6, AE8)', () => {
+    vi.stubEnv('MCP_TOOLSETS', 'all');
     const groups: ReadonlyArray<readonly [string, string[]]> = [
       [
         'list routes',
@@ -255,7 +241,7 @@ describe('v2 legacy surface removal', () => {
           'lists_get',
           'lists_create',
           'list_entries_add',
-          'list_entries_filter',
+          'list_entries_list',
         ],
       ],
       [
@@ -281,13 +267,8 @@ describe('v2 legacy surface removal', () => {
         ['records_search', 'records_get_details', 'records_upsert'],
       ],
       [
-        'focused company/deal writes',
-        [
-          'companies_create',
-          'companies_update',
-          'deals_create',
-          'deals_update',
-        ],
+        'unified record writes',
+        ['records_create', 'records_update', 'records_upsert'],
       ],
       ['scoped note writes', ['notes_create', 'notes_list']],
       ['connector search/fetch', ['search', 'fetch']],

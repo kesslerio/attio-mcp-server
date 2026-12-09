@@ -40,7 +40,7 @@ export const DEFAULT_ALLOWED_ORIGINS: readonly string[] = [
 
 const MCP_ALLOW_METHODS = 'GET, POST, HEAD, DELETE, OPTIONS';
 const MCP_ALLOW_HEADERS =
-  'Content-Type, Authorization, Accept, MCP-Protocol-Version, Mcp-Method, Mcp-Name, Mcp-Session-Id';
+  'Content-Type, Authorization, Accept, MCP-Protocol-Version, Mcp-Method, Mcp-Name, Mcp-Session-Id, X-MCP-Toolsets';
 const MCP_EXPOSE_HEADERS = 'MCP-Protocol-Version, Mcp-Session-Id';
 
 function normalizeExactOrigin(candidate: string): string | null {
@@ -141,7 +141,7 @@ export function mcpCorsHeaders(
 ): Record<string, string> {
   if (!validatedOrigin) {
     return {
-      Vary: 'Origin',
+      Vary: 'Origin, X-MCP-Toolsets',
     };
   }
   return {
@@ -150,19 +150,22 @@ export function mcpCorsHeaders(
     'Access-Control-Allow-Headers': MCP_ALLOW_HEADERS,
     'Access-Control-Expose-Headers': MCP_EXPOSE_HEADERS,
     'Access-Control-Max-Age': '86400',
-    Vary: 'Origin',
+    Vary: 'Origin, X-MCP-Toolsets',
   };
 }
 
 function appendVaryOrigin(headers: Headers): void {
   const existing = headers.get('Vary');
   if (!existing) {
-    headers.set('Vary', 'Origin');
+    headers.set('Vary', 'Origin, X-MCP-Toolsets');
     return;
   }
   const values = existing.split(',').map((value) => value.trim().toLowerCase());
-  if (!values.includes('origin')) {
-    headers.set('Vary', `${existing}, Origin`);
+  const additions: string[] = [];
+  if (!values.includes('origin')) additions.push('Origin');
+  if (!values.includes('x-mcp-toolsets')) additions.push('X-MCP-Toolsets');
+  if (additions.length > 0) {
+    headers.set('Vary', `${existing}, ${additions.join(', ')}`);
   }
 }
 
@@ -244,6 +247,22 @@ function getSharedSdkHandler(): McpHttpHandler {
                   | readonly string[],
               }
             : {}),
+          ...(requestCtx?.activeToolsets !== undefined
+            ? {
+                activeToolsets: requestCtx.activeToolsets as readonly string[],
+              }
+            : {}),
+          ...(requestCtx?.toolsetsIncludeAll !== undefined
+            ? {
+                toolsetsIncludeAll: requestCtx.toolsetsIncludeAll as boolean,
+              }
+            : {}),
+          ...(requestCtx?.toolsetSelectedByHeader !== undefined
+            ? {
+                toolsetSelectedByHeader:
+                  requestCtx.toolsetSelectedByHeader as boolean,
+              }
+            : {}),
         });
       },
       {
@@ -270,6 +289,9 @@ export interface WorkerMcpHandlerConfig {
   embeddingsApiUrl?: string;
   embeddingsApiKey?: string;
   embeddingsModel?: string;
+  activeToolsets?: readonly string[];
+  toolsetsIncludeAll?: boolean;
+  toolsetSelectedByHeader?: boolean;
 }
 
 /**
@@ -287,6 +309,9 @@ export function createMcpHandler(config: WorkerMcpHandlerConfig) {
     embeddingsApiUrl,
     embeddingsApiKey,
     embeddingsModel,
+    activeToolsets,
+    toolsetsIncludeAll,
+    toolsetSelectedByHeader,
   } = config;
   const compiledKeyring = ensureCompiledCursorKeyring(config.cursorKeyring);
 
@@ -318,6 +343,11 @@ export function createMcpHandler(config: WorkerMcpHandlerConfig) {
         ...(embeddingsApiUrl !== undefined ? { embeddingsApiUrl } : {}),
         ...(embeddingsApiKey !== undefined ? { embeddingsApiKey } : {}),
         ...(embeddingsModel !== undefined ? { embeddingsModel } : {}),
+        ...(activeToolsets !== undefined ? { activeToolsets } : {}),
+        ...(toolsetsIncludeAll !== undefined ? { toolsetsIncludeAll } : {}),
+        ...(toolsetSelectedByHeader !== undefined
+          ? { toolsetSelectedByHeader }
+          : {}),
       },
       () =>
         getSharedSdkHandler().fetch(request, {

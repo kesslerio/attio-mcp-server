@@ -1,6 +1,5 @@
 import { defineOperationTool } from '@/handlers/tools/operation-descriptor.js';
 import { recordWriteResultContract } from '@/handlers/tools/result-schemas.js';
-import { TOOL_NAMES } from '@/constants/tool-names.js';
 import type { UniversalRecord } from '@/types/attio.js';
 
 import {
@@ -132,27 +131,27 @@ function scopedUpdateSchema(
 }
 
 export const createCompanyConfig = scopedCreateConfig({
-  name: TOOL_NAMES.CREATE_COMPANY,
+  name: 'companies_create',
   resourceType: UniversalResourceType.COMPANIES,
 });
 
 export const updateCompanyConfig = scopedUpdateConfig({
-  name: TOOL_NAMES.UPDATE_COMPANY,
+  name: 'companies_update',
   resourceType: UniversalResourceType.COMPANIES,
 });
 
 export const createDealConfig = scopedCreateConfig({
-  name: TOOL_NAMES.CREATE_DEAL,
+  name: 'deals_create',
   resourceType: UniversalResourceType.DEALS,
 });
 
 export const updateDealConfig = scopedUpdateConfig({
-  name: TOOL_NAMES.UPDATE_DEAL,
+  name: 'deals_update',
   resourceType: UniversalResourceType.DEALS,
 });
 
 export const createCompanyDefinition = defineOperationTool({
-  name: TOOL_NAMES.CREATE_COMPANY,
+  name: 'companies_create',
   facts: {
     operation: {
       customObjectSlugs: false,
@@ -187,7 +186,7 @@ export const createCompanyDefinition = defineOperationTool({
 });
 
 export const updateCompanyDefinition = defineOperationTool({
-  name: TOOL_NAMES.UPDATE_COMPANY,
+  name: 'companies_update',
   facts: {
     operation: {
       customObjectSlugs: false,
@@ -221,7 +220,7 @@ export const updateCompanyDefinition = defineOperationTool({
 });
 
 export const createDealDefinition = defineOperationTool({
-  name: TOOL_NAMES.CREATE_DEAL,
+  name: 'deals_create',
   facts: {
     operation: {
       customObjectSlugs: false,
@@ -258,7 +257,7 @@ export const createDealDefinition = defineOperationTool({
 });
 
 export const updateDealDefinition = defineOperationTool({
-  name: TOOL_NAMES.UPDATE_DEAL,
+  name: 'deals_update',
   facts: {
     operation: {
       customObjectSlugs: false,

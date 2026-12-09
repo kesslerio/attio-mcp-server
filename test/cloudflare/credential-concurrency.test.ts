@@ -90,6 +90,7 @@ describe('Worker request-local credentials under overlapping calls', () => {
     harness = await createWorkerHarness();
     worker = await harness.start({
       banner: environmentTrap,
+      bindings: { MCP_TOOLSETS: 'all' },
       sessions: Object.fromEntries(
         Object.values(tenants).map(({ bearer, token }) => [bearer, token])
       ),

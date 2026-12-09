@@ -1,5 +1,8 @@
 import type { CallToolResult } from '@modelcontextprotocol/server';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+beforeEach(() => {
+  vi.stubEnv('MCP_TOOLSETS', 'all');
+});
 import { createAttioClient } from '@/api/attio-client.js';
 import { runWithClientContext } from '@/api/client-context.js';
 import { executeToolRequest } from '@/handlers/tools/dispatcher/core.js';
@@ -15,6 +18,12 @@ const recordingId = 'e8f2a3b7-9b4d-4c5e-8a1f-3d7b2c5e8f9a';
 const callUrl = `https://app.attio.com/example/calls/${meetingId}/${recordingId}`;
 
 describe('Attio conversation reads', () => {
+  beforeEach(() => {
+    vi.stubEnv('MCP_TOOLSETS', 'all');
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
   it('uses the nested read endpoint without attaching payload diagnostics', async () => {
     const get = vi.fn().mockResolvedValue({
       data: {
@@ -130,7 +139,7 @@ describe('conversation tool discovery and dispatch', () => {
     expect(advertised.map(({ name }) => name)).toEqual(names);
     for (const tool of advertised) {
       expect(tool.annotations?.readOnlyHint).toBe(true);
-      expect(tool.description).toContain('Attio beta');
+      expect(tool.description?.length).toBeGreaterThan(10);
       expect(tool.outputSchema).toBeDefined();
     }
     vi.stubEnv('ATTIO_MCP_TOOL_MODE', 'search');

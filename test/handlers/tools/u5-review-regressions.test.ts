@@ -123,25 +123,23 @@ describe('U5 review pagination invariants', () => {
     });
   });
 
-  it.each([
-    'filterListEntries',
-    'advancedFilterListEntries',
-    'filterListEntriesByParent',
-    'filterListEntriesByParentId',
-  ] as const)('discloses bounded entry evidence through %s', (name) => {
-    const entries: unknown[] = [];
-    expect(listsToolConfigs[name].structuredOutput!(entries)).toMatchObject({
-      count: 0,
-      next_cursor: null,
-      pagination: { supported: false, truncated: true },
-    });
-    Object.defineProperty(entries, 'truncated', { value: false });
-    expect(listsToolConfigs[name].structuredOutput!(entries)).toMatchObject({
-      count: 0,
-      next_cursor: null,
-      pagination: { supported: false, truncated: false },
-    });
-  });
+  it.each(['getListEntries'] as const)(
+    'discloses bounded entry evidence through %s',
+    (name) => {
+      const entries: unknown[] = [];
+      expect(listsToolConfigs[name].structuredOutput!(entries)).toMatchObject({
+        count: 0,
+        next_cursor: null,
+        pagination: { supported: false, truncated: true },
+      });
+      Object.defineProperty(entries, 'truncated', { value: false });
+      expect(listsToolConfigs[name].structuredOutput!(entries)).toMatchObject({
+        count: 0,
+        next_cursor: null,
+        pagination: { supported: false, truncated: false },
+      });
+    }
+  );
 
   it.each(['records_search', 'records_search_advanced'] as const)(
     'binds resolved relative dates for %s replay',

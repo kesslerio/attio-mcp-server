@@ -127,6 +127,7 @@ describe('Cloudflare Worker shared HTTP cursor keyring across replicas (U12)', (
       banner: `process.env.LOG_LEVEL = 'error';`,
       bindings: {
         WORKER_URL: PROD_URL,
+        MCP_TOOLSETS: 'all',
         ...bindings,
       },
       sessions: {
