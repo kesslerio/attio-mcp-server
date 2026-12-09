@@ -41,6 +41,12 @@ import {
   isLegacySessionCompatActive,
   resolveLegacySessionToken,
 } from './src/legacy-session-compat.js';
+import {
+  deriveTenantKey,
+  isRequestBodyWithinLimit,
+  resolveMultiTenantConfig,
+  TenantQuotaGuard,
+} from './src/tenant-rate-limiter.js';
 
 type ProviderEnv = Env & { OAUTH_KV: KVNamespace };
 type AuthenticatedContext = ExecutionContext & { props?: AttioAuthProps };
@@ -49,6 +55,7 @@ const ACCESS_TOKEN_TTL_SECONDS = 3600;
 const REFRESH_TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60; // 30 days
 
 const providerCache = new Map<string, OAuthProvider<ProviderEnv>>();
+const tenantQuotaGuard = new TenantQuotaGuard();
 
 function isLoopbackHost(hostname: string): boolean {
   return (
@@ -81,22 +88,58 @@ function hasValidCursorKeyring(env: Env): boolean {
   }
 }
 
+function evaluateReadiness(env: Env): {
+  ready: boolean;
+  checks: Record<string, boolean>;
+  missingChecks: string[];
+} {
+  const mtConfig = resolveMultiTenantConfig(env);
+  const checks: Record<string, boolean> = {
+    has_client_id: Boolean(env.ATTIO_CLIENT_ID),
+    has_client_secret: Boolean(env.ATTIO_CLIENT_SECRET),
+    has_oauth_kv: Boolean(env.OAUTH_KV || env.TOKEN_STORE),
+    has_cursor_keyring: hasValidCursorKeyring(env),
+  };
+  if (mtConfig.deploymentMode === 'multi-tenant') {
+    checks.has_worker_url = Boolean(
+      env.WORKER_URL && env.WORKER_URL.trim().length > 0
+    );
+  }
+  const missingChecks = Object.entries(checks)
+    .filter(([, ok]) => !ok)
+    .map(([name]) => name);
+  return {
+    ready: missingChecks.length === 0,
+    checks,
+    missingChecks,
+  };
+}
+
 function handleHealth(
   env: Env,
   canonicalBaseUrl: string,
   origin?: string
 ): Response {
+  const mtConfig = resolveMultiTenantConfig(env);
+  const readiness = evaluateReadiness(env);
   return new Response(
     JSON.stringify({
       status: 'healthy',
+      ready: readiness.ready,
+      deployment_mode: mtConfig.deploymentMode,
       timestamp: new Date().toISOString(),
       worker_url: canonicalBaseUrl,
-      has_client_id: Boolean(env.ATTIO_CLIENT_ID),
-      has_client_secret: Boolean(env.ATTIO_CLIENT_SECRET),
-      has_oauth_kv: Boolean(env.OAUTH_KV || env.TOKEN_STORE),
+      has_client_id: readiness.checks.has_client_id,
+      has_client_secret: readiness.checks.has_client_secret,
+      has_oauth_kv: readiness.checks.has_oauth_kv,
       has_token_storage: Boolean(env.TOKEN_STORE),
       has_encryption_key: Boolean(env.TOKEN_ENCRYPTION_KEY),
-      has_cursor_keyring: hasValidCursorKeyring(env),
+      has_cursor_keyring: readiness.checks.has_cursor_keyring,
+      tenant_rate_limit_enabled: mtConfig.rateLimitMaxRequests > 0,
+      tenant_rate_limit_max_requests: mtConfig.rateLimitMaxRequests,
+      tenant_rate_limit_window_seconds: mtConfig.rateLimitWindowSeconds,
+      tenant_max_concurrent_requests: mtConfig.maxConcurrentRequests,
+      max_request_body_bytes: mtConfig.maxRequestBodyBytes,
       legacy_session_compat_active: isLegacySessionCompatActive(env),
       legacy_session_compat_until:
         env.LEGACY_SESSION_COMPAT_UNTIL || DEFAULT_LEGACY_SESSION_COMPAT_UNTIL,
@@ -107,11 +150,39 @@ function handleHealth(
         callback: '/oauth/callback',
         token: '/oauth/token',
         register: '/oauth/register',
+        health: '/health',
+        ready: '/ready',
         mcp: '/mcp',
       },
     }),
     {
       status: 200,
+      headers: {
+        'Content-Type': 'application/json',
+        ...mcpCorsHeaders(origin),
+      },
+    }
+  );
+}
+
+function handleReady(
+  env: Env,
+  canonicalBaseUrl: string,
+  origin?: string
+): Response {
+  const mtConfig = resolveMultiTenantConfig(env);
+  const readiness = evaluateReadiness(env);
+  return new Response(
+    JSON.stringify({
+      ready: readiness.ready,
+      deployment_mode: mtConfig.deploymentMode,
+      worker_url: canonicalBaseUrl,
+      checks: readiness.checks,
+      missing_checks: readiness.missingChecks,
+      timestamp: new Date().toISOString(),
+    }),
+    {
+      status: readiness.ready ? 200 : 503,
       headers: {
         'Content-Type': 'application/json',
         ...mcpCorsHeaders(origin),
@@ -188,19 +259,95 @@ function getOAuthProvider(
           throw error;
         }
 
-        const mcpHandler = createMcpHandler({
-          attioToken,
-          allowedOrigins: env.ALLOWED_ORIGINS,
-          cursorKeyring,
-          readOnlyMode: env.MCP_READ_ONLY_MODE,
-          disableDeletes: env.MCP_DISABLE_DELETES,
-          protectedFields: env.MCP_PROTECTED_FIELDS,
-          aiBinding: env.AI,
-          embeddingsApiUrl: env.MCP_EMBEDDINGS_API_URL,
-          embeddingsApiKey: env.MCP_EMBEDDINGS_API_KEY,
-          embeddingsModel: env.MCP_EMBEDDINGS_MODEL,
-        });
-        return mcpHandler.handleHttpRequest(request);
+        const originCheck = validateExactOrigin(request, env.ALLOWED_ORIGINS);
+        const origin = originCheck.ok ? originCheck.origin : undefined;
+        const mtConfig = resolveMultiTenantConfig(env);
+
+        if (
+          mtConfig.maxRequestBodyBytes > 0 &&
+          !(await isRequestBodyWithinLimit(
+            request,
+            mtConfig.maxRequestBodyBytes
+          ))
+        ) {
+          return new Response(
+            JSON.stringify({
+              jsonrpc: '2.0',
+              id: null,
+              error: {
+                code: -32013,
+                message: `Request body exceeds maximum allowed size (${mtConfig.maxRequestBodyBytes} bytes)`,
+              },
+            }),
+            {
+              status: 413,
+              headers: {
+                'Content-Type': 'application/json',
+                ...mcpCorsHeaders(origin),
+              },
+            }
+          );
+        }
+
+        const tenantKey = await deriveTenantKey(attioToken);
+        const quota = tenantQuotaGuard.acquire(tenantKey, mtConfig);
+        if (!quota.allowed) {
+          const message =
+            quota.reason === 'concurrency'
+              ? 'Too many concurrent requests for this tenant; retry shortly.'
+              : 'Tenant rate limit exceeded; retry after the indicated interval.';
+          return new Response(
+            JSON.stringify({
+              jsonrpc: '2.0',
+              id: null,
+              error: {
+                code: -32029,
+                message,
+              },
+            }),
+            {
+              status: 429,
+              headers: {
+                'Content-Type': 'application/json',
+                'Retry-After': String(quota.retryAfterSeconds),
+                'X-RateLimit-Limit': String(quota.limit),
+                'X-RateLimit-Remaining': '0',
+                'X-RateLimit-Reset': String(quota.resetAtSeconds),
+                ...mcpCorsHeaders(origin),
+              },
+            }
+          );
+        }
+
+        try {
+          const mcpHandler = createMcpHandler({
+            attioToken,
+            allowedOrigins: env.ALLOWED_ORIGINS,
+            cursorKeyring,
+            readOnlyMode: env.MCP_READ_ONLY_MODE,
+            disableDeletes: env.MCP_DISABLE_DELETES,
+            protectedFields: env.MCP_PROTECTED_FIELDS,
+            aiBinding: env.AI,
+            embeddingsApiUrl: env.MCP_EMBEDDINGS_API_URL,
+            embeddingsApiKey: env.MCP_EMBEDDINGS_API_KEY,
+            embeddingsModel: env.MCP_EMBEDDINGS_MODEL,
+          });
+          const response = await mcpHandler.handleHttpRequest(request);
+          if (quota.limit > 0) {
+            const headers = new Headers(response.headers);
+            headers.set('X-RateLimit-Limit', String(quota.limit));
+            headers.set('X-RateLimit-Remaining', String(quota.remaining));
+            headers.set('X-RateLimit-Reset', String(quota.resetAtSeconds));
+            return new Response(response.body, {
+              status: response.status,
+              statusText: response.statusText,
+              headers,
+            });
+          }
+          return response;
+        } finally {
+          quota.release();
+        }
       },
     },
     defaultHandler: {
@@ -211,6 +358,9 @@ function getOAuthProvider(
 
         if (url.pathname === '/health' || url.pathname === '/ping') {
           return handleHealth(env, canonicalBaseUrl, origin);
+        }
+        if (url.pathname === '/ready') {
+          return handleReady(env, canonicalBaseUrl, origin);
         }
 
         const oauth = env.OAUTH_PROVIDER;
@@ -392,9 +542,12 @@ export default {
 
     const canonicalBaseUrl = resolveCanonicalBaseUrl(request, env);
 
-    // Health endpoints stay available even when KV is not yet bound
+    // Health & readiness endpoints stay available even when KV is not yet bound
     if (url.pathname === '/health' || url.pathname === '/ping') {
       return handleHealth(env, canonicalBaseUrl, origin);
+    }
+    if (url.pathname === '/ready') {
+      return handleReady(env, canonicalBaseUrl, origin);
     }
 
     const oauthKv = env.OAUTH_KV ?? env.TOKEN_STORE;

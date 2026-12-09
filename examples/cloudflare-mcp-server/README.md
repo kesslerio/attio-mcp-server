@@ -376,12 +376,52 @@ The worker validates `Origin` at the outer request boundary (including `OPTIONS`
 
 Before deploying, verify:
 
-- [ ] KV namespace created: `wrangler kv:namespace create "TOKEN_STORE"`
+- [ ] KV namespace created: `wrangler kv:namespace create "OAUTH_KV"` (or `TOKEN_STORE` fallback)
 - [ ] `wrangler.toml` updated with actual KV namespace ID (not placeholder)
-- [ ] Encryption key generated: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
 - [ ] Shared cursor keyring generated: `node -e "console.log(JSON.stringify({ activeKeyId: 'k1', keys: { k1: require('crypto').randomBytes(32).toString('hex') } }))"`
-- [ ] All secrets set: `ATTIO_CLIENT_ID`, `ATTIO_CLIENT_SECRET`, `TOKEN_ENCRYPTION_KEY`, `CURSOR_KEYRING`
+- [ ] All secrets set: `ATTIO_CLIENT_ID`, `ATTIO_CLIENT_SECRET`, `CURSOR_KEYRING` (plus `TOKEN_ENCRYPTION_KEY` only if migrating legacy sessions)
 - [ ] After first deploy: `WORKER_URL` secret set and redeployed
+- [ ] `/ready` returns HTTP `200` with `"ready": true` and `"missing_checks": []`
+
+## Optional Hosted Multi-Tenant Deployment Mode (#1387)
+
+Self-hosting remains the default (`DEPLOYMENT_MODE` omitted or `"self-hosted"`). To operate a shared multi-tenant Worker for zero-setup OAuth adoption, enable `DEPLOYMENT_MODE = "multi-tenant"` and follow this operational runbook.
+
+### Multi-Tenant Configuration
+
+| Variable | Default (`self-hosted`) | Default (`multi-tenant`) | Purpose |
+| --- | --- | --- | --- |
+| `DEPLOYMENT_MODE` | `self-hosted` | `multi-tenant` | Activates multi-tenant defaults and strict `/ready` checks |
+| `TENANT_RATE_LIMIT_MAX_REQUESTS` | `0` (off) | `120` | Per-tenant request cap per window (returns HTTP `429` + `Retry-After`) |
+| `TENANT_RATE_LIMIT_WINDOW_SECONDS` | `60` | `60` | Rate-limit window length in seconds |
+| `TENANT_MAX_CONCURRENT_REQUESTS` | `0` (off) | `10` | Per-tenant in-flight concurrency cap (returns HTTP `429` before MCP dispatch) |
+| `MAX_REQUEST_BODY_BYTES` | `0` (off) | `262144` (256 KiB) | Rejects oversized payloads with HTTP `413` before MCP dispatch |
+| `ALLOWED_ORIGINS` | Claude + ChatGPT defaults | Exact allowlist recommended | Exact browser `Origin` allowlist enforced at outer boundary |
+
+Tenant rate-limit keys are derived from a SHA-256 hash of each tenant's credential so raw tokens are never logged or stored in memory maps. Noisy tenants receive HTTP `429` (`X-RateLimit-*`, `Retry-After`) before MCP dispatch without impacting concurrent callers.
+
+### Multi-Tenant Deployment Checklist
+
+- [ ] **Attio OAuth app scopes**: register only the 4 required scopes (`record_permission:read`, `record_permission:read_write`, `user_management:read`, `object:read`) with exact redirect URI `https://<worker-domain>/oauth/callback`
+- [ ] **Dedicated `OAUTH_KV` namespace**: bind a dedicated production `OAUTH_KV` namespace (separate from staging) for OAuth grants, encrypted props, refresh tokens, and DCR/CIMD clients
+- [ ] **Explicit `WORKER_URL` & `ALLOWED_ORIGINS`**: set `WORKER_URL` to the canonical HTTPS origin (no trailing slash) and explicitly pin `ALLOWED_ORIGINS` for any custom web clients
+- [ ] **Zero-downtime `CURSOR_KEYRING` rotation**:
+  1. Add `k2` alongside `k1` while keeping `"activeKeyId": "k1"` (or switch `"activeKeyId": "k2"` while keeping `k1` in `keys`) and deploy.
+  2. Retain `k1` in `keys` for at least **31 minutes** (30-minute cursor TTL + 60-second clock skew).
+  3. Remove `k1` and redeploy; verify `/ready` stays HTTP `200`.
+- [ ] **Monitoring**: probe `GET /ready` (HTTP `200` when ready, HTTP `503` with `missing_checks` when misconfigured) and `GET /health` for active deployment mode and quota limits
+
+### Incident & Revocation Runbook
+
+1. **Revoke a single tenant's session/grant**:
+   - Use `wrangler kv key list --binding=OAUTH_KV --prefix="grant:"` or `--prefix="token:"` to locate the affected principal's grant/token keys and delete them (`wrangler kv key delete --binding=OAUTH_KV <key>`).
+   - If the tenant also needs Attio-side revocation, ask the tenant's Attio workspace admin to disconnect the OAuth app under **Workspace Settings → Integrations**.
+2. **Invalidate all in-flight pagination cursors immediately**:
+   - Rotate `CURSOR_KEYRING` to a brand-new single key (`{"activeKeyId":"k-emergency","keys":{"k-emergency":"<64-hex>"}}`) and redeploy. All previously issued cursors fail closed before upstream Attio work.
+3. **Emergency write freeze (abuse or incident containment)**:
+   - Set `MCP_READ_ONLY_MODE = "true"` (or `MCP_DISABLE_DELETES = "true"`) and redeploy to immediately block write/delete operations at the MCP boundary while preserving read access.
+4. **OAuth client secret compromise**:
+   - Rotate `ATTIO_CLIENT_SECRET` in the Attio Developer Portal, run `wrangler secret put ATTIO_CLIENT_SECRET`, and redeploy.
 
 ## License
 
