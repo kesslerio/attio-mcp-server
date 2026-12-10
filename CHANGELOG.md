@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **MCP Apps chat cards load correctly** — fixes "Couldn't load" failures in briefing cards (`person_brief`, `account_brief`, `deal_brief`), merge previews (`records_merge`), and reports (`reports_run`) by preserving regex escapes in the shared bridge script's `safeHttpsUrl` inside a template literal, preventing a `SyntaxError`; adds a regression test that compiles every inline app script (#1467)
+
 ## [3.1.0] - 2026-12-08
 
 **TL;DR for Users**: Adds optimistic concurrency (`expected_values`) on `records_update`, default multi-value attribute truncation (`truncate_at` + `full_value_counts`) on record reads, batch ID lookups (`record_ids`, 1–25) in `records_get_details`, and `exclude_automated_participants` filtering on email search tools — all while keeping the default 28-tool `core` surface within its 25 KB / 5.7K prompt-token budget.
