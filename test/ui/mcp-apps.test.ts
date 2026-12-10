@@ -1,3 +1,4 @@
+import { Script } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import {
   getMcpAppResourceHtml,
@@ -13,6 +14,43 @@ import {
 } from '@/utils/mcp-discovery.js';
 
 describe('MCP Apps (io.modelcontextprotocol/ui) resources and bindings (#1430)', () => {
+  for (const uri of Object.values(UI_RESOURCE_URIS)) {
+    it(`compiles every inline script in ${uri}`, () => {
+      const html = getMcpAppResourceHtml(uri);
+      expect(html).toBeDefined();
+      const scripts = Array.from(
+        html!.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)
+      );
+      expect(scripts.length).toBeGreaterThan(0);
+      for (const [index, match] of scripts.entries()) {
+        expect(
+          () => new Script(match[1], { filename: `${uri}#script-${index}` })
+        ).not.toThrow();
+      }
+    });
+
+    it(`preserves HTTPS URL validation in the emitted bridge for ${uri}`, () => {
+      const html = getMcpAppResourceHtml(uri);
+      const bridge = html!.match(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/i);
+      expect(bridge).not.toBeNull();
+      const window = {} as {
+        __attioUi: { safeHttpsUrl: (url: unknown) => string | null };
+      };
+      new Script(bridge![1]).runInNewContext({ window });
+      const { safeHttpsUrl } = window.__attioUi;
+      expect(safeHttpsUrl('example.com/path')).toBe('https://example.com/path');
+      expect(safeHttpsUrl('https://x.com')).toBe('https://x.com');
+      expect(safeHttpsUrl('  EXAMPLE.COM/path  ')).toBe(
+        'https://EXAMPLE.COM/path'
+      );
+      expect(safeHttpsUrl('javascript:alert(1)')).toBeNull();
+      expect(safeHttpsUrl('http://x.com')).toBeNull();
+      expect(safeHttpsUrl('localhost')).toBeNull();
+      expect(safeHttpsUrl('')).toBeNull();
+      expect(safeHttpsUrl(null)).toBeNull();
+    });
+  }
+
   it('exposes all 3 Attio-styled ui:// resources with zero-egress CSP in static discovery', () => {
     const { resources } = getStaticResourcesPayload();
     const uiResources = resources.filter((r) => r.uri.startsWith('ui://'));

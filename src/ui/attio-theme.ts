@@ -353,8 +353,8 @@ export const MCP_APP_BRIDGE_JS = `
   function safeHttpsUrl(url) {
     if (typeof url !== 'string') return null;
     var trimmed = url.trim();
-    if (/^https:\/\//i.test(trimmed)) return trimmed;
-    if (/^[a-z0-9.-]+\.[a-z]{2,}(\/.*)?$/i.test(trimmed)) return 'https://' + trimmed;
+    if (/^https:\\/\\//i.test(trimmed)) return trimmed;
+    if (/^[a-z0-9.-]+\\.[a-z]{2,}(\\/.*)?$/i.test(trimmed)) return 'https://' + trimmed;
     return null;
   }
 
