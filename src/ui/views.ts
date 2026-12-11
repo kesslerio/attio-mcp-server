@@ -19,12 +19,18 @@ window.__attioUi.mount(function(root, data) {
     return [];
   }
 
-  var primary = (data.company && data.company.item) || (data.deal && data.deal.item) || (data.person && data.person.item) || data.record || {};
-  var deals = getSectionItems(data.deals);
-  var people = getSectionItems(data.people);
-  var notes = getSectionItems(data.notes);
-  var threads = getSectionItems(data.threads);
-  var meetings = getSectionItems(data.meetings);
+  var sections = data.sections || {};
+  var record = data.person || data.company || data.deal || data.record || {};
+  var primary = record.item || record;
+  var company = sections.company && sections.company.item;
+  var deals = getSectionItems(sections.deals || data.deals);
+  if (!deals.length && data.deal) deals = [primary];
+  var people = getSectionItems(sections.people || data.people);
+  var notes = getSectionItems(sections.notes || data.notes);
+  var threads = getSectionItems(sections.threads || data.threads);
+  var meetings = getSectionItems(sections.meetings || data.meetings);
+  var failedSections = Object.keys(sections).filter(function(k) { return sections[k] && sections[k].status === 'error'; });
+  var errorCount = Math.max(failedSections.length, Object.keys(data.section_errors || {}).length);
 
   var timeline = [];
   meetings.forEach(function(m, idx) {
@@ -65,18 +71,25 @@ window.__attioUi.mount(function(root, data) {
       full: body || '(no comment preview)'
     });
   });
-  if (data.interactions && data.interactions.last_email_interaction) {
+  var interactions = data.interactions || {};
+  var lastEmail = interactions.last_email || interactions.last_email_interaction;
+  if (lastEmail) {
     timeline.push({
       id: 'e-0',
-      date: String(data.interactions.last_email_interaction).slice(0, 10),
+      date: String(lastEmail).slice(0, 10),
       type: 'Email',
       icon: 'mail',
       cls: 'pill-green',
       title: 'Last email interaction',
-      summary: String(data.interactions.last_email_interaction),
-      full: 'Recorded email interaction at ' + String(data.interactions.last_email_interaction)
+      summary: String(lastEmail),
+      full: 'Recorded email interaction at ' + String(lastEmail)
     });
   }
+  [['last_meeting', 'Last meeting'], ['next_meeting', 'Next meeting']].forEach(function(pair) {
+    if (!interactions[pair[0]]) return;
+    var date = String(interactions[pair[0]]);
+    timeline.push({ id: pair[0], date: date.slice(0, 10), type: 'Meeting', icon: 'clock', cls: 'pill-purple', title: pair[1], summary: date, full: date });
+  });
   timeline.sort(function(a, b) { return b.date.localeCompare(a.date); });
   if (timeline.length > 0) openIds[timeline[0].id] = true;
 
@@ -109,6 +122,7 @@ window.__attioUi.mount(function(root, data) {
         hl.appendChild(wc);
       }
     }
+    if (company) hl.appendChild(ui.recordLink(company.name || company.record_id || 'Company', company.web_url));
     if (primary.location) hl.appendChild(el('span', 'muted', primary.location));
     header.appendChild(hl);
 
@@ -118,8 +132,8 @@ window.__attioUi.mount(function(root, data) {
     header.appendChild(hr);
     root.appendChild(header);
 
-    if (data.partial && Array.isArray(data.section_errors) && data.section_errors.length > 0) {
-      root.appendChild(el('div', 'banner', 'Partial briefing — ' + data.section_errors.length + ' section(s) unavailable.'));
+    if (data.partial || errorCount > 0) {
+      root.appendChild(el('div', 'banner', 'Partial briefing — ' + errorCount + ' section(s) unavailable.'));
     }
 
     var strip = el('div', 'sub-strip num');
@@ -264,39 +278,43 @@ window.__attioUi.mount(function(root, data) {
   var ui = window.__attioUi;
   var el = ui.el;
 
+  var plan = data.plan || {};
+  var fingerprint = plan.fingerprint || data.plan_fingerprint;
   var header = el('div', 'app-header');
   var left = el('div', 'header-left');
-  var isDryRun = data.dry_run !== false && data.status !== 'merged';
-  left.appendChild(ui.dotPill(isDryRun ? 'var(--amber)' : 'var(--green)', isDryRun ? 'pill-amber' : 'pill-green', isDryRun ? 'Dry Run Preview' : 'Merged'));
+  var isDryRun = data.mode ? data.mode === 'dry_run' : data.dry_run !== false && data.status !== 'merged';
+  var isWaiting = data.mode === 'wait';
+  left.appendChild(ui.dotPill(isDryRun ? 'var(--amber)' : 'var(--green)', isDryRun ? 'pill-amber' : 'pill-green', isDryRun ? 'Dry Run Preview' : (isWaiting ? 'Merge in progress' : 'Merged')));
   left.appendChild(el('span', 'header-title', 'Merge ' + (data.resource_type || 'records')));
   header.appendChild(left);
-  if (data.plan_fingerprint) {
-    header.appendChild(ui.makeCopyBtn(data.plan_fingerprint, 'Fingerprint: ' + String(data.plan_fingerprint).slice(0, 10) + '…'));
+  if (fingerprint) {
+    header.appendChild(ui.makeCopyBtn(fingerprint, 'Fingerprint: ' + String(fingerprint).slice(0, 10) + '…'));
   }
   root.appendChild(header);
 
-  var conflicts = Array.isArray(data.conflicts) ? data.conflicts : [];
-  var fills = Array.isArray(data.leftover_fills) ? data.leftover_fills : (Array.isArray(data.fields) ? data.fields : []);
+  if (data.message) root.appendChild(el('div', 'banner', data.message));
+  var conflicts = Array.isArray(plan.conflicts) ? plan.conflicts : (data.conflicts || []);
+  var fills = Array.isArray(plan.fills) ? plan.fills : (data.leftover_fills || data.fields || []);
+  var dangerous = Array.isArray(plan.dangerous_fills) ? plan.dangerous_fills : [];
+  var linked = Array.isArray(plan.linked_mismatches) ? plan.linked_mismatches : [];
   var rows = [];
-  conflicts.forEach(function(c) {
-    rows.push({
-      attribute: c.attribute || c.field || 'unknown',
-      keep: c.keep_value !== undefined ? c.keep_value : c.survivor,
-      leftover: c.leftover_value !== undefined ? c.leftover_value : c.duplicate,
-      kind: c.dangerous ? 'dangerous' : 'conflict'
+  function addRows(items, kind) {
+    items.forEach(function(c) {
+      rows.push({
+        attribute: c.attribute || c.field || 'unknown',
+        keep: c.primary_value !== undefined ? c.primary_value : (c.keep_value !== undefined ? c.keep_value : c.survivor),
+        leftover: c.leftover_value !== undefined ? c.leftover_value : c.duplicate,
+        kind: c.dangerous ? 'dangerous' : kind
+      });
     });
-  });
-  fills.forEach(function(f) {
-    rows.push({
-      attribute: f.attribute || f.field || String(f),
-      keep: f.keep_value !== undefined ? f.keep_value : '—',
-      leftover: f.leftover_value !== undefined ? f.leftover_value : '—',
-      kind: 'fill'
-    });
-  });
+  }
+  addRows(conflicts, 'conflict');
+  addRows(dangerous, 'dangerous');
+  addRows(fills, 'fill');
+  addRows(linked, 'linked');
 
   var strip = el('div', 'sub-strip num');
-  [['Survivor', String(data.keep_record_id || '—').slice(0, 12)], ['Leftover', String(data.leftover_record_id || '—').slice(0, 12)], ['Conflicts', conflicts.length], ['Fills', fills.length]].forEach(function(p) {
+  [['Survivor', plan.primary_record_id || data.keep_record_id || data.new_record_id || '—'], ['Leftover', plan.leftover_record_id || data.leftover_record_id || '—'], ['Conflicts', conflicts.length], ['Fills', fills.length], ['Dangerous', dangerous.length], ['Linked', linked.length]].forEach(function(p) {
     var sp = el('span'); sp.appendChild(document.createTextNode(p[0] + ' ')); sp.appendChild(el('strong', 'mono', String(p[1]))); strip.appendChild(sp);
   });
   root.appendChild(strip);
@@ -311,7 +329,13 @@ window.__attioUi.mount(function(root, data) {
 
   function fmtVal(v) {
     if (v === null || v === undefined) return '—';
-    if (typeof v === 'object') return JSON.stringify(v);
+    if (Array.isArray(v)) return v.length ? fmtVal(v[0]) : '—';
+    if (typeof v === 'object') {
+      var text = v.value ?? v.email_address ?? v.full_name ?? (v.option && v.option.title) ?? (v.status && v.status.title) ?? v.currency_value ?? v.target_record_id ?? v.interacted_at;
+      if (text !== undefined && text !== null) return typeof text === 'object' ? JSON.stringify(text) : String(text);
+      if (v.referenced_actor_type) return v.referenced_actor_type + ':' + v.referenced_actor_id;
+      return JSON.stringify(v);
+    }
     return String(v);
   }
 
@@ -346,7 +370,7 @@ window.__attioUi.mount(function(root, data) {
 
   function renderTabs() {
     ui.clear(tabsWrap);
-    [['all', 'All (' + rows.length + ')'], ['conflict', 'Conflicts'], ['dangerous', 'Dangerous'], ['fill', 'Fills']].forEach(function(t) {
+    [['all', 'All (' + rows.length + ')'], ['conflict', 'Conflicts'], ['dangerous', 'Dangerous'], ['fill', 'Fills'], ['linked', 'Linked']].forEach(function(t) {
       var btn = el('button', 'tab-btn' + (filterKind === t[0] ? ' active' : ''), t[1]);
       btn.type = 'button';
       btn.addEventListener('click', function() { filterKind = t[0]; renderTabs(); renderTable(); });

@@ -1,3 +1,4 @@
+import { PACKAGE_VERSION } from '@/utils/package-version.js';
 /**
  * Factory function to create and configure an MCP server instance
  * This centralizes all server setup logic to be reused by different transports
@@ -99,7 +100,7 @@ const ATTIO_MCP_ICON_SVG =
 
 const SERVER_INFO = {
   name: 'attio-mcp-server',
-  version: '2.5.0',
+  version: PACKAGE_VERSION,
   icons: [
     {
       src: ATTIO_MCP_ICON_SVG,
