@@ -1,3 +1,5 @@
+import { PACKAGE_VERSION } from '@/utils/package-version.js';
+
 /**
  * Shared Attio-inspired Direction B (Compact RevOps Table) CSS design system,
  * inline SVG glyph builders (official Attio mark, LinkedIn, mail, phone, globe,
@@ -443,7 +445,14 @@ export const MCP_APP_BRIDGE_JS = `
       window.addEventListener('message', function(ev) {
         var msg = ev.data;
         if (!msg || typeof msg !== 'object') return;
-        if (msg.method === 'ui/notifications/tool-result') {
+        if (msg.id === 1 && Object.prototype.hasOwnProperty.call(msg, 'result')) {
+          if (msg.result && msg.result.hostContext) applyTheme(msg.result.hostContext.theme);
+          window.parent.postMessage({ jsonrpc: '2.0', method: 'ui/notifications/initialized' }, '*');
+        } else if (msg.method === 'ui/notifications/tool-input') {
+          return;
+        } else if (msg.id !== undefined && (msg.method === 'ui/resource-teardown' || msg.method === 'ping')) {
+          window.parent.postMessage({ jsonrpc: '2.0', id: msg.id, result: {} }, '*');
+        } else if (msg.method === 'ui/notifications/tool-result') {
           handlePayload(msg.params);
         } else if (msg.method === 'ui/notifications/host-context-changed') {
           if (msg.params && msg.params.theme) applyTheme(msg.params.theme);
@@ -456,7 +465,7 @@ export const MCP_APP_BRIDGE_JS = `
           id: 1,
           method: 'ui/initialize',
           params: {
-            appInfo: { name: 'attio-mcp-ui', version: '2.5.0' },
+            appInfo: { name: 'attio-mcp-ui', version: ${JSON.stringify(PACKAGE_VERSION)} },
             appCapabilities: {},
             protocolVersion: '2026-01-26'
           }

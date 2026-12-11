@@ -11,6 +11,7 @@ import { registerToolHandlers } from '@/handlers/tools/index.js';
 import { registerPromptHandlers } from '@/prompts/handlers.js';
 import { registerCompletionHandlers } from '@/handlers/completions.js';
 import { setGlobalContext } from '@/api/lazy-client.js';
+import { PACKAGE_VERSION } from '@/utils/package-version.js';
 import {
   ensureCompiledCursorKeyring,
   type CompiledCursorKeyring,
@@ -99,7 +100,7 @@ const ATTIO_MCP_ICON_SVG =
 
 const SERVER_INFO = {
   name: 'attio-mcp-server',
-  version: '2.5.0',
+  version: PACKAGE_VERSION,
   icons: [
     {
       src: ATTIO_MCP_ICON_SVG,

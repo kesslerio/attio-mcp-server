@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **MCP Apps brief and merge cards render the real tool payloads** — `person_brief`, `account_brief`, `deal_brief` and `records_merge` cards now read the shapes the tools return (`data.person|company|deal`, `data.sections.<name>.items`, `plan.*`) instead of showing zero counts and "No field differences"; the card bridge now sends `ui/notifications/initialized` after `ui/initialize` so strict MCP Apps hosts deliver the tool result; `serverInfo.version` and the card `appInfo.version` report the package version instead of a hard-coded `2.5.0` (#1469)
+
 ## [3.1.1] - 2026-12-10
 
 **TL;DR for Users**: Fixes "Couldn't load" failures in MCP Apps briefing cards, merge previews, and reports.

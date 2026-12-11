@@ -1,0 +1,21 @@
+{
+  "structuredContent": {
+    "data": {
+      "target_type": "object",
+      "target": "deals",
+      "scanned_count": 500,
+      "max_records": 500,
+      "truncated": true,
+      "has_more": true,
+      "group_count": 0,
+      "total_groups": 0,
+      "groups_truncated": false,
+      "totals": {
+        "count": 500,
+        "avg_value": 6807.186577,
+        "max_value": 250000
+      },
+      "groups": []
+    }
+  }
+}

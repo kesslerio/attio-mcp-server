@@ -1,0 +1,61 @@
+{
+  "structuredContent": {
+    "data": {
+      "target_type": "object",
+      "target": "deals",
+      "scanned_count": 500,
+      "max_records": 500,
+      "truncated": true,
+      "has_more": true,
+      "group_count": 5,
+      "total_groups": 15,
+      "groups_truncated": false,
+      "totals": {
+        "deals": 500,
+        "total_value": 2287214.69
+      },
+      "groups": [
+        {
+          "group": "Lost",
+          "count": 232,
+          "metrics": {
+            "deals": 232,
+            "total_value": 919998
+          }
+        },
+        {
+          "group": "Won \ud83c\udf89",
+          "count": 104,
+          "metrics": {
+            "deals": 104,
+            "total_value": 276296.69
+          }
+        },
+        {
+          "group": "Not Qualified (MQL > SQL)",
+          "count": 55,
+          "metrics": {
+            "deals": 55,
+            "total_value": 390700
+          }
+        },
+        {
+          "group": "Pause - Nurture (Timing)",
+          "count": 45,
+          "metrics": {
+            "deals": 45,
+            "total_value": 175000
+          }
+        },
+        {
+          "group": "Not Interested",
+          "count": 13,
+          "metrics": {
+            "deals": 13,
+            "total_value": 51000
+          }
+        }
+      ]
+    }
+  }
+}

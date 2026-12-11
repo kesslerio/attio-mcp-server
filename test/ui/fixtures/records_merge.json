@@ -1,0 +1,232 @@
+{
+  "structuredContent": {
+    "mode": "dry_run",
+    "plan": {
+      "primary_record_id": "5aa5f303-bf03-f7ff-d97f-f5ac30a55048",
+      "leftover_record_id": "93d88fac-8513-05c7-25dd-475c4cdef92d",
+      "fills": [
+        {
+          "attribute": "description",
+          "kind": "fill",
+          "primary_value": [],
+          "leftover_value": [
+            {
+              "active_from": "2025-11-06T14:38:55.374000000Z",
+              "active_until": null,
+              "created_by_actor": {
+                "type": "system",
+                "id": null
+              },
+              "value": "Lead from form",
+              "attribute_type": "text"
+            }
+          ]
+        }
+      ],
+      "conflicts": [
+        {
+          "attribute": "created_at",
+          "kind": "conflict",
+          "primary_value": [
+            {
+              "active_from": "2026-11-25T00:29:15.886788638Z",
+              "active_until": null,
+              "created_by_actor": {
+                "type": "system",
+                "id": null
+              },
+              "value": "2026-11-25T00:29:15.886788638Z",
+              "attribute_type": "timestamp"
+            }
+          ],
+          "leftover_value": [
+            {
+              "active_from": "2025-11-06T14:38:55.374000000Z",
+              "active_until": null,
+              "created_by_actor": {
+                "type": "system",
+                "id": null
+              },
+              "value": "2025-11-06T14:38:55.392000000Z",
+              "attribute_type": "timestamp"
+            }
+          ]
+        },
+        {
+          "attribute": "created_by",
+          "kind": "conflict",
+          "primary_value": [
+            {
+              "active_from": "2026-11-25T00:29:15.886788638Z",
+              "active_until": null,
+              "created_by_actor": {
+                "type": "system",
+                "id": null
+              },
+              "referenced_actor_type": "system",
+              "referenced_actor_id": null,
+              "attribute_type": "actor-reference"
+            }
+          ],
+          "leftover_value": [
+            {
+              "active_from": "2025-11-06T14:38:55.374000000Z",
+              "active_until": null,
+              "created_by_actor": {
+                "type": "system",
+                "id": null
+              },
+              "referenced_actor_type": "api-token",
+              "referenced_actor_id": "7b6e6e0c-b5e5-1802-51c8-e81ec4451520",
+              "attribute_type": "actor-reference"
+            }
+          ]
+        },
+        {
+          "attribute": "email_addresses",
+          "kind": "conflict",
+          "primary_value": [
+            {
+              "active_from": "2026-11-25T00:29:15.886788638Z",
+              "active_until": null,
+              "created_by_actor": {
+                "type": "system",
+                "id": null
+              },
+              "original_email_address": "jane@acme-health.example",
+              "email_address": "jane@acme-health.example",
+              "email_domain": "acme-health.example",
+              "email_root_domain": "acme-health.example",
+              "email_local_specifier": "jane",
+              "attribute_type": "email-address"
+            }
+          ],
+          "leftover_value": [
+            {
+              "active_from": "2025-11-06T14:38:55.374000000Z",
+              "active_until": null,
+              "created_by_actor": {
+                "type": "system",
+                "id": null
+              },
+              "original_email_address": "sam@beta-clinic.example",
+              "email_address": "sam@beta-clinic.example",
+              "email_domain": "beta-clinic.example",
+              "email_root_domain": "beta-clinic.example",
+              "email_local_specifier": "sam",
+              "attribute_type": "email-address"
+            }
+          ]
+        },
+        {
+          "attribute": "first_email_interaction",
+          "kind": "conflict",
+          "primary_value": [
+            {
+              "active_from": "2026-11-25T00:29:16.139325284Z",
+              "active_until": null,
+              "created_by_actor": {
+                "type": "system",
+                "id": null
+              },
+              "interaction_type": "email",
+              "interacted_at": "2026-11-25T00:15:48.000000000Z",
+              "owner_actor": {
+                "type": "workspace-member",
+                "id": "b42768ec-a2bb-8991-8c79-5c1b9f591354"
+              },
+              "attribute_type": "interaction"
+            }
+          ],
+          "leftover_value": [
+            {
+              "active_from": "2025-12-29T22:40:20.184000000Z",
+              "active_until": null,
+              "created_by_actor": {
+                "type": "system",
+                "id": null
+              },
+              "interaction_type": "email",
+              "interacted_at": "2025-11-06T14:41:59.000000000Z",
+              "owner_actor": {
+                "type": "workspace-member",
+                "id": "b42768ec-a2bb-8991-8c79-5c1b9f591354"
+              },
+              "attribute_type": "interaction"
+            }
+          ]
+        }
+      ],
+      "dangerous_fills": [],
+      "linked_mismatches": [
+        {
+          "attribute": "associated_deals",
+          "primary_value": [
+            {
+              "active_from": "2026-11-25T03:48:01.446039617Z",
+              "active_until": null,
+              "created_by_actor": {
+                "type": "system",
+                "id": null
+              },
+              "target_object": "deals",
+              "target_record_id": "5b93311c-1a53-c6b9-3515-7f9342361c50",
+              "attribute_type": "record-reference"
+            }
+          ],
+          "leftover_value": [
+            {
+              "active_from": "2025-12-01T21:31:14.428000000Z",
+              "active_until": null,
+              "created_by_actor": {
+                "type": "system",
+                "id": null
+              },
+              "target_object": "deals",
+              "target_record_id": "2c9c0971-da62-8254-9f92-839e83580390",
+              "attribute_type": "record-reference"
+            }
+          ]
+        },
+        {
+          "attribute": "company",
+          "primary_value": [
+            {
+              "active_from": "2026-11-25T00:29:16.078354858Z",
+              "active_until": null,
+              "created_by_actor": {
+                "type": "system",
+                "id": null
+              },
+              "target_object": "companies",
+              "target_record_id": "56dcffd7-f947-768a-31e3-107b662b3cea",
+              "attribute_type": "record-reference"
+            }
+          ],
+          "leftover_value": [
+            {
+              "active_from": "2025-11-06T14:38:55.374000000Z",
+              "active_until": null,
+              "created_by_actor": {
+                "type": "system",
+                "id": null
+              },
+              "target_object": "companies",
+              "target_record_id": "cfb6ebd4-ac72-fdcb-f679-82a1e1223947",
+              "attribute_type": "record-reference"
+            }
+          ]
+        }
+      ],
+      "requires_linked_mismatch_override": true,
+      "flagged_attribute_slugs": [
+        "associated_deals",
+        "company",
+        "created_at",
+        "created_by"
+      ],
+      "fingerprint": "{\"conflicts\":[],\"fills\":[]}"
+    },
+    "message": "Dry-run only: no person was patched."
+  }
+}
