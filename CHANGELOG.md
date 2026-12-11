@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.1] - 2026-12-10
+
+**TL;DR for Users**: Fixes "Couldn't load" failures in MCP Apps briefing cards, merge previews, and reports.
+
 ### Fixed
 
 - **MCP Apps chat cards load correctly** — fixes "Couldn't load" failures in briefing cards (`person_brief`, `account_brief`, `deal_brief`), merge previews (`records_merge`), and reports (`reports_run`) by preserving regex escapes in the shared bridge script's `safeHttpsUrl` inside a template literal, preventing a `SyntaxError`; adds a regression test that compiles every inline app script (#1467)
@@ -1169,7 +1173,8 @@ Users upgrading from v0.1.x should note:
 - Troubleshooting guides
 - Development and contribution guidelines
 
-[Unreleased]: https://github.com/kesslerio/attio-mcp-server/compare/v3.1.0...HEAD
+[Unreleased]: https://github.com/kesslerio/attio-mcp-server/compare/v3.1.1...HEAD
+[3.1.1]: https://github.com/kesslerio/attio-mcp-server/compare/v3.1.0...v3.1.1
 [3.1.0]: https://github.com/kesslerio/attio-mcp-server/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/kesslerio/attio-mcp-server/compare/v2.5.0...v3.0.0
 [2.5.0]: https://github.com/kesslerio/attio-mcp-server/compare/v2.4.0...v2.5.0
