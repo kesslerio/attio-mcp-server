@@ -1,4 +1,3 @@
-import { PACKAGE_VERSION } from '@/utils/package-version.js';
 /**
  * Factory function to create and configure an MCP server instance
  * This centralizes all server setup logic to be reused by different transports
@@ -12,6 +11,7 @@ import { registerToolHandlers } from '@/handlers/tools/index.js';
 import { registerPromptHandlers } from '@/prompts/handlers.js';
 import { registerCompletionHandlers } from '@/handlers/completions.js';
 import { setGlobalContext } from '@/api/lazy-client.js';
+import { PACKAGE_VERSION } from '@/utils/package-version.js';
 import {
   ensureCompiledCursorKeyring,
   type CompiledCursorKeyring,

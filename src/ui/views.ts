@@ -331,7 +331,7 @@ window.__attioUi.mount(function(root, data) {
     if (v === null || v === undefined) return '—';
     if (Array.isArray(v)) return v.length ? fmtVal(v[0]) : '—';
     if (typeof v === 'object') {
-      var text = v.value ?? v.email_address ?? v.full_name ?? (v.option && v.option.title) ?? (v.status && v.status.title) ?? v.currency_value ?? v.target_record_id ?? v.interacted_at;
+      var text = v.value ?? v.email_address ?? v.phone_number ?? v.domain ?? v.full_name ?? (v.option && v.option.title) ?? (v.status && v.status.title) ?? v.currency_value ?? v.target_record_id ?? v.interacted_at;
       if (text !== undefined && text !== null) return typeof text === 'object' ? JSON.stringify(text) : String(text);
       if (v.referenced_actor_type) return v.referenced_actor_type + ':' + v.referenced_actor_id;
       return JSON.stringify(v);

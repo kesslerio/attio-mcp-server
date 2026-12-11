@@ -102,6 +102,8 @@ describe('MCP App rendered cards', () => {
       [{ full_name: 'Jane Example' }, 'Jane Example'],
       [{ option: { title: 'Gold' } }, 'Gold'],
       [{ status: { title: 'Won' } }, 'Won'],
+      [{ phone_number: '+15555550100' }, '+15555550100'],
+      [{ domain: 'example.com' }, 'example.com'],
       [{ currency_value: 3000 }, '3000'],
       [{ target_record_id: 'linked-id' }, 'linked-id'],
       [
