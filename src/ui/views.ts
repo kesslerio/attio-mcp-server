@@ -133,7 +133,7 @@ window.__attioUi.mount(function(root, data) {
     root.appendChild(header);
 
     if (data.partial || errorCount > 0) {
-      root.appendChild(el('div', 'banner', 'Partial briefing — ' + errorCount + ' section(s) unavailable.'));
+      root.appendChild(el('div', 'banner', errorCount > 0 ? 'Partial briefing — ' + errorCount + ' section(s) unavailable.' : 'Partial briefing — some sections are unavailable.'));
     }
 
     var strip = el('div', 'sub-strip num');

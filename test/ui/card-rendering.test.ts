@@ -342,4 +342,15 @@ describe('MCP App rendered cards', () => {
     expect(merge.root.textContent).toContain('email_addresses');
     expect(merge.root.textContent).toContain('phone_numbers');
   });
+  it('words the partial banner without a zero count', () => {
+    const view = card();
+    deliver(view, {
+      structuredContent: {
+        data: { person: { name: 'Partial Person' }, partial: true },
+      },
+    });
+    const text = view.root.textContent;
+    expect(text).toContain('Partial briefing');
+    expect(text).not.toContain('0 section');
+  });
 });
