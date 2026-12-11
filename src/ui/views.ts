@@ -300,6 +300,7 @@ window.__attioUi.mount(function(root, data) {
   var rows = [];
   function addRows(items, kind) {
     items.forEach(function(c) {
+      if (typeof c === 'string') c = { attribute: c };
       rows.push({
         attribute: c.attribute || c.field || 'unknown',
         keep: c.primary_value !== undefined ? c.primary_value : (c.keep_value !== undefined ? c.keep_value : c.survivor),
@@ -314,7 +315,7 @@ window.__attioUi.mount(function(root, data) {
   addRows(linked, 'linked');
 
   var strip = el('div', 'sub-strip num');
-  [['Survivor', plan.primary_record_id || data.keep_record_id || data.new_record_id || '—'], ['Leftover', plan.leftover_record_id || data.leftover_record_id || '—'], ['Conflicts', conflicts.length], ['Fills', fills.length], ['Dangerous', dangerous.length], ['Linked', linked.length]].forEach(function(p) {
+  [['Survivor', data.new_record_id || plan.primary_record_id || data.keep_record_id || '—'], ['Leftover', plan.leftover_record_id || data.leftover_record_id || '—'], ['Conflicts', conflicts.length], ['Fills', fills.length], ['Dangerous', dangerous.length], ['Linked', linked.length]].forEach(function(p) {
     var sp = el('span'); sp.appendChild(document.createTextNode(p[0] + ' ')); sp.appendChild(el('strong', 'mono', String(p[1]))); strip.appendChild(sp);
   });
   root.appendChild(strip);
@@ -329,7 +330,7 @@ window.__attioUi.mount(function(root, data) {
 
   function fmtVal(v) {
     if (v === null || v === undefined) return '—';
-    if (Array.isArray(v)) return v.length ? fmtVal(v[0]) : '—';
+    if (Array.isArray(v)) return v.length ? v.map(fmtVal).join(', ') : '—';
     if (typeof v === 'object') {
       var text = v.value ?? v.email_address ?? v.phone_number ?? v.domain ?? v.full_name ?? (v.option && v.option.title) ?? (v.status && v.status.title) ?? v.currency_value ?? v.target_record_id ?? v.interacted_at;
       if (text !== undefined && text !== null) return typeof text === 'object' ? JSON.stringify(text) : String(text);

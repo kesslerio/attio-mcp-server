@@ -292,4 +292,54 @@ describe('MCP App rendered cards', () => {
     expect(merge.root.textContent).toContain('Alice');
     expect(merge.root.textContent).toContain('a@example.com');
   });
+  it('shows the new record id and all multi-value entries for executed merges', () => {
+    const merge = card('MERGE_DIFF');
+    deliver(merge, {
+      structuredContent: {
+        mode: 'complete',
+        status: 200,
+        new_record_id: 'new-merged-record-id',
+        original_record_ids: ['old-primary-id', 'old-leftover-id'],
+        plan: {
+          primary_record_id: 'old-primary-id',
+          leftover_record_id: 'old-leftover-id',
+          fills: [],
+          dangerous_fills: [],
+          linked_mismatches: [],
+          conflicts: [
+            {
+              attribute: 'email_addresses',
+              primary_value: [
+                { email_address: 'primary-one@example.com' },
+                { email_address: 'primary-two@example.com' },
+              ],
+              leftover_value: [{ email_address: 'leftover-one@example.com' }],
+            },
+          ],
+          fingerprint: 'fingerprint',
+        },
+      },
+    });
+    const text = merge.root.textContent;
+    expect(text).toContain('new-merged-record-id');
+    for (const v of [
+      'primary-one@example.com',
+      'primary-two@example.com',
+      'leftover-one@example.com',
+    ])
+      expect(text).toContain(v);
+  });
+
+  it('keeps string entries of the legacy merge fields fallback', () => {
+    const merge = card('MERGE_DIFF');
+    deliver(merge, {
+      structuredContent: {
+        keep_record_id: 'survivor',
+        leftover_record_id: 'duplicate',
+        fields: ['email_addresses', 'phone_numbers'],
+      },
+    });
+    expect(merge.root.textContent).toContain('email_addresses');
+    expect(merge.root.textContent).toContain('phone_numbers');
+  });
 });
