@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.2] - 2026-12-14
+
+**TL;DR for Users**: Fixes briefing and merge preview cards that loaded but showed empty or zero data, or stayed stuck waiting for the tool result.
+
 ### Fixed
 
 - **MCP Apps brief and merge cards render the real tool payloads** — `person_brief`, `account_brief`, `deal_brief` and `records_merge` cards now read the shapes the tools return (`data.person|company|deal`, `data.sections.<name>.items`, `plan.*`) instead of showing zero counts and "No field differences"; the card bridge now sends `ui/notifications/initialized` after `ui/initialize` so strict MCP Apps hosts deliver the tool result; `serverInfo.version` and the card `appInfo.version` report the package version instead of a hard-coded `2.5.0` (#1469)
@@ -1177,7 +1181,8 @@ Users upgrading from v0.1.x should note:
 - Troubleshooting guides
 - Development and contribution guidelines
 
-[Unreleased]: https://github.com/kesslerio/attio-mcp-server/compare/v3.1.1...HEAD
+[Unreleased]: https://github.com/kesslerio/attio-mcp-server/compare/v3.1.2...HEAD
+[3.1.2]: https://github.com/kesslerio/attio-mcp-server/compare/v3.1.1...v3.1.2
 [3.1.1]: https://github.com/kesslerio/attio-mcp-server/compare/v3.1.0...v3.1.1
 [3.1.0]: https://github.com/kesslerio/attio-mcp-server/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/kesslerio/attio-mcp-server/compare/v2.5.0...v3.0.0
