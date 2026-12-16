@@ -7,10 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.3] - 2026-12-16
+
+**TL;DR for Users**: Fixes remaining edge cases in MCP Apps report, briefing, and error cards (duplicate count column, invalid non-additive `%` shares, truncated group notices, call recordings in briefings, clean error banners, and JSON text-content fallbacks).
+
 ### Fixed
 
-- **MCP Apps report, briefing, and bridge edge cases** — deduplicates the `Records` column when `reports_run` uses the default `count` metric, suppresses invalid `%` share labels on non-additive `avg`/`min`/`max` metrics, surfaces `groups_truncated` notices in report cards, renders `call_recordings` in briefing cards, displays clean error banners for `isError: true` tool results, and falls back to parsing JSON `content[0].text` when hosts omit `structuredContent`
-- **CI integration test Free-plan list consolidation & Daily Changelog schedule** — consolidates live integration suites (`IT-301`, `IT-302`, `IT-401`, `list-access-control`) to 3 reusable lists total so CI fits within Attio's Free plan; disables the broken nightly `Daily Changelog` cron while keeping manual `workflow_dispatch`
+- **MCP Apps report, briefing, and bridge edge cases** — deduplicates the `Records` column when `reports_run` uses the default `count` metric, suppresses invalid `%` share labels on non-additive `avg`/`min`/`max` metrics, surfaces `groups_truncated` notices in report cards, renders `call_recordings` in briefing cards, displays clean error banners for `isError: true` tool results, and falls back to parsing JSON `content[0].text` when hosts omit `structuredContent` (#1471)
+- **CI integration test Free-plan list consolidation & Daily Changelog schedule** — consolidates live integration suites (`IT-301`, `IT-302`, `IT-401`, `list-access-control`) to 3 reusable lists total so CI fits within Attio's Free plan; disables the broken nightly `Daily Changelog` cron while keeping manual `workflow_dispatch` (#1471)
 
 ## [3.1.2] - 2026-12-14
 
@@ -1186,7 +1190,8 @@ Users upgrading from v0.1.x should note:
 - Troubleshooting guides
 - Development and contribution guidelines
 
-[Unreleased]: https://github.com/kesslerio/attio-mcp-server/compare/v3.1.2...HEAD
+[Unreleased]: https://github.com/kesslerio/attio-mcp-server/compare/v3.1.3...HEAD
+[3.1.3]: https://github.com/kesslerio/attio-mcp-server/compare/v3.1.2...v3.1.3
 [3.1.2]: https://github.com/kesslerio/attio-mcp-server/compare/v3.1.1...v3.1.2
 [3.1.1]: https://github.com/kesslerio/attio-mcp-server/compare/v3.1.0...v3.1.1
 [3.1.0]: https://github.com/kesslerio/attio-mcp-server/compare/v3.0.0...v3.1.0
