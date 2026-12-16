@@ -61,7 +61,9 @@ describe.skipIf(!shouldRunIntegrationTests())(
         )
       ).id.record_id;
 
-      companyList = await fixtures.reusableList('relationship_companies', {
+      // Share the single full-access company list across integration suites so
+      // live CI fits within Attio's Free-plan 3-list limit.
+      companyList = await fixtures.reusableList('full_access_companies', {
         parent_object: COMPANIES,
         workspace_access: 'full-access',
       });

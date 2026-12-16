@@ -433,10 +433,54 @@ export const MCP_APP_BRIDGE_JS = `
     notifySize: notifySize,
     mount: function(renderFn) {
       var root = document.getElementById('root');
+      function parseTextPayload(raw) {
+        if (!raw || !Array.isArray(raw.content)) return null;
+        for (var i = 0; i < raw.content.length; i++) {
+          var part = raw.content[i];
+          if (part && part.type === 'text' && typeof part.text === 'string') {
+            var trimmed = part.text.trim();
+            if (trimmed.charAt(0) === '{') {
+              try { return JSON.parse(trimmed); } catch (_) {}
+            }
+          }
+        }
+        return null;
+      }
+
+      function extractErrorText(raw) {
+        if (raw && raw.structuredContent && raw.structuredContent.error && raw.structuredContent.error.message) {
+          return String(raw.structuredContent.error.message);
+        }
+        if (raw && Array.isArray(raw.content)) {
+          for (var i = 0; i < raw.content.length; i++) {
+            var part = raw.content[i];
+            if (part && part.type === 'text' && typeof part.text === 'string' && part.text.trim()) {
+              var trimmed = part.text.trim();
+              if (trimmed.charAt(0) === '{') {
+                try {
+                  var parsed = JSON.parse(trimmed);
+                  if (parsed && parsed.error && parsed.error.message) return String(parsed.error.message);
+                  if (parsed && parsed.message) return String(parsed.message);
+                } catch (_) {}
+              }
+              return trimmed;
+            }
+          }
+        }
+        return 'Tool execution failed.';
+      }
+
       function handlePayload(raw) {
-        var data = raw && raw.structuredContent
-          ? (raw.structuredContent.data || raw.structuredContent)
-          : (raw && raw.data ? raw.data : raw);
+        if (raw && raw.isError === true) {
+          clear(root);
+          root.appendChild(el('div', 'banner', extractErrorText(raw)));
+          notifySize();
+          return;
+        }
+        var envelope = raw && raw.structuredContent
+          ? raw.structuredContent
+          : (raw && raw.data ? raw : (parseTextPayload(raw) || raw));
+        var data = envelope && envelope.data ? envelope.data : envelope;
         clear(root);
         renderFn(root, data || {});
         notifySize();

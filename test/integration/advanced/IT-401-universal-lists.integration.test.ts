@@ -15,7 +15,9 @@ describe.skipIf(!shouldRunIntegrationTests())('IT-401: Universal lists', () => {
   let listSlug: string;
   beforeAll(async () => {
     fixtures = new IntegrationFixtures(getAttioClient());
-    const list = await fixtures.reusableList('universal_companies', {
+    // Share the single full-access company list across integration suites so
+    // live CI fits within Attio's Free-plan 3-list limit.
+    const list = await fixtures.reusableList('full_access_companies', {
       parent_object: 'companies',
       workspace_access: 'full-access',
     });

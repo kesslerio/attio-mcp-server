@@ -1,8 +1,7 @@
 name: Daily Changelog
 
 on:
-  schedule:
-    - cron: '0 4 * * *' # 8 PM PT daily (4 AM UTC next day)
+  # Nightly schedule disabled (CHANGELOG.md is maintained per-PR); keep manual trigger.
   workflow_dispatch: # Allow manual triggering
 
 permissions:

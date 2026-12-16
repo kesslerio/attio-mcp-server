@@ -353,4 +353,98 @@ describe('MCP App rendered cards', () => {
     expect(text).toContain('Partial briefing');
     expect(text).not.toContain('0 section');
   });
+
+  it('avoids duplicate Records/count columns and hides share % on non-additive avg metrics', () => {
+    const countView = card('REPORT');
+    deliver(countView, {
+      structuredContent: {
+        data: {
+          target_type: 'object',
+          target: 'deals',
+          scanned_count: 10,
+          max_records: 500,
+          truncated: false,
+          groups_truncated: true,
+          total_groups: 5,
+          totals: { count: 10 },
+          groups: [
+            { group: 'Won', count: 6, metrics: { count: 6 } },
+            { group: 'Lost', count: 4, metrics: { count: 4 } },
+          ],
+        },
+      },
+    });
+    const headers = countView.root
+      .descendants()
+      .filter((e) => e.tagName === 'th')
+      .map((e) => e.textContent);
+    expect(headers).toHaveLength(2);
+    expect(headers[0]).toContain('Group');
+    expect(headers[1]).toContain('Records');
+    expect(countView.root.textContent).toContain('Showing top 2 of 5 groups');
+
+    const avgView = card('REPORT');
+    deliver(avgView, {
+      structuredContent: {
+        data: {
+          target_type: 'object',
+          target: 'deals',
+          scanned_count: 10,
+          max_records: 500,
+          truncated: false,
+          groups_truncated: false,
+          total_groups: 2,
+          totals: { avg_value: 100 },
+          groups: [
+            { group: 'Enterprise', count: 2, metrics: { avg_value: 185 } },
+            { group: 'SMB', count: 8, metrics: { avg_value: 78.75 } },
+          ],
+        },
+      },
+    });
+    expect(avgView.root.textContent).not.toContain('185%');
+  });
+
+  it('renders error banners for isError tool results and parses JSON text fallbacks', () => {
+    const errView = card('BRIEFING');
+    deliver(errView, {
+      isError: true,
+      structuredContent: {
+        error: { code: 'NOT_FOUND', message: 'Company record not found.' },
+      },
+    });
+    expect(errView.root.textContent).toContain('Company record not found.');
+    expect(errView.root.textContent).not.toContain('Attio Briefing');
+
+    const textOnlyView = card('BRIEFING');
+    deliver(textOnlyView, {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify({
+            data: {
+              company: { name: 'Text Fallback Corp' },
+              sections: {
+                call_recordings: {
+                  status: 'ok',
+                  items: [
+                    {
+                      call_recording_id: 'rec-12345678',
+                      title: 'Discovery Call Recording',
+                      status: 'completed',
+                      duration_seconds: 1800,
+                      created_at: '2026-12-15T10:00:00Z',
+                    },
+                  ],
+                },
+              },
+            },
+          }),
+        },
+      ],
+    });
+    expect(textOnlyView.root.textContent).toContain('Text Fallback Corp');
+    expect(textOnlyView.root.textContent).toContain('Recordings 1');
+    expect(textOnlyView.root.textContent).toContain('Discovery Call Recording');
+  });
 });
