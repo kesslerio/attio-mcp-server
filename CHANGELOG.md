@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **MCP Apps report, briefing, and bridge edge cases** — deduplicates the `Records` column when `reports_run` uses the default `count` metric, suppresses invalid `%` share labels on non-additive `avg`/`min`/`max` metrics, surfaces `groups_truncated` notices in report cards, renders `call_recordings` in briefing cards, displays clean error banners for `isError: true` tool results, and falls back to parsing JSON `content[0].text` when hosts omit `structuredContent`
+- **CI integration test Free-plan list consolidation & Daily Changelog schedule** — consolidates live integration suites (`IT-301`, `IT-302`, `IT-401`, `list-access-control`) to 3 reusable lists total so CI fits within Attio's Free plan; disables the broken nightly `Daily Changelog` cron while keeping manual `workflow_dispatch`
+
 ## [3.1.2] - 2026-12-14
 
 **TL;DR for Users**: Fixes briefing and merge preview cards that loaded but showed empty or zero data, or stayed stuck waiting for the tool result.

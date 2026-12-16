@@ -63,6 +63,10 @@ jobs:
               *.md|docs/*|README*|CHANGELOG*|LICENSE)
                 # Documentation files don't affect other flags
                 ;;
+              test/integration/*)
+                docs_only=false
+                needs_integration=true
+                ;;
               test/*|*.test.*)
                 docs_only=false
                 ;;

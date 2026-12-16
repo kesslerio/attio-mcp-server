@@ -29,6 +29,7 @@ window.__attioUi.mount(function(root, data) {
   var notes = getSectionItems(sections.notes || data.notes);
   var threads = getSectionItems(sections.threads || data.threads);
   var meetings = getSectionItems(sections.meetings || data.meetings);
+  var recordings = getSectionItems(sections.call_recordings || data.call_recordings);
   var failedSections = Object.keys(sections).filter(function(k) { return sections[k] && sections[k].status === 'error'; });
   var errorCount = Math.max(failedSections.length, Object.keys(data.section_errors || {}).length);
 
@@ -43,6 +44,20 @@ window.__attioUi.mount(function(root, data) {
       title: m.title || 'Meeting',
       summary: (m.participants && m.participants.length) ? ('Participants: ' + m.participants.join(', ')) : '',
       full: (m.participants && m.participants.length ? 'Participants: ' + m.participants.join(', ') + '\\n' : '') + (m.description || m.title || '')
+    });
+  });
+  recordings.forEach(function(r, idx) {
+    var rTitle = r.title || r.meeting_title || ('Call recording ' + String(r.call_recording_id || r.id || '').slice(0, 8));
+    var rSummary = [r.status, r.duration_seconds ? (Math.max(1, Math.round(r.duration_seconds / 60)) + 'm') : null].filter(Boolean).join(' · ');
+    timeline.push({
+      id: 'r-' + idx,
+      date: String(r.created_at || r.started_at || '').slice(0, 10),
+      type: 'Recording',
+      icon: 'phone',
+      cls: 'pill-purple',
+      title: rTitle,
+      summary: rSummary,
+      full: [rTitle, rSummary, r.web_url || ''].filter(Boolean).join('\\n')
     });
   });
   notes.forEach(function(n, idx) {
@@ -137,7 +152,9 @@ window.__attioUi.mount(function(root, data) {
     }
 
     var strip = el('div', 'sub-strip num');
-    [['Deals', deals.length], ['People', people.length], ['Notes', notes.length], ['Threads', threads.length], ['Meetings', meetings.length]].forEach(function(p) {
+    var stripItems = [['Deals', deals.length], ['People', people.length], ['Notes', notes.length], ['Threads', threads.length], ['Meetings', meetings.length]];
+    if (recordings.length > 0) stripItems.push(['Recordings', recordings.length]);
+    stripItems.forEach(function(p) {
       var sp = el('span');
       sp.appendChild(document.createTextNode(p[0] + ' '));
       sp.appendChild(el('strong', '', String(p[1])));
@@ -397,12 +414,16 @@ window.__attioUi.mount(function(root, data) {
   header.appendChild(ui.dotPill(data.truncated ? 'var(--amber)' : 'var(--green)', data.truncated ? 'pill-amber' : 'pill-green', 'Scanned ' + ui.formatNumber(data.scanned_count || 0) + ' / ' + ui.formatNumber(data.max_records || 0) + (data.truncated ? ' (Truncated)' : ' (Complete)')));
   root.appendChild(header);
 
-  if (data.truncated) {
-    root.appendChild(el('div', 'banner', 'Truncated at max_records=' + data.max_records + ' — additional matching records exist in Attio.'));
+  if (data.truncated || data.groups_truncated) {
+    var notes = [];
+    if (data.truncated) notes.push('Truncated at max_records=' + data.max_records + ' — additional matching records exist in Attio.');
+    if (data.groups_truncated) notes.push('Showing top ' + (Array.isArray(data.groups) ? data.groups.length : 0) + ' of ' + (data.total_groups || 0) + ' groups.');
+    root.appendChild(el('div', 'banner', notes.join(' ')));
   }
 
   var totals = data.totals && typeof data.totals === 'object' ? data.totals : {};
   var metricKeys = Object.keys(totals);
+  var extraMetricKeys = metricKeys.filter(function(k) { return k !== 'count'; });
   var kpis = el('div', 'kpi-grid');
   metricKeys.forEach(function(k) {
     var card = el('div', 'kpi-card');
@@ -423,6 +444,14 @@ window.__attioUi.mount(function(root, data) {
   var filterText = '';
   var primaryMetric = metricKeys[0] || null;
   var totalPrimary = primaryMetric && typeof totals[primaryMetric] === 'number' && totals[primaryMetric] > 0 ? totals[primaryMetric] : 0;
+  var primaryNameLower = primaryMetric ? String(primaryMetric).toLowerCase() : '';
+  var isNonAdditiveName = /^(avg|min|max)(_|$)/.test(primaryNameLower);
+  var groupPrimarySum = 0;
+  groups.forEach(function(g) {
+    var gv = primaryMetric ? Number(g.metrics && g.metrics[primaryMetric]) : Number(g.count);
+    if (Number.isFinite(gv) && gv > 0) groupPrimarySum += gv;
+  });
+  var showShare = !isNonAdditiveName && totalPrimary > 0 && groupPrimarySum <= totalPrimary * 1.01;
 
   var toolbar = el('div', 'toolbar');
   toolbar.appendChild(el('span', 'muted', groups.length + ' of ' + (data.total_groups || groups.length) + ' group(s)'));
@@ -463,7 +492,7 @@ window.__attioUi.mount(function(root, data) {
 
     var table = el('table');
     var thead = el('thead'); var htr = el('tr');
-    var cols = ['group', 'count'].concat(metricKeys);
+    var cols = ['group', 'count'].concat(extraMetricKeys);
     cols.forEach(function(col) {
       var label = col === 'group' ? 'Group' : (col === 'count' ? 'Records' : col);
       var arrow = sortCol === col ? (sortAsc ? ' ↑' : ' ↓') : '';
@@ -486,7 +515,7 @@ window.__attioUi.mount(function(root, data) {
       if (maxBar > 0) {
         var v = primaryMetric ? Number(row.metrics && row.metrics[primaryMetric]) : Number(row.count);
         var pct = Number.isFinite(v) && v > 0 ? Math.max(2, Math.round((v / maxBar) * 100)) : 0;
-        var share = totalPrimary > 0 && Number.isFinite(v) ? Math.round((v / totalPrimary) * 100) + '%' : '';
+        var share = showShare && Number.isFinite(v) ? Math.round((v / totalPrimary) * 100) + '%' : '';
         var track = el('div', 'bar-track');
         var fill = el('div', 'bar-fill'); fill.style.width = pct + '%';
         track.appendChild(fill);
@@ -496,7 +525,7 @@ window.__attioUi.mount(function(root, data) {
       gtd.appendChild(wrap);
       tr.appendChild(gtd);
       tr.appendChild(el('td', 'num', ui.formatNumber(row.count)));
-      metricKeys.forEach(function(k) { tr.appendChild(el('td', 'num', ui.formatNumber(row.metrics ? row.metrics[k] : null))); });
+      extraMetricKeys.forEach(function(k) { tr.appendChild(el('td', 'num', ui.formatNumber(row.metrics ? row.metrics[k] : null))); });
       tbody.appendChild(tr);
     });
     table.appendChild(tbody);
