@@ -4,10 +4,9 @@ This document describes the comprehensive CI/CD pipeline implemented for the Att
 
 ## Overview
 
-The CI/CD pipeline consists of three main workflows:
+The CI/CD pipeline consists of two main workflows:
 1. **CI Pipeline** (`ci.yml`) - Runs on every push and pull request
-2. **Maintenance** (`maintenance.yml`) - Weekly maintenance tasks and health checks
-3. **Release Pipeline** (`release.yml`) - Automated release creation and deployment
+2. **Release Pipeline** (`release.yml`) - Automated release creation and deployment
 
 ## CI Pipeline (`ci.yml`)
 
@@ -73,39 +72,6 @@ See [Integration verification in CI](testing/integration-ci.md) for the active
 - **Tasks**:
   - Enforce quality thresholds
   - Block merge if critical checks fail
-
-## Maintenance Pipeline (`maintenance.yml`)
-
-### Schedule
-- **Weekly**: Sundays at 2 AM UTC
-- **Manual**: Workflow dispatch trigger
-
-### Jobs
-
-#### 1. Dependency Health Check
-- Outdated package detection
-- Security vulnerability scanning
-- Unused dependency identification
-
-#### 2. Coverage Tracking
-- Weekly coverage report generation
-- Coverage trend analysis
-- Badge updates
-
-#### 3. Test Health Report
-- Test suite health analysis
-- Failure pattern detection
-- Test performance metrics
-
-#### 4. Performance Baseline
-- CLI startup time measurement
-- Memory usage analysis
-- Performance regression detection
-
-#### 5. Documentation Health
-- Broken link detection
-- Documentation completeness check
-- Example freshness verification
 
 ## Release Pipeline (`release.yml`)
 
