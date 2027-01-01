@@ -257,7 +257,7 @@
     "tsx": "^4.19.2",
     "typescript": "^6.0.2",
     "vitest": "^4.0.18",
-    "wireit": "^0.14.12"
+    "wireit": "^0.15.0"
   },
   "lint-staged": {
     "*.{ts,tsx,js,jsx,mjs,cjs}": [
